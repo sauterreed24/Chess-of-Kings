@@ -1662,14 +1662,24 @@ export class GameFlow {
     let reason = "Try the archive's idea."
     try {
       const result = searchFen(this.chess.fen(), { maxDepth: 6, maxTimeMs: 80, freshTable: true })
-      if (result.move) {
+      /* A teaching puzzle's hint marks a move that completes the proof; the
+         engine's favourite (e.g. Nc3 in the castling lesson, or Kd2 when the
+         capture leaves a drawn ending) can teach the opposite lesson. */
+      const proof = this.mode === 'puzzle' ? this.proofMoveFrom(result.move?.uci ?? null) : null
+      const hinted = proof ?? result.move
+      if (hinted) {
         const probe = new Chess(this.chess.fen())
         const played = probe.move({
-          from: result.move.from,
-          to: result.move.to,
-          promotion: result.move.promotion,
+          from: hinted.from,
+          to: hinted.to,
+          promotion: hinted.promotion,
         })
-        if (played) {
+        if (played && proof && this.puzzleScene?.hint && this.sanLog.length === 0) {
+          /* The authored hint is written for the opening position (phones hide it in the lesson text). */
+          fromSquare = played.from as Square
+          toSquare = played.to as Square
+          reason = this.puzzleScene.hint
+        } else if (played) {
           fromSquare = played.from as Square
           toSquare = played.to as Square
           const opp: Color = this.playerColor === 'w' ? 'b' : 'w'
@@ -2427,6 +2437,20 @@ export class GameFlow {
       if (reaches) return true
     }
     return false
+  }
+
+  /** A legal move that reaches the puzzle goal now, preferring the engine's choice. */
+  private proofMoveFrom(engineUci: string | null): { from: string; to: string; promotion?: string } | null {
+    const probe = new Chess(this.chess.fen())
+    const proofs = probe.moves({ verbose: true }).filter((m) => {
+      probe.move(m)
+      const reaches = this.puzzleSolved(probe)
+      probe.undo()
+      return reaches
+    })
+    if (proofs.length === 0) return null
+    const pick = proofs.find((m) => `${m.from}${m.to}${m.promotion ?? ''}` === engineUci) ?? proofs[0]!
+    return { from: pick.from, to: pick.to, promotion: pick.promotion }
   }
 
   /** Take backs (player move + reply) needed to reach the last position where the proof was on. */

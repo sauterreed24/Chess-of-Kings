@@ -164,6 +164,43 @@ describe('GameFlow AI / puzzles', () => {
     expect(latest()?.boardGuide).not.toMatch(/slip/)
   })
 
+  it('every puzzle\'s Hint marks a move that completes its proof, in the authored words', () => {
+    const wrong: string[] = []
+    for (const [ch, chapter] of PLAYABLE_CHAPTERS.entries()) {
+      for (const [sc, scene] of chapter.scenes.entries()) {
+        if (scene.type !== 'puzzle') continue
+        const onChessUpdate = vi.fn()
+        let marked: [string, string | null] | null = null
+        const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+          onSceneChange: vi.fn(),
+          onChessUpdate,
+          onChapterComplete: vi.fn(),
+          onCampaignFinished: vi.fn(),
+        })
+        flow.board = {
+          ...mockBoard(),
+          showLegalFrom: (_c: unknown, from: string, to: string | null) => {
+            marked = [from, to]
+          },
+        } as unknown as BoardView
+        flow.highestUnlockedChapter = ch
+        flow.jumpToScene(ch, sc)
+        flow.requestHint()
+        const tip = onChessUpdate.mock.calls.at(-1)?.[0]?.coachTip ?? ''
+        const m = marked as [string, string | null] | null
+        if (!m || !m[1]) {
+          wrong.push(`${scene.id}: nothing marked`)
+          continue
+        }
+        flow.chess.move({ from: m[0], to: m[1], promotion: 'q' })
+        const solved = (flow as unknown as { puzzleSolved(): boolean }).puzzleSolved()
+        if (!solved) wrong.push(`${scene.id}: ${m[0]}-${m[1]} does not solve`)
+        if (scene.hint && !tip.includes(scene.hint)) wrong.push(`${scene.id}: authored hint not used`)
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('still files an explicit Hint line on teaching puzzles', () => {
     const onChessUpdate = vi.fn()
     const flow = new GameFlow(PLAYABLE_CHAPTERS, {
