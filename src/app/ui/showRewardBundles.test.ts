@@ -139,12 +139,19 @@ describe('showRewardBundles html', () => {
   it('trial full-strength: names the seal or offers the rematch that earns it', () => {
     const base = createRewardFlowWithoutHistory()
     const offered = buildRewardOverlayHtml(
-      { ...base, fullStrengthOffer: () => ({ rival: 'Edred', step: 2 }), fullStrengthSeal: () => null } as unknown as GameFlow,
+      { ...base, fullStrengthOffer: () => ({ rival: 'Edred', step: 2, early: false }), fullStrengthSeal: () => null } as unknown as GameFlow,
       [],
       null,
     )
     expect(offered).toContain('Won against rematch relief II. Beat Edred at full strength')
     expect(offered).toContain('id="btn-reward-full-strength"')
+    expect(offered).toContain('id="btn-reward-close" data-autofocus') /* Enter still means Advance */
+    const early = buildRewardOverlayHtml(
+      { ...base, fullStrengthOffer: () => ({ rival: 'Edred', step: 1, early: true }), fullStrengthSeal: () => null } as unknown as GameFlow,
+      [],
+      null,
+    )
+    expect(early).toContain('Won against early relief I.')
     const sealed = buildRewardOverlayHtml(
       { ...base, fullStrengthOffer: () => null, fullStrengthSeal: () => 'Edred' } as unknown as GameFlow,
       [],

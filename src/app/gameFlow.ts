@@ -1382,13 +1382,15 @@ export class GameFlow {
      Session-only: nothing new is saved. The rematch is an ordinary game in
      match history; a scene already won (by history) can always be advanced
      while the trial is on, so a lost rematch never blocks progress. */
-  private fullStrengthPending = false
+  /** Scene id of a requested full-strength rematch; it lasts through Reset, not past a finished game. */
+  private fullStrengthSceneId: string | null = null
   private boardAtFullStrength = false
 
   /** Called when a match board is set up: a requested rematch plays as authored. */
   private takeFullStrengthBoard(): void {
-    this.boardAtFullStrength = this.fullStrengthPending
-    this.fullStrengthPending = false
+    const sc = this.currentScene()
+    if (this.fullStrengthSceneId !== sc.id) this.fullStrengthSceneId = null
+    this.boardAtFullStrength = this.fullStrengthSceneId !== null
   }
 
   /** Relief step this board was played at (0 = full strength). */
@@ -1397,11 +1399,11 @@ export class GameFlow {
   }
 
   /** After a campaign win with relief: the rival and the step, to offer a full-strength rematch. */
-  fullStrengthOffer(): { rival: string; step: number } | null {
+  fullStrengthOffer(): { rival: string; step: number; early: boolean } | null {
     if (!this.trials.has('full-strength') || this.mode !== 'match' || !this.matchScene) return null
     if (this.computeMatchOutcome() !== 'win') return null
     const step = this.boardReliefStep()
-    return step > 0 ? { rival: this.matchScene.opponentName, step } : null
+    return step > 0 ? { rival: this.matchScene.opponentName, step, early: this.trials.has('early-relief') } : null
   }
 
   /** After a campaign win at full strength: the rival's name, for the court's seal. */
@@ -1419,7 +1421,7 @@ export class GameFlow {
     this.lastCostliestLine = null
     this.lastCostliestPly = null
     this.pendingCostliest = null
-    this.fullStrengthPending = true
+    this.fullStrengthSceneId = this.currentScene().id
     this.refreshScene()
     return true
   }
@@ -1812,6 +1814,7 @@ export class GameFlow {
     if (this.mode === 'duel') return this.rematchLastDuel()
     if (this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'calibration') {
       this.snapshots.clearPendingSnapshot()
+      this.fullStrengthSceneId = null /* a finished game: back to the normal relief rule */
       this.lastRivalRemark = null
       this.lastCostliestLine = null
       this.lastCostliestPly = null
@@ -2716,7 +2719,9 @@ export class GameFlow {
   }
 
   canAdvance(): boolean {
-    if (this.trials.has('full-strength') && !this.aiThinking && this.matchSceneWonBefore()) return true
+    if (this.trials.has('full-strength') && this.mode === 'match' && !this.aiThinking && this.matchSceneWonBefore()) {
+      return true
+    }
     return this.campaign.canAdvance({
       aiThinking: this.aiThinking,
       mode: this.mode,

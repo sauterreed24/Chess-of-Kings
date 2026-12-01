@@ -77,7 +77,7 @@ export function buildRewardOverlayHtml(
   const offer = flow.fullStrengthOffer?.() ?? null
   const seal = flow.fullStrengthSeal?.() ?? null
   const sealCard = offer
-    ? `<div class="reward-card reward-card--seal"><h4>Court seal</h4><ul><li>Won against rematch relief ${['', 'I', 'II', 'III'][offer.step] ?? offer.step}. Beat ${escapeHtml(offer.rival)} at full strength for the court's seal — the win already stands.</li></ul></div>`
+    ? `<div class="reward-card reward-card--seal"><h4>Court seal</h4><ul><li>Won against ${offer.early ? 'early relief' : 'rematch relief'} ${['', 'I', 'II', 'III'][offer.step] ?? offer.step}. Beat ${escapeHtml(offer.rival)} at full strength for the court's seal — the win already stands.</li></ul></div>`
     : seal
       ? `<div class="reward-card reward-card--seal"><h4>Court seal</h4><ul><li>Full-strength seal — ${escapeHtml(seal)} beaten as authored.</li></ul></div>`
       : ''
@@ -136,7 +136,7 @@ export function buildRewardOverlayHtml(
         <div class="echo-controls reward-actions">
           ${canQuickRematch ? '<button type="button" class="ghost" id="btn-reward-rematch">Quick Rematch</button>' : ''}
           ${offer ? '<button type="button" class="ghost" id="btn-reward-full-strength">Rematch at full strength</button>' : ''}
-          <button type="button" class="primary" id="btn-reward-close">Advance</button>
+          <button type="button" class="primary" id="btn-reward-close"${offer ? ' data-autofocus' : ''}>Advance</button>
         </div>
       </div>`
 }

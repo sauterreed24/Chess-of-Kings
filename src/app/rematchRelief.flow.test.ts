@@ -121,7 +121,7 @@ describe('rematch relief in the campaign', () => {
     const { flow, history, persona } = flowAt('c1-match-edred', ['loss', 'loss'], ['full-strength'])
     expect(persona()).toMatch(/rematch relief II/)
     flow.chess.load('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1') /* the rival is mated: a win at relief II */
-    expect(flow.fullStrengthOffer()).toEqual({ rival: 'Edred', step: 2 })
+    expect(flow.fullStrengthOffer()).toEqual({ rival: 'Edred', step: 2, early: false })
     expect(flow.fullStrengthSeal()).toBeNull()
     history.push(entry('c1-match-edred', 'win', 9)) /* recorded as the game does */
 
@@ -135,10 +135,19 @@ describe('rematch relief in the campaign', () => {
     expect(flow.fullStrengthSeal()).toBe('Edred')
     expect(flow.fullStrengthOffer()).toBeNull()
 
-    /* Run it back after a lost rematch goes back to the normal relief rule. */
+    /* Run it back after a finished, lost rematch goes back to the normal relief rule. */
     history.push(entry('c1-match-edred', 'loss', 10))
-    flow.resetChessScene()
+    flow.chess.load('7K/6q1/6k1/8/8/8/8/8 w - - 0 1') /* the player is mated */
+    expect(flow.retryCurrentBattle()).toBe(true)
     expect(persona()).toMatch(/rematch relief I:/)
+  })
+
+  it('trial full-strength: the Advance rule never applies in a duel', () => {
+    const { flow } = flowAt('c1-match-edred', ['win'], ['full-strength'])
+    expect(flow.canAdvance()).toBe(true)
+    const f = flow as unknown as { mode: string }
+    f.mode = 'duel' /* a duel started from the archive while this scene is current */
+    expect(flow.canAdvance()).toBe(false)
   })
 
   it('with early-relief on too, the full-strength rematch still plays as authored', () => {
@@ -148,6 +157,9 @@ describe('rematch relief in the campaign', () => {
     expect(flow.fullStrengthOffer()?.step).toBe(1)
     history.push(entry('c1-match-edred', 'win', 9))
     expect(flow.rematchAtFullStrength()).toBe(true)
+    expect(persona()).not.toMatch(/relief/)
+    /* Reset mid-rematch keeps the rival as authored. */
+    flow.resetChessScene()
     expect(persona()).not.toMatch(/relief/)
   })
 

@@ -46,6 +46,17 @@ describe('createRewardOverlayController', () => {
     el.remove()
   })
 
+  it('focuses a sheet\'s marked default action over an earlier optional one', async () => {
+    const el = document.createElement('div')
+    el.classList.add('hidden')
+    document.body.appendChild(el)
+    const c = createRewardOverlayController(el)
+    c.open('<div class="reward-sheet"><div class="echo-controls reward-actions"><button type="button" id="opt">Rematch</button><button type="button" id="adv" data-autofocus>Advance</button></div></div>')
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('adv'))
+    c.close()
+    el.remove()
+  })
+
   it('open runs cleanup from previous open before replacing content', () => {
     const el = document.createElement('div')
     el.classList.add('hidden')
