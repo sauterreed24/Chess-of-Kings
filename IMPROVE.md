@@ -50,7 +50,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | — |
 | C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (48 losses, 30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **0.98/0.77/3 · 1.00/0.81/4** |
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
-| C12 | Puzzle slip told: after a natural wrong first move that loses the one-move proof, the guide says so (recall) / says so wrongly (false alarms); reference goal test in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (59 losing slips of 92, tune) | **1.00 / 0.00** (tune; holdout: final run in progress) |
+| C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
@@ -155,8 +155,9 @@ session-2 decisions.
 - Baseline reproduced s3c-new-tune exactly. Played Chapter I as a careless novice on a phone viewport.
 - New check C12 (puzzle slip feedback): 59 of 92 natural wrong first moves lose the one-move proof;
   the guide said so in 0 (it kept naming the capture that no longer works).
-- KEPT: "That move let the proof slip — Take back to try again." + Hint counts take backs. C12 recall
-  0 → 1.00, false alarms 0 (tune; holdout: final run in progress). Rejected first design (engine eval drop): the
+- KEPT: "That move let the proof slip — Take back to try again." + Hint counts take backs; spoken
+  once for screen readers. C12 recall 0 → 1.00, false alarms 0 (tune and holdout). Rejected first
+  design (engine eval drop): the
   engine prefers Kd2 over the lesson's Bxd4 (B vs bare king = dead draw), so eval can't judge slips.
 - KEPT: puzzle Hint marks a move that completes the proof (was the engine's favourite: Nc3 in the
   castling lesson, d4 in the fianchetto, a "checkmate" line in the luft puzzle — 3/23), using the
@@ -164,7 +165,13 @@ session-2 decisions.
 - MEASURED: early-relief on holdout with the corrected clock (walls 3 → 0; comebacks 0.21 → 0.18).
 - Not done: C9 re-run; the bolder idea this round was skipped (kept the session short) — next
   session should pick one from a different area (goals/progression or feel).
-- Review: independent review in progress.
+- Review (fresh agent, code only): Hint/slip used "any move that meets the goal" (king walk instead
+  of castling, recapturable captures) → both now use the validation tests' sound-proof rule; C12's
+  reference used pure material → now the sound rule with the game's materialAdvantage, 8 slips per
+  puzzle (a loose-proof sabotage scores 0.87, failing the target); `--slip-only` wiped a concurrent
+  run's output → own folder; proof test uncached on every emit → cached (~7 ms once per position);
+  slip not announced → spoken once; pre-existing: solved puzzle said "Black to move" → "Proof sealed".
+- Final full eval, tune and holdout: every game check identical to the session start.
 - Process: (1) harness read a stale payload (fixed by re-emitting; Playbook line); (2) the first slip
   judge used engine eval and was wrong for material puzzles — check the goal definition first.
 
