@@ -162,11 +162,15 @@ export type ChessUiPayload = {
   canHint: boolean
   /** Puzzle board is over (mate, stalemate, dead draw) without the proof: only Reset helps. */
   puzzleSpent: boolean
+  /** A missed move let the one-move proof slip (Take back restores it). */
+  puzzleSlipped: boolean
   /** Short hint tied to turn / mode — shown as `aria-describedby` for the board. */
   boardGuide: string
 }
 
 const recapLessonEngine = createLessonEngine()
+
+const PIECE_NAMES_FOR_HINT: Record<string, string> = { n: 'a knight', b: 'a bishop', r: 'a rook', q: 'a queen' }
 
 /** Conversion persona, spoken as the court would file it. */
 function conversionSchoolNoun(persona: string): string {
@@ -1041,6 +1045,7 @@ export class GameFlow {
         this.chess.turn() === this.playerColor &&
         !(this.mode === 'calibration' && this.calibrationSolved()),
       puzzleSpent: this.isPuzzleSpent(),
+      puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
     })
   }
@@ -1674,11 +1679,18 @@ export class GameFlow {
           to: hinted.to,
           promotion: hinted.promotion,
         })
-        if (played && proof && this.puzzleScene?.hint && this.sanLog.length === 0) {
-          /* The authored hint is written for the opening position (phones hide it in the lesson text). */
+        if (played && proof && this.puzzleScene) {
+          /* The authored hint is written for the opening position (phones hide it in
+             the lesson text); later, the lesson's own goal line names the idea. */
           fromSquare = played.from as Square
           toSquare = played.to as Square
-          reason = this.puzzleScene.hint
+          const teaching = this.puzzleScene.teaching
+          reason =
+            (this.sanLog.length === 0 ? this.puzzleScene.hint : undefined) ??
+            teaching?.goalBrief ??
+            teaching?.goalPlain ??
+            describeHint({ san: played.san, piece: played.piece, captured: played.captured }, false)
+          if (played.promotion && played.promotion !== 'q') reason = `${reason} Promote to ${PIECE_NAMES_FOR_HINT[played.promotion]}.`
         } else if (played) {
           fromSquare = played.from as Square
           toSquare = played.to as Square
@@ -1966,7 +1978,11 @@ export class GameFlow {
     if (this.isPuzzleProofLost()) {
       return 'That move let the proof slip — Take back to try again.'
     }
-    if (this.isSceneTerminalForCurrentMode() || this.chess.isGameOver()) {
+    if (
+      this.isSceneTerminalForCurrentMode() ||
+      this.chess.isGameOver() ||
+      (this.mode === 'puzzle' && this.puzzleSolved())
+    ) {
       return 'Proof sealed. Continue when Advance appears.'
     }
     if (this.aiThinking) {
@@ -2415,53 +2431,80 @@ export class GameFlow {
 
   /**
    * Every teaching puzzle is a one-move proof. After a move that missed it
-   * and the archive's reply, the proof is gone when no legal move reaches
-   * the goal any more — the goal line would otherwise keep pointing at a
-   * capture or square that no longer works. Take back (two plies) restores it.
+   * and the archive's reply, the proof is gone when no *sound* proof move is
+   * left — the goal line would otherwise keep pointing at a capture or
+   * square that no longer works. Take back (two plies) restores it.
    */
   private isPuzzleProofLost(): boolean {
     if (this.mode !== 'puzzle' || !this.puzzleScene || this.sanLog.length === 0) return false
     if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return false
     if (this.puzzleSolved()) return false
-    return !this.oneMoveProofOn(this.chess.fen())
+    return this.soundProofs(this.chess.fen()).length === 0
   }
 
-  /** Some legal move from `fen` reaches the puzzle goal (player to move). */
-  private oneMoveProofOn(fen: string): boolean {
+  /** Sound proofs per position (puzzle id + FEN); a puzzle board has few positions. */
+  private soundProofCache = new Map<string, Move[]>()
+
+  /**
+   * Moves from `fen` that complete the proof the way the lesson means it —
+   * the rule chapters.validation.test.ts holds every puzzle's opening to:
+   * mate; a material win that survives every reply; a piece placed where no
+   * reply takes it; a king goal reached by castling. The game still seals on
+   * any move that meets the goal; this only decides what to teach.
+   */
+  private soundProofs(fen: string): Move[] {
+    const p = this.puzzleScene
+    if (!p) return []
+    const key = `${p.id}|${fen}`
+    const cached = this.soundProofCache.get(key)
+    if (cached) return cached
     const probe = new Chess(fen)
-    if (probe.turn() !== this.playerColor) return false
-    for (const m of probe.moves({ verbose: true })) {
-      probe.move(m)
-      const reaches = this.puzzleSolved(probe)
-      probe.undo()
-      if (reaches) return true
+    const proofs: Move[] = []
+    if (probe.turn() === this.playerColor) {
+      for (const m of probe.moves({ verbose: true })) {
+        probe.move(m)
+        if (this.puzzleSolved(probe) && this.proofHolds(probe, m)) proofs.push(m)
+        probe.undo()
+      }
     }
-    return false
+    if (this.soundProofCache.size > 400) this.soundProofCache.clear()
+    this.soundProofCache.set(key, proofs)
+    return proofs
   }
 
-  /** A legal move that reaches the puzzle goal now, preferring the engine's choice. */
-  private proofMoveFrom(engineUci: string | null): { from: string; to: string; promotion?: string } | null {
-    const probe = new Chess(this.chess.fen())
-    const proofs = probe.moves({ verbose: true }).filter((m) => {
-      probe.move(m)
-      const reaches = this.puzzleSolved(probe)
-      probe.undo()
-      return reaches
-    })
+  /** `after` is the board just after `move` reached the goal (opponent to move). */
+  private proofHolds(after: Chess, move: Move): boolean {
+    const g = this.puzzleScene!.goal
+    if (g.kind === 'mate') return true
+    if (g.kind === 'pieceOn') {
+      if (g.pieceType === 'k') return move.flags.includes('k') || move.flags.includes('q')
+      return !after.moves({ verbose: true }).some((r) => r.to === g.square && r.captured)
+    }
+    for (const r of after.moves({ verbose: true })) {
+      after.move(r)
+      const kept = materialAdvantage(after, this.playerColor) >= g.minCp
+      after.undo()
+      if (!kept) return false
+    }
+    return true
+  }
+
+  /** A sound proof move now, preferring the engine's choice. */
+  private proofMoveFrom(engineUci: string | null): Move | null {
+    const proofs = this.soundProofs(this.chess.fen())
     if (proofs.length === 0) return null
-    const pick = proofs.find((m) => `${m.from}${m.to}${m.promotion ?? ''}` === engineUci) ?? proofs[0]!
-    return { from: pick.from, to: pick.to, promotion: pick.promotion }
+    return proofs.find((m) => `${m.from}${m.to}${m.promotion ?? ''}` === engineUci) ?? proofs[0]!
   }
 
-  /** Take backs (player move + reply) needed to reach the last position where the proof was on. */
+  /** Take backs (player move + reply) needed to reach the last position with a sound proof. */
   private takeBacksToProof(): number {
     for (let i = this.history.length - 1, n = 0; i >= 0; i--) {
       const fen = this.history[i]!
       if (fen.split(' ')[1] !== this.playerColor) continue
-      if (this.oneMoveProofOn(fen)) return n
+      if (this.soundProofs(fen).length > 0) return Math.max(1, n)
       n++
     }
-    return 0
+    return Math.max(1, Math.floor((this.history.length - 1) / 2))
   }
 
   resetChessScene() {

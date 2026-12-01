@@ -167,6 +167,9 @@ export function applyChessUi(
     window.setTimeout(() => dom.boardStatus.classList.remove('status-pill--recovered'), 1800)
   }
   play.prevSessionRecovered = p.sessionRecovered
+  /* The guide is only aria-describedby on the board; speak the slip once. */
+  if (p.puzzleSlipped && !play.prevPuzzleSlipped) announcer.say(p.boardGuide)
+  play.prevPuzzleSlipped = p.puzzleSlipped
   dom.boardGuide.textContent = p.boardGuide
   dom.mobileBoardGuide.textContent = p.boardGuide
   if (p.sessionRecovered) {

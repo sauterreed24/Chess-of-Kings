@@ -25,7 +25,9 @@ if (args[0] === '--compare') {
 const seedset = flag('seedset', 'tune')
 const quick = args.includes('--quick')
 const shards = Number(flag('shards', Math.max(1, Math.min(4, cpus().length))))
-const outDir = `eval/out/${seedset}`
+const slipOnly = args.includes('--slip-only')
+/* --slip-only writes to its own folder so it never wipes a full run's output. */
+const outDir = slipOnly ? `eval/out/${seedset}-slip` : `eval/out/${seedset}`
 const label = flag('label', seedset)
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
@@ -53,7 +55,7 @@ const runShard = (i, file = 'eval/campaign.eval.ts', extraEnv = {}) =>
   })
 
 /* `--slip-only`: run only the C12 puzzle-slip check (about a minute) and print it. */
-if (args.includes('--slip-only')) {
+if (slipOnly) {
   await runShard(0, 'eval/puzzleSlip.eval.ts', { EVAL_SHARD: '0/1' })
   const slip = scoreSlip(JSON.parse(readFileSync(`${outDir}/slip.json`, 'utf8')))
   console.log(JSON.stringify(slip, null, 1))

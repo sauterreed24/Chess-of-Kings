@@ -13,6 +13,8 @@ export type MountPlayState = {
   lastEvalScore: number
   pendingBoardReveal: boolean
   prevSessionRecovered: boolean
+  /** Last payload's puzzleSlipped, so the slip is spoken once. */
+  prevPuzzleSlipped: boolean
   announcedOutcomeKey: string
   recapShownForKey: string
   latestResolvedForRecap: ChessUiPayload | null
@@ -30,6 +32,7 @@ export function createMountPlayState(): MountPlayState {
     lastEvalScore: Number.NaN,
     pendingBoardReveal: false,
     prevSessionRecovered: false,
+    prevPuzzleSlipped: false,
     announcedOutcomeKey: '',
     recapShownForKey: '',
     latestResolvedForRecap: null,

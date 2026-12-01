@@ -152,16 +152,52 @@ describe('GameFlow AI / puzzles', () => {
     flow.requestHint()
     expect(latest()?.coachTip).toMatch(/Take back 2 times/)
 
-    /* 1. Ba1 Ke5: Bxd4 still wins the knight on the spot, so the goal stands. */
+    /* 1. Ba1 Ke5: Bxd4 would seal the puzzle, but Kxd4 wins the bishop back —
+       not the lesson, so it counts as a slip and the Hint will not mark it. */
     flow.chess.load('8/8/8/4k3/3n4/8/8/B2K4 w - - 2 2')
     f.sanLog = ['Ba1', 'Ke5']
     f.history = [start, '8/8/5k2/8/3n4/8/8/B2K4 b - - 1 1', flow.chess.fen()]
     f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/let the proof slip/)
+    expect(latest()?.puzzleSlipped).toBe(true)
+
+    /* 1. Kc1 Kg6: the knight is still loose and the king too far — the goal stands. */
+    flow.chess.load('8/8/6k1/8/3n4/2B5/8/2K5 w - - 2 2')
+    f.sanLog = ['Kc1', 'Kg6']
+    f.history = [start, '8/8/5k2/8/3n4/2B5/8/2K5 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
     expect(latest()?.boardGuide).toMatch(/Take the loose knight/)
+    expect(latest()?.puzzleSlipped).toBe(false)
 
     /* The untouched puzzle never claims a slip. */
     flow.resetChessScene()
     expect(latest()?.boardGuide).not.toMatch(/slip/)
+  })
+
+  it('a king walk is not the castling lesson: after 1. Kf1 the proof has slipped', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 4)
+    expect(flow.currentScene().id).toBe('c1-tutorial-castle')
+    const f = flow as unknown as { sanLog: string[]; history: string[]; emitChess(): void }
+    const start = flow.chess.fen()
+    flow.chess.move('Kf1')
+    const mid = flow.chess.fen()
+    flow.chess.move('d6')
+    f.sanLog = ['Kf1', 'd6']
+    f.history = [start, mid, flow.chess.fen()]
+    f.emitChess()
+    /* Kg1 would still put the king on g1 (and seal), but castling is the lesson. */
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.boardGuide).toMatch(/let the proof slip/)
+    flow.requestHint()
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.coachTip).toMatch(/Take back once/)
   })
 
   it('every puzzle\'s Hint marks a move that completes its proof, in the authored words', () => {

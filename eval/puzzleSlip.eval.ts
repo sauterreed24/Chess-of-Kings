@@ -1,16 +1,16 @@
 /* Readability check (C12): after a puzzle move that throws the proof away,
    does the board tell the player? Every teaching puzzle is a one-move proof
-   (chapters.validation.test.ts), so for each puzzle play up to four seeded
+   (chapters.validation.test.ts), so for each puzzle play up to eight seeded
    non-solving first moves, let the archive reply, and compare the board
-   guide with a reference test written here, independent of the game's code:
-   the proof is lost when no legal move now reaches the goal.
+   guide with a reference rule written here, apart from the game's code:
+   the proof is lost when no legal move is a sound proof any more.
 
    told = the guide says the proof slipped / to take back.
    Writes one JSON file; eval/run.mjs scores it. Env: EVAL_OUT, EVAL_SEEDSET. */
 import { describe, it, vi } from 'vitest'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { Chess } from 'chess.js'
-import type { Square, PieceSymbol } from 'chess.js'
+import type { Move, Square, PieceSymbol } from 'chess.js'
 
 vi.mock('../src/app/storage', () => ({
   loadSave: () => null,
@@ -23,24 +23,21 @@ import { GameFlow } from '../src/app/gameFlow'
 import type { ChessUiPayload } from '../src/app/gameFlow'
 import { PLAYABLE_CHAPTERS } from '../src/data/chapters'
 import type { PuzzleScene } from '../src/types'
+import { materialAdvantage } from '../src/chess/ai'
 import { installVirtualClock, seedRandom } from './determinism'
 
 const OUT = process.env.EVAL_OUT ?? 'eval/out'
 const SEEDSET = process.env.EVAL_SEEDSET ?? 'tune'
-const SLIPS_PER_PUZZLE = 4
+const SLIPS_PER_PUZZLE = 8
 
 /** A guide line that tells the player the proof slipped. */
 export const SLIP_TOLD = /slip|take back to try/i
 
-/* The game's published piece values (src/chess/evaluate.ts). */
-const VALUE: Record<string, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
-function material(c: Chess, color: 'w' | 'b'): number {
-  let n = 0
-  for (const row of c.board()) for (const p of row) if (p) n += (p.color === color ? 1 : -1) * VALUE[p.type]!
-  return n
-}
-
-/** Reference goal test (written separately from GameFlow.puzzleSolved). */
+/* Reference rule, written here apart from GameFlow: a *sound* one-move proof
+   is what chapters.validation.test.ts demands of every puzzle's opening —
+   mate; a material win (the game's own materialAdvantage) that survives
+   every reply; a piece placed where no reply takes it; a king goal reached by
+   castling. The proof is lost when no legal move is a sound proof. */
 function reached(c: Chess, puzzle: PuzzleScene): boolean {
   const g = puzzle.goal
   if (g.kind === 'mate') return c.isCheckmate()
@@ -48,15 +45,30 @@ function reached(c: Chess, puzzle: PuzzleScene): boolean {
     const p = c.get(g.square)
     return Boolean(p && p.color === g.color && p.type === g.pieceType)
   }
-  return material(c, puzzle.playerColor) >= g.minCp
+  return materialAdvantage(c, puzzle.playerColor) >= g.minCp
 }
 
-function oneMoveProofExists(fen: string, puzzle: PuzzleScene): boolean {
+function sound(after: Chess, move: Move, puzzle: PuzzleScene): boolean {
+  const g = puzzle.goal
+  if (g.kind === 'mate') return true
+  if (g.kind === 'pieceOn') {
+    if (g.pieceType === 'k') return move.san.startsWith('O-O')
+    return !after.moves({ verbose: true }).some((r) => r.to === g.square && r.captured)
+  }
+  return after.moves({ verbose: true }).every((r) => {
+    after.move(r)
+    const kept = materialAdvantage(after, puzzle.playerColor) >= g.minCp
+    after.undo()
+    return kept
+  })
+}
+
+function soundProofExists(fen: string, puzzle: PuzzleScene): boolean {
   const c = new Chess(fen)
   if (c.turn() !== puzzle.playerColor) return false
   return c.moves({ verbose: true }).some((m) => {
     c.move(m)
-    const ok = reached(c, puzzle)
+    const ok = reached(c, puzzle) && sound(c, m, puzzle)
     c.undo()
     return ok
   })
@@ -113,7 +125,7 @@ describe('puzzle slip feedback', () => {
           rows.push({
             id: puzzle.id,
             move: t.san,
-            lost: !flow.chess.isGameOver() && !oneMoveProofExists(flow.chess.fen(), puzzle),
+            lost: !flow.chess.isGameOver() && !soundProofExists(flow.chess.fen(), puzzle),
             solved: flow.canAdvance(),
             gameOver: flow.chess.isGameOver(),
             told: SLIP_TOLD.test(guide),

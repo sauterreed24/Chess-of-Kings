@@ -99,6 +99,7 @@ function payload(chess: Chess): ChessUiPayload {
     canRetry: false,
     canHint: false,
     puzzleSpent: false,
+    puzzleSlipped: false,
     mentorInsight: null,
     aiPersona: null,
     aiFlavor: null,
@@ -419,6 +420,32 @@ describe('applyChessUi', () => {
     expect(dom.btnHint.hidden).toBe(true)
     expect(dom.btnHint.disabled).toBe(true)
     expect(tools.classList.contains('hidden')).toBe(false)
+  })
+
+  it('speaks a slipped proof once (the guide is not a live region)', () => {
+    const chess = new Chess('8/4k3/8/8/3n4/8/3B4/3K4 w - - 2 2')
+    const dom = refs()
+    const say = vi.fn()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: { ...createAnnouncer(node()), say },
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const slipped = {
+      ...payload(chess),
+      calibration: undefined,
+      status: 'White to move.',
+      sanLog: ['Bd2', 'Ke7'],
+      sanQuality: [null, null],
+      puzzleSlipped: true,
+      boardGuide: 'That move let the proof slip — Take back to try again.',
+    }
+    applyChessUi(slipped, rt, cbs)
+    applyChessUi(slipped, rt, cbs)
+    expect(say.mock.calls.filter((c) => /proof slip/.test(String(c[0])))).toHaveLength(1)
   })
 
   it('shows Reset on a docked puzzle once the proof is spent (no dead end)', () => {
