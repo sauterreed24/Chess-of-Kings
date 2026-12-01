@@ -182,6 +182,22 @@ export function scoreLedger(rows) {
   }
 }
 
+/* C12 puzzle slip feedback (rows from puzzleSlip.eval.ts): a wrong first move that
+   truly lost the proof should be called out (recall); a move that did not —
+   including the archive's own best move — should not be (false alarms). */
+export function scoreSlip(rows) {
+  const lost = rows.filter((r) => r.lost && !r.solved)
+  const fine = rows.filter((r) => !r.lost && !r.solved)
+  return {
+    recall: round(lost.filter((r) => r.told).length / Math.max(1, lost.length)),
+    falseAlarm: round(fine.filter((r) => r.told).length / Math.max(1, fine.length)),
+    lost: lost.length,
+    fine: fine.length,
+    missed: lost.filter((r) => !r.told).map((r) => `${r.id} ${r.move}`),
+    target: 'recall >= 0.90, false alarms <= 0.05',
+  }
+}
+
 export function formatScorecard(sc) {
   const c = sc.checks
   const lines = []
@@ -201,6 +217,9 @@ export function formatScorecard(sc) {
   if (c.ledger && c.ledger.counts.blunder + c.ledger.counts.mistake > 0) {
     const l = c.ledger
     lines.push(`  C11 ledger marks blunder/mistake precision, recall, false alarms: ${l.blunderPrecision} / ${l.mistakePrecision}, ${l.recall}, ${l.falseAlarm}  (${l.counts.blunder} blunder, ${l.counts.mistake} mistake marks)  [${l.target}]`)
+  }
+  if (c.slip) {
+    lines.push(`  C12 puzzle slip told (recall / false alarms): ${c.slip.recall} / ${c.slip.falseAlarm}  (${c.slip.lost} losing slips, ${c.slip.fine} fine moves)  [${c.slip.target}]`)
   }
   lines.push('')
   lines.push('PER MATCH (first-try score / clear rate within attempts / mean tries)')
@@ -234,6 +253,8 @@ export function compareRuns(a, b) {
     ['ledger.mistakePrec', a.checks.ledger?.mistakePrecision, b.checks.ledger?.mistakePrecision],
     ['ledger.recall', a.checks.ledger?.recall, b.checks.ledger?.recall],
     ['ledger.falseAlarm', a.checks.ledger?.falseAlarm, b.checks.ledger?.falseAlarm],
+    ['slip.recall', a.checks.slip?.recall, b.checks.slip?.recall],
+    ['slip.falseAlarm', a.checks.slip?.falseAlarm, b.checks.slip?.falseAlarm],
   ]
   return rows.map(([k, x, y]) => `${k.padEnd(18)} ${String(x).padStart(8)} -> ${String(y).padStart(8)}`).join('\n')
 }
