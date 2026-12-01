@@ -135,4 +135,24 @@ describe('showRewardBundles html', () => {
     expect(item.textContent).toContain('4. Qf3 cost about 3.1 pawns')
     expect(root.querySelector('.eval-arc title')?.textContent).toBe('Costliest: 4. Qf3')
   })
+
+  it('trial full-strength: names the seal or offers the rematch that earns it', () => {
+    const base = createRewardFlowWithoutHistory()
+    const offered = buildRewardOverlayHtml(
+      { ...base, fullStrengthOffer: () => ({ rival: 'Edred', step: 2 }), fullStrengthSeal: () => null } as unknown as GameFlow,
+      [],
+      null,
+    )
+    expect(offered).toContain('Won against rematch relief II. Beat Edred at full strength')
+    expect(offered).toContain('id="btn-reward-full-strength"')
+    const sealed = buildRewardOverlayHtml(
+      { ...base, fullStrengthOffer: () => null, fullStrengthSeal: () => 'Edred' } as unknown as GameFlow,
+      [],
+      null,
+    )
+    expect(sealed).toContain('Full-strength seal — Edred beaten as authored.')
+    expect(sealed).not.toContain('btn-reward-full-strength')
+    /* Trial off (or an older flow): nothing extra. */
+    expect(buildRewardOverlayHtml(base, [], null)).not.toContain('Court seal')
+  })
 })

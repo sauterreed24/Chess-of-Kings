@@ -934,6 +934,7 @@ export class GameFlow {
       /* Fixed for the whole game: a loss followed by undo must not ease the
          rival mid-game; the next attempt picks the new streak up. */
       this.matchReliefStreak = this.reliefStreakFor(sc.id)
+      this.takeFullStrengthBoard()
       this.rivalResignedFen = null
       this.playerColor = sc.playerColor
       this.chess.load(sc.fen ?? DEFAULT_POSITION)
@@ -1373,7 +1374,60 @@ export class GameFlow {
   /** The streak the rival plays at. Trial `early-relief` adds one here, at
       read time only, so the snapshot keeps the real loss streak. */
   private effectiveReliefStreak(): number {
+    if (this.boardAtFullStrength) return 0
     return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
+  }
+
+  /* ── Trial `full-strength`: a court seal for beating a rival as authored ──
+     Session-only: nothing new is saved. The rematch is an ordinary game in
+     match history; a scene already won (by history) can always be advanced
+     while the trial is on, so a lost rematch never blocks progress. */
+  private fullStrengthPending = false
+  private boardAtFullStrength = false
+
+  /** Called when a match board is set up: a requested rematch plays as authored. */
+  private takeFullStrengthBoard(): void {
+    this.boardAtFullStrength = this.fullStrengthPending
+    this.fullStrengthPending = false
+  }
+
+  /** Relief step this board was played at (0 = full strength). */
+  private boardReliefStep(): number {
+    return rematchRelief(this.effectiveReliefStreak()).step
+  }
+
+  /** After a campaign win with relief: the rival and the step, to offer a full-strength rematch. */
+  fullStrengthOffer(): { rival: string; step: number } | null {
+    if (!this.trials.has('full-strength') || this.mode !== 'match' || !this.matchScene) return null
+    if (this.computeMatchOutcome() !== 'win') return null
+    const step = this.boardReliefStep()
+    return step > 0 ? { rival: this.matchScene.opponentName, step } : null
+  }
+
+  /** After a campaign win at full strength: the rival's name, for the court's seal. */
+  fullStrengthSeal(): string | null {
+    if (!this.trials.has('full-strength') || this.mode !== 'match' || !this.matchScene) return null
+    if (this.computeMatchOutcome() !== 'win' || this.boardReliefStep() > 0) return null
+    return this.matchScene.opponentName
+  }
+
+  /** Replay the won match against the rival as authored (no relief, no early relief). */
+  rematchAtFullStrength(): boolean {
+    if (!this.fullStrengthOffer()) return false
+    this.snapshots.clearPendingSnapshot()
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
+    this.fullStrengthPending = true
+    this.refreshScene()
+    return true
+  }
+
+  /** The current match scene has a recorded win (the trial never traps progress). */
+  private matchSceneWonBefore(): boolean {
+    const sc = this.currentScene()
+    return sc.type === 'match' && this.matchHistory.some((h) => h.opponentId === sc.id && h.outcome === 'win')
   }
 
   private tuneProfileForDuel(
@@ -2524,6 +2578,7 @@ export class GameFlow {
     } else if (sc.type === 'match') {
       this.chess.load(sc.fen ?? DEFAULT_POSITION)
       this.matchReliefStreak = this.reliefStreakFor(sc.id)
+      this.takeFullStrengthBoard()
     } else if (sc.type === 'calibration') {
       this.chess.load(DEFAULT_POSITION)
       this.calibrationMoves = 0
@@ -2661,6 +2716,7 @@ export class GameFlow {
   }
 
   canAdvance(): boolean {
+    if (this.trials.has('full-strength') && !this.aiThinking && this.matchSceneWonBefore()) return true
     return this.campaign.canAdvance({
       aiThinking: this.aiThinking,
       mode: this.mode,

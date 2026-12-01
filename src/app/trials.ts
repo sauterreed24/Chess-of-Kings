@@ -8,7 +8,7 @@
  * touch saved progress and survives the home-screen PWA dropping the query.
  */
 
-export const TRIAL_IDS = ['early-relief'] as const
+export const TRIAL_IDS = ['early-relief', 'full-strength'] as const
 export type TrialId = (typeof TRIAL_IDS)[number]
 
 export const TRIALS_STORAGE_KEY = 'calculus-of-kings-trials-v1'
