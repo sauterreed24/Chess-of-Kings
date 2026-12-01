@@ -47,7 +47,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C6 | Puzzles: clear rate skilled / club / novice | 1.00 / ≥0.80 | 1/1/1 | 1/1/1 (guard) |
 | C7 | Pacing: words to first rival; club match plies p50 | p50 40–140 | 1419 w; 78 | 1419 w; 78 |
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
-| C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | — |
+| C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | 0 (2 vs 2, tune) |
 | C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (48 losses, 30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **0.98/0.77/3 · 1.00/0.81/4** |
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
 | C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
@@ -63,7 +63,7 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    rivals as a trial.
 3. C10 "missed" (3 / 4 of 48 losses get no lesson despite a ≥3-pawn mistake): the recap could
    say "lost the thread around move N" when nothing verifies but the eval fell ≥ 3.
-3b. Re-run C9 (device gap) on the corrected clock (still owed).
+3b. C9 re-run done (gap 0, session 4).
 3c. Puzzles: "Turning point" in the loss recap and puzzle pacing were not looked at this session.
 4. "Turning point" (largest swing toward the player) often names a rival move next to "Study this"
    on a loss — two different moves highlighted. Readability; check with a human first.
@@ -132,6 +132,7 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 ## Trials (built behind a switch, waiting for the owner's verdict)
 | Trial | Switch | What changes | Measured off → on (corrected clock, tune) |
 |---|---|---|---|
+| full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator run with it on in progress. Compare: does the seal make you want to replay a beaten rival? |
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
@@ -163,8 +164,12 @@ session-2 decisions.
   castling lesson, d4 in the fianchetto, a "checkmate" line in the luft puzzle — 3/23), using the
   authored hint text at the start (phones never showed it). Test walks all 23 puzzles.
 - MEASURED: early-relief on holdout with the corrected clock (walls 3 → 0; comebacks 0.21 → 0.18).
-- Not done: C9 re-run; the bolder idea this round was skipped (kept the session short) — next
-  session should pick one from a different area (goals/progression or feel).
+Round 2 (owner: "continue")
+- C9 re-run on the corrected clock: desktop-speed walls = phone-speed walls (Prax, Elara): gap 0.
+- TRIAL (bolder, goals & progression): full-strength court seal + "Rematch at full strength" after a
+  relief win (previously no way back to a beaten rival). Review found: the Advance bypass fired in
+  duels (HIGH, fixed: match mode only); Reset dropped full strength under early-relief (fixed);
+  Enter focused the rematch (Advance now the marked default); wording vs early relief (fixed).
 - Review (fresh agent, code only): Hint/slip used "any move that meets the goal" (king walk instead
   of castling, recapturable captures) → both now use the validation tests' sound-proof rule; C12's
   reference used pure material → now the sound rule with the game's materialAdvantage, 8 slips per

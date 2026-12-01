@@ -48,6 +48,28 @@ In a puzzle, Hint now marks a sound proof move (the engine's choice when it is o
 position it says the puzzle's own authored hint, e.g. "Short castle: the king moves two squares
 toward the h-rook."; later, the lesson's goal line. A test walks all 23 puzzles.
 
+## 4. Trial (off by default): `?try=full-strength` — a court seal
+
+The bolder idea of the session, from a new area (goals and progression). Rematch relief makes many
+campaign wins eased ones, and after a win there was no way back to that rival. With the trial on:
+
+- After a campaign win with relief, the verdict sheet reads "Won against rematch relief II. Beat
+  Edred at full strength for the court's seal — the win already stands." and offers **Rematch at
+  full strength** (Advance stays the default action for Enter).
+- The rematch plays the rival as authored (no relief, and no early relief if that trial is on too),
+  through Reset, until the game ends. Winning it — or any win without relief — reads "Full-strength
+  seal — Edred beaten as authored."
+- It never traps progress: a match scene with a recorded win can always be advanced (campaign match
+  mode only). Nothing new is saved; rematches are ordinary games in match history.
+
+Bots never press the button, so the evaluator's numbers are the same with the trial on and off;
+this one is for the owner to judge by play.
+
+## 5. Device gap (C9) on the corrected clock
+
+At desktop speed (350 nodes/ms) the club bot meets the same two walls (Prax, Elara) as at the
+reference phone speed: gap 0. Rivals are the same opponent on every device.
+
 ## Independent review
 
 A fresh agent reviewed the commits from code alone. It found the Hint and slip test accepting loose
@@ -62,6 +84,12 @@ sealed".
 
 Re-measured on the corrected evaluator clock (off → on, held-out seeds): walls 3 → 0, club first-try
 score 0.16 → 0.32, tries per rival 2.8 → 2.05, comebacks 0.21 → 0.18. Still off by default.
+
+A second review covered the full-strength trial: its "already won" Advance rule also fired in a
+duel started while the won scene was current (fixed: campaign match mode only); Reset mid-rematch
+dropped full strength when early-relief was also on (fixed); Enter focused the rematch button
+(Advance is now the marked default); the card's relief name disagreed with the dossier under early
+relief (fixed).
 
 ## Tests
 
