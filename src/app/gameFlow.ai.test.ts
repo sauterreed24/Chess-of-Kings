@@ -120,6 +120,50 @@ describe('GameFlow AI / puzzles', () => {
     expect(fresh?.puzzleSpent).toBe(false)
   })
 
+  it('says when a missed move let the one-move proof slip, and points to Take back', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 2)
+    expect(flow.currentScene().id).toBe('c1-tutorial-hanging')
+    const f = flow as unknown as { sanLog: string[]; history: string[]; emitChess(): void }
+    const latest = () => onChessUpdate.mock.calls.at(-1)?.[0]
+
+    /* 1. Bd2? Ke7: the knight is no longer loose, no capture wins material. */
+    const start = flow.chess.fen()
+    flow.chess.load('8/4k3/8/8/3n4/8/3B4/3K4 w - - 2 2')
+    f.sanLog = ['Bd2', 'Ke7']
+    f.history = [start, '8/8/5k2/8/3n4/8/3B4/3K4 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/let the proof slip — Take back to try again/)
+    flow.requestHint()
+    expect(latest()?.coachTip).toMatch(/Take back once: the proof was on the board before your last move/)
+
+    /* A second miss (2. Bf4 Kd7): two take backs reach the proof again. */
+    flow.chess.load('8/3k4/8/8/3n1B2/8/8/3K4 w - - 4 3')
+    f.sanLog = ['Bd2', 'Ke7', 'Bf4', 'Kd7']
+    f.history = [start, '8/8/5k2/8/3n4/8/3B4/3K4 b - - 1 1', '8/4k3/8/8/3n4/8/3B4/3K4 w - - 2 2', '8/4k3/8/8/3n1B2/8/8/3K4 b - - 3 2', flow.chess.fen()]
+    flow.requestHint()
+    expect(latest()?.coachTip).toMatch(/Take back 2 times/)
+
+    /* 1. Ba1 Ke5: Bxd4 still wins the knight on the spot, so the goal stands. */
+    flow.chess.load('8/8/8/4k3/3n4/8/8/B2K4 w - - 2 2')
+    f.sanLog = ['Ba1', 'Ke5']
+    f.history = [start, '8/8/5k2/8/3n4/8/8/B2K4 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/Take the loose knight/)
+
+    /* The untouched puzzle never claims a slip. */
+    flow.resetChessScene()
+    expect(latest()?.boardGuide).not.toMatch(/slip/)
+  })
+
   it('still files an explicit Hint line on teaching puzzles', () => {
     const onChessUpdate = vi.fn()
     const flow = new GameFlow(PLAYABLE_CHAPTERS, {

@@ -1646,6 +1646,16 @@ export class GameFlow {
     if (this.mode === 'calibration' && this.calibrationSolved()) return
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
+    if (this.isPuzzleProofLost()) {
+      /* The engine's idea from here would teach a different lesson. */
+      const n = this.takeBacksToProof()
+      this.lastCoachTip =
+        n > 1
+          ? `Hint — Take back ${n} times: the proof was on the board ${n} moves ago.`
+          : 'Hint — Take back once: the proof was on the board before your last move.'
+      this.emitChess()
+      return
+    }
 
     let fromSquare: Square | null = null
     let toSquare: Square | null = null
@@ -1942,6 +1952,9 @@ export class GameFlow {
     if (!chessy) return defaultGuide
     if (this.isPuzzleSpent()) {
       return 'Proof spent — no proof from this position. Reset to try again.'
+    }
+    if (this.isPuzzleProofLost()) {
+      return 'That move let the proof slip — Take back to try again.'
     }
     if (this.isSceneTerminalForCurrentMode() || this.chess.isGameOver()) {
       return 'Proof sealed. Continue when Advance appears.'
@@ -2376,18 +2389,55 @@ export class GameFlow {
     return this.mode === 'puzzle' && !!this.puzzleScene && this.chess.isGameOver() && !this.puzzleSolved()
   }
 
-  private puzzleSolved(): boolean {
+  private puzzleSolved(board: Chess = this.chess): boolean {
     const p = this.puzzleScene
     if (!p) return false
     if (p.goal.kind === 'mate') {
-      return this.chess.isCheckmate() && this.chess.turn() !== this.playerColor
+      return board.isCheckmate() && board.turn() !== this.playerColor
     }
     if (p.goal.kind === 'advantage') {
-      return materialAdvantage(this.chess, this.playerColor) >= p.goal.minCp
+      return materialAdvantage(board, this.playerColor) >= p.goal.minCp
     }
     const g = p.goal
-    const sq = this.chess.get(g.square)
+    const sq = board.get(g.square)
     return Boolean(sq && sq.color === g.color && sq.type === g.pieceType)
+  }
+
+  /**
+   * Every teaching puzzle is a one-move proof. After a move that missed it
+   * and the archive's reply, the proof is gone when no legal move reaches
+   * the goal any more — the goal line would otherwise keep pointing at a
+   * capture or square that no longer works. Take back (two plies) restores it.
+   */
+  private isPuzzleProofLost(): boolean {
+    if (this.mode !== 'puzzle' || !this.puzzleScene || this.sanLog.length === 0) return false
+    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return false
+    if (this.puzzleSolved()) return false
+    return !this.oneMoveProofOn(this.chess.fen())
+  }
+
+  /** Some legal move from `fen` reaches the puzzle goal (player to move). */
+  private oneMoveProofOn(fen: string): boolean {
+    const probe = new Chess(fen)
+    if (probe.turn() !== this.playerColor) return false
+    for (const m of probe.moves({ verbose: true })) {
+      probe.move(m)
+      const reaches = this.puzzleSolved(probe)
+      probe.undo()
+      if (reaches) return true
+    }
+    return false
+  }
+
+  /** Take backs (player move + reply) needed to reach the last position where the proof was on. */
+  private takeBacksToProof(): number {
+    for (let i = this.history.length - 1, n = 0; i >= 0; i--) {
+      const fen = this.history[i]!
+      if (fen.split(' ')[1] !== this.playerColor) continue
+      if (this.oneMoveProofOn(fen)) return n
+      n++
+    }
+    return 0
   }
 
   resetChessScene() {
