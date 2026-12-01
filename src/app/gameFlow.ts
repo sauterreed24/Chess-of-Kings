@@ -162,11 +162,15 @@ export type ChessUiPayload = {
   canHint: boolean
   /** Puzzle board is over (mate, stalemate, dead draw) without the proof: only Reset helps. */
   puzzleSpent: boolean
+  /** A missed move let the one-move proof slip (Take back restores it). */
+  puzzleSlipped: boolean
   /** Short hint tied to turn / mode — shown as `aria-describedby` for the board. */
   boardGuide: string
 }
 
 const recapLessonEngine = createLessonEngine()
+
+const PIECE_NAMES_FOR_HINT: Record<string, string> = { n: 'a knight', b: 'a bishop', r: 'a rook', q: 'a queen' }
 
 /** Conversion persona, spoken as the court would file it. */
 function conversionSchoolNoun(persona: string): string {
@@ -930,6 +934,7 @@ export class GameFlow {
       /* Fixed for the whole game: a loss followed by undo must not ease the
          rival mid-game; the next attempt picks the new streak up. */
       this.matchReliefStreak = this.reliefStreakFor(sc.id)
+      this.takeFullStrengthBoard()
       this.rivalResignedFen = null
       this.playerColor = sc.playerColor
       this.chess.load(sc.fen ?? DEFAULT_POSITION)
@@ -1041,6 +1046,7 @@ export class GameFlow {
         this.chess.turn() === this.playerColor &&
         !(this.mode === 'calibration' && this.calibrationSolved()),
       puzzleSpent: this.isPuzzleSpent(),
+      puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
     })
   }
@@ -1368,7 +1374,62 @@ export class GameFlow {
   /** The streak the rival plays at. Trial `early-relief` adds one here, at
       read time only, so the snapshot keeps the real loss streak. */
   private effectiveReliefStreak(): number {
+    if (this.boardAtFullStrength) return 0
     return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
+  }
+
+  /* ── Trial `full-strength`: a court seal for beating a rival as authored ──
+     Session-only: nothing new is saved. The rematch is an ordinary game in
+     match history; a scene already won (by history) can always be advanced
+     while the trial is on, so a lost rematch never blocks progress. */
+  /** Scene id of a requested full-strength rematch; it lasts through Reset, not past a finished game. */
+  private fullStrengthSceneId: string | null = null
+  private boardAtFullStrength = false
+
+  /** Called when a match board is set up: a requested rematch plays as authored. */
+  private takeFullStrengthBoard(): void {
+    const sc = this.currentScene()
+    if (this.fullStrengthSceneId !== sc.id) this.fullStrengthSceneId = null
+    this.boardAtFullStrength = this.fullStrengthSceneId !== null
+  }
+
+  /** Relief step this board was played at (0 = full strength). */
+  private boardReliefStep(): number {
+    return rematchRelief(this.effectiveReliefStreak()).step
+  }
+
+  /** After a campaign win with relief: the rival and the step, to offer a full-strength rematch. */
+  fullStrengthOffer(): { rival: string; step: number; early: boolean } | null {
+    if (!this.trials.has('full-strength') || this.mode !== 'match' || !this.matchScene) return null
+    if (this.computeMatchOutcome() !== 'win') return null
+    const step = this.boardReliefStep()
+    return step > 0 ? { rival: this.matchScene.opponentName, step, early: this.trials.has('early-relief') } : null
+  }
+
+  /** After a campaign win at full strength: the rival's name, for the court's seal. */
+  fullStrengthSeal(): string | null {
+    if (!this.trials.has('full-strength') || this.mode !== 'match' || !this.matchScene) return null
+    if (this.computeMatchOutcome() !== 'win' || this.boardReliefStep() > 0) return null
+    return this.matchScene.opponentName
+  }
+
+  /** Replay the won match against the rival as authored (no relief, no early relief). */
+  rematchAtFullStrength(): boolean {
+    if (!this.fullStrengthOffer()) return false
+    this.snapshots.clearPendingSnapshot()
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
+    this.fullStrengthSceneId = this.currentScene().id
+    this.refreshScene()
+    return true
+  }
+
+  /** The current match scene has a recorded win (the trial never traps progress). */
+  private matchSceneWonBefore(): boolean {
+    const sc = this.currentScene()
+    return sc.type === 'match' && this.matchHistory.some((h) => h.opponentId === sc.id && h.outcome === 'win')
   }
 
   private tuneProfileForDuel(
@@ -1646,20 +1707,47 @@ export class GameFlow {
     if (this.mode === 'calibration' && this.calibrationSolved()) return
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
+    if (this.isPuzzleProofLost()) {
+      /* The engine's idea from here would teach a different lesson. */
+      const n = this.takeBacksToProof()
+      this.lastCoachTip =
+        n > 1
+          ? `Hint — Take back ${n} times: the proof was on the board ${n} moves ago.`
+          : 'Hint — Take back once: the proof was on the board before your last move.'
+      this.emitChess()
+      return
+    }
 
     let fromSquare: Square | null = null
     let toSquare: Square | null = null
     let reason = "Try the archive's idea."
     try {
       const result = searchFen(this.chess.fen(), { maxDepth: 6, maxTimeMs: 80, freshTable: true })
-      if (result.move) {
+      /* A teaching puzzle's hint marks a move that completes the proof; the
+         engine's favourite (e.g. Nc3 in the castling lesson, or Kd2 when the
+         capture leaves a drawn ending) can teach the opposite lesson. */
+      const proof = this.mode === 'puzzle' ? this.proofMoveFrom(result.move?.uci ?? null) : null
+      const hinted = proof ?? result.move
+      if (hinted) {
         const probe = new Chess(this.chess.fen())
         const played = probe.move({
-          from: result.move.from,
-          to: result.move.to,
-          promotion: result.move.promotion,
+          from: hinted.from,
+          to: hinted.to,
+          promotion: hinted.promotion,
         })
-        if (played) {
+        if (played && proof && this.puzzleScene) {
+          /* The authored hint is written for the opening position (phones hide it in
+             the lesson text); later, the lesson's own goal line names the idea. */
+          fromSquare = played.from as Square
+          toSquare = played.to as Square
+          const teaching = this.puzzleScene.teaching
+          reason =
+            (this.sanLog.length === 0 ? this.puzzleScene.hint : undefined) ??
+            teaching?.goalBrief ??
+            teaching?.goalPlain ??
+            describeHint({ san: played.san, piece: played.piece, captured: played.captured }, false)
+          if (played.promotion && played.promotion !== 'q') reason = `${reason} Promote to ${PIECE_NAMES_FOR_HINT[played.promotion]}.`
+        } else if (played) {
           fromSquare = played.from as Square
           toSquare = played.to as Square
           const opp: Color = this.playerColor === 'w' ? 'b' : 'w'
@@ -1726,6 +1814,7 @@ export class GameFlow {
     if (this.mode === 'duel') return this.rematchLastDuel()
     if (this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'calibration') {
       this.snapshots.clearPendingSnapshot()
+      this.fullStrengthSceneId = null /* a finished game: back to the normal relief rule */
       this.lastRivalRemark = null
       this.lastCostliestLine = null
       this.lastCostliestPly = null
@@ -1943,7 +2032,14 @@ export class GameFlow {
     if (this.isPuzzleSpent()) {
       return 'Proof spent — no proof from this position. Reset to try again.'
     }
-    if (this.isSceneTerminalForCurrentMode() || this.chess.isGameOver()) {
+    if (this.isPuzzleProofLost()) {
+      return 'That move let the proof slip — Take back to try again.'
+    }
+    if (
+      this.isSceneTerminalForCurrentMode() ||
+      this.chess.isGameOver() ||
+      (this.mode === 'puzzle' && this.puzzleSolved())
+    ) {
       return 'Proof sealed. Continue when Advance appears.'
     }
     if (this.aiThinking) {
@@ -2376,18 +2472,96 @@ export class GameFlow {
     return this.mode === 'puzzle' && !!this.puzzleScene && this.chess.isGameOver() && !this.puzzleSolved()
   }
 
-  private puzzleSolved(): boolean {
+  private puzzleSolved(board: Chess = this.chess): boolean {
     const p = this.puzzleScene
     if (!p) return false
     if (p.goal.kind === 'mate') {
-      return this.chess.isCheckmate() && this.chess.turn() !== this.playerColor
+      return board.isCheckmate() && board.turn() !== this.playerColor
     }
     if (p.goal.kind === 'advantage') {
-      return materialAdvantage(this.chess, this.playerColor) >= p.goal.minCp
+      return materialAdvantage(board, this.playerColor) >= p.goal.minCp
     }
     const g = p.goal
-    const sq = this.chess.get(g.square)
+    const sq = board.get(g.square)
     return Boolean(sq && sq.color === g.color && sq.type === g.pieceType)
+  }
+
+  /**
+   * Every teaching puzzle is a one-move proof. After a move that missed it
+   * and the archive's reply, the proof is gone when no *sound* proof move is
+   * left — the goal line would otherwise keep pointing at a capture or
+   * square that no longer works. Take back (two plies) restores it.
+   */
+  private isPuzzleProofLost(): boolean {
+    if (this.mode !== 'puzzle' || !this.puzzleScene || this.sanLog.length === 0) return false
+    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return false
+    if (this.puzzleSolved()) return false
+    return this.soundProofs(this.chess.fen()).length === 0
+  }
+
+  /** Sound proofs per position (puzzle id + FEN); a puzzle board has few positions. */
+  private soundProofCache = new Map<string, Move[]>()
+
+  /**
+   * Moves from `fen` that complete the proof the way the lesson means it —
+   * the rule chapters.validation.test.ts holds every puzzle's opening to:
+   * mate; a material win that survives every reply; a piece placed where no
+   * reply takes it; a king goal reached by castling. The game still seals on
+   * any move that meets the goal; this only decides what to teach.
+   */
+  private soundProofs(fen: string): Move[] {
+    const p = this.puzzleScene
+    if (!p) return []
+    const key = `${p.id}|${fen}`
+    const cached = this.soundProofCache.get(key)
+    if (cached) return cached
+    const probe = new Chess(fen)
+    const proofs: Move[] = []
+    if (probe.turn() === this.playerColor) {
+      for (const m of probe.moves({ verbose: true })) {
+        probe.move(m)
+        if (this.puzzleSolved(probe) && this.proofHolds(probe, m)) proofs.push(m)
+        probe.undo()
+      }
+    }
+    if (this.soundProofCache.size > 400) this.soundProofCache.clear()
+    this.soundProofCache.set(key, proofs)
+    return proofs
+  }
+
+  /** `after` is the board just after `move` reached the goal (opponent to move). */
+  private proofHolds(after: Chess, move: Move): boolean {
+    const g = this.puzzleScene!.goal
+    if (g.kind === 'mate') return true
+    if (g.kind === 'pieceOn') {
+      if (g.pieceType === 'k') return move.flags.includes('k') || move.flags.includes('q')
+      return !after.moves({ verbose: true }).some((r) => r.to === g.square && r.captured)
+    }
+    for (const r of after.moves({ verbose: true })) {
+      after.move(r)
+      const kept = materialAdvantage(after, this.playerColor) >= g.minCp
+      after.undo()
+      if (!kept) return false
+    }
+    return true
+  }
+
+  /** A sound proof move now, preferring the engine's choice. */
+  private proofMoveFrom(engineUci: string | null): Move | null {
+    const proofs = this.soundProofs(this.chess.fen())
+    if (proofs.length === 0) return null
+    return proofs.find((m) => `${m.from}${m.to}${m.promotion ?? ''}` === engineUci) ?? proofs[0]!
+  }
+
+  /** Take backs (player move + reply) needed to reach the last position with a sound proof. */
+  private takeBacksToProof(): number {
+    for (let i = this.history.length - 1, n = 0; i >= 0; i--) {
+      const fen = this.history[i]!
+      if (fen.split(' ')[1] !== this.playerColor) continue
+      if (this.soundProofs(fen).length > 0) return Math.max(1, n)
+      n++
+    }
+    return Math.max(1, Math.floor((this.history.length - 1) / 2))
   }
 
   resetChessScene() {
@@ -2407,6 +2581,7 @@ export class GameFlow {
     } else if (sc.type === 'match') {
       this.chess.load(sc.fen ?? DEFAULT_POSITION)
       this.matchReliefStreak = this.reliefStreakFor(sc.id)
+      this.takeFullStrengthBoard()
     } else if (sc.type === 'calibration') {
       this.chess.load(DEFAULT_POSITION)
       this.calibrationMoves = 0
@@ -2544,6 +2719,9 @@ export class GameFlow {
   }
 
   canAdvance(): boolean {
+    if (this.trials.has('full-strength') && this.mode === 'match' && !this.aiThinking && this.matchSceneWonBefore()) {
+      return true
+    }
     return this.campaign.canAdvance({
       aiThinking: this.aiThinking,
       mode: this.mode,

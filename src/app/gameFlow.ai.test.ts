@@ -120,6 +120,123 @@ describe('GameFlow AI / puzzles', () => {
     expect(fresh?.puzzleSpent).toBe(false)
   })
 
+  it('says when a missed move let the one-move proof slip, and points to Take back', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 2)
+    expect(flow.currentScene().id).toBe('c1-tutorial-hanging')
+    const f = flow as unknown as { sanLog: string[]; history: string[]; emitChess(): void }
+    const latest = () => onChessUpdate.mock.calls.at(-1)?.[0]
+
+    /* 1. Bd2? Ke7: the knight is no longer loose, no capture wins material. */
+    const start = flow.chess.fen()
+    flow.chess.load('8/4k3/8/8/3n4/8/3B4/3K4 w - - 2 2')
+    f.sanLog = ['Bd2', 'Ke7']
+    f.history = [start, '8/8/5k2/8/3n4/8/3B4/3K4 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/let the proof slip — Take back to try again/)
+    flow.requestHint()
+    expect(latest()?.coachTip).toMatch(/Take back once: the proof was on the board before your last move/)
+
+    /* A second miss (2. Bf4 Kd7): two take backs reach the proof again. */
+    flow.chess.load('8/3k4/8/8/3n1B2/8/8/3K4 w - - 4 3')
+    f.sanLog = ['Bd2', 'Ke7', 'Bf4', 'Kd7']
+    f.history = [start, '8/8/5k2/8/3n4/8/3B4/3K4 b - - 1 1', '8/4k3/8/8/3n4/8/3B4/3K4 w - - 2 2', '8/4k3/8/8/3n1B2/8/8/3K4 b - - 3 2', flow.chess.fen()]
+    flow.requestHint()
+    expect(latest()?.coachTip).toMatch(/Take back 2 times/)
+
+    /* 1. Ba1 Ke5: Bxd4 would seal the puzzle, but Kxd4 wins the bishop back —
+       not the lesson, so it counts as a slip and the Hint will not mark it. */
+    flow.chess.load('8/8/8/4k3/3n4/8/8/B2K4 w - - 2 2')
+    f.sanLog = ['Ba1', 'Ke5']
+    f.history = [start, '8/8/5k2/8/3n4/8/8/B2K4 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/let the proof slip/)
+    expect(latest()?.puzzleSlipped).toBe(true)
+
+    /* 1. Kc1 Kg6: the knight is still loose and the king too far — the goal stands. */
+    flow.chess.load('8/8/6k1/8/3n4/2B5/8/2K5 w - - 2 2')
+    f.sanLog = ['Kc1', 'Kg6']
+    f.history = [start, '8/8/5k2/8/3n4/2B5/8/2K5 b - - 1 1', flow.chess.fen()]
+    f.emitChess()
+    expect(latest()?.boardGuide).toMatch(/Take the loose knight/)
+    expect(latest()?.puzzleSlipped).toBe(false)
+
+    /* The untouched puzzle never claims a slip. */
+    flow.resetChessScene()
+    expect(latest()?.boardGuide).not.toMatch(/slip/)
+  })
+
+  it('a king walk is not the castling lesson: after 1. Kf1 the proof has slipped', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 4)
+    expect(flow.currentScene().id).toBe('c1-tutorial-castle')
+    const f = flow as unknown as { sanLog: string[]; history: string[]; emitChess(): void }
+    const start = flow.chess.fen()
+    flow.chess.move('Kf1')
+    const mid = flow.chess.fen()
+    flow.chess.move('d6')
+    f.sanLog = ['Kf1', 'd6']
+    f.history = [start, mid, flow.chess.fen()]
+    f.emitChess()
+    /* Kg1 would still put the king on g1 (and seal), but castling is the lesson. */
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.boardGuide).toMatch(/let the proof slip/)
+    flow.requestHint()
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.coachTip).toMatch(/Take back once/)
+  })
+
+  it('every puzzle\'s Hint marks a move that completes its proof, in the authored words', () => {
+    const wrong: string[] = []
+    for (const [ch, chapter] of PLAYABLE_CHAPTERS.entries()) {
+      for (const [sc, scene] of chapter.scenes.entries()) {
+        if (scene.type !== 'puzzle') continue
+        const onChessUpdate = vi.fn()
+        let marked: [string, string | null] | null = null
+        const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+          onSceneChange: vi.fn(),
+          onChessUpdate,
+          onChapterComplete: vi.fn(),
+          onCampaignFinished: vi.fn(),
+        })
+        flow.board = {
+          ...mockBoard(),
+          showLegalFrom: (_c: unknown, from: string, to: string | null) => {
+            marked = [from, to]
+          },
+        } as unknown as BoardView
+        flow.highestUnlockedChapter = ch
+        flow.jumpToScene(ch, sc)
+        flow.requestHint()
+        const tip = onChessUpdate.mock.calls.at(-1)?.[0]?.coachTip ?? ''
+        const m = marked as [string, string | null] | null
+        if (!m || !m[1]) {
+          wrong.push(`${scene.id}: nothing marked`)
+          continue
+        }
+        flow.chess.move({ from: m[0], to: m[1], promotion: 'q' })
+        const solved = (flow as unknown as { puzzleSolved(): boolean }).puzzleSolved()
+        if (!solved) wrong.push(`${scene.id}: ${m[0]}-${m[1]} does not solve`)
+        if (scene.hint && !tip.includes(scene.hint)) wrong.push(`${scene.id}: authored hint not used`)
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('still files an explicit Hint line on teaching puzzles', () => {
     const onChessUpdate = vi.fn()
     const flow = new GameFlow(PLAYABLE_CHAPTERS, {

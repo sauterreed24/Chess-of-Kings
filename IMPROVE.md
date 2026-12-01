@@ -47,22 +47,24 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C6 | Puzzles: clear rate skilled / club / novice | 1.00 / ≥0.80 | 1/1/1 | 1/1/1 (guard) |
 | C7 | Pacing: words to first rival; club match plies p50 | p50 40–140 | 1419 w; 78 | 1419 w; 78 |
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
-| C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | — |
+| C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | 0 (2 vs 2, tune) |
 | C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (48 losses, 30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **0.98/0.77/3 · 1.00/0.81/4** |
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
+| C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
 1. **Walls**: Prax, Elara (tune) / Vega, Prax, Voss (holdout) survive relief III. Trial
-   `early-relief` takes tune walls 2 → 1 (Gage) with no unfinished-game cost on the corrected
-   clock; run it on holdout next. If dropped, diagnose per rival.
+   `early-relief` clears them (tune 2→1, holdout 3→0) at a small comeback cost; awaiting the
+   owner. If dropped, diagnose per rival.
 2. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
    rivals from Edred (3rd) on. early-relief lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
 3. C10 "missed" (3 / 4 of 48 losses get no lesson despite a ≥3-pawn mistake): the recap could
    say "lost the thread around move N" when nothing verifies but the eval fell ≥ 3.
-3b. Re-run C9 (device gap) on the corrected clock.
+3b. C9 re-run done (gap 0, session 4).
+3c. Puzzles: "Turning point" in the loss recap and puzzle pacing were not looked at this session.
 4. "Turning point" (largest swing toward the player) often names a rival move next to "Study this"
    on a loss — two different moves highlighted. Readability; check with a human first.
 5. "Punished tendency" memory makes a rival stronger after it beats you; anti-tilt still reads the
@@ -86,13 +88,17 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Evaluator correctness / new checks: 6/6 changed conclusions. C10 found real wrong lessons; the
   virtual-clock bug (found by an independent reviewer) had distorted every UI-probe number since
   session 1 and inflated rival time ~3×. Review the *harness* as hard as the game.
-- New checks on text the game tells the player: 2 built (C10, C11); C10 led to a kept fix, C11
-  showed the marks were fine once measured correctly.
+- New checks on text the game tells the player: 3 built (C10, C11, C12); C10 and C12 led to kept
+  fixes, C11 showed the marks were fine once measured correctly.
+- Playing the first minutes as a careless novice: 4/4 sessions-3–4 finds were real (stuck puzzle,
+  recap scrolled away, slipped proof unannounced, Hint marking a non-solution). Highest yield per
+  hour here — do it first every session.
 - Difficulty/fairness in the persona layer: 3/3 kept (sessions 1–2); now built as trials.
 - Playing the first minutes as a careless novice on a phone viewport: 2/2 found real bugs this
   session (stuck puzzle, recap scrolled away) — bots never see UI state. Do it every session.
 - Copy/consistency fixes: 2/2. Rule changes at match edges: 1/1 (needed a skill-gap guard).
-- Prediction accuracy: 5/9 (session 3: recap met on both clocks but its size was 4× overstated on
+- Prediction accuracy: 6/10 (session 4: C12 recall 0→≥0.9 met; definition shared with the game, so
+  this mostly proves wiring) (session 3: recap met on both clocks but its size was 4× overstated on
   the broken one; C3 "too coarse" and the true-marks diagnosis were evaluator artifacts).
 
 ## Playbook (provisional unless marked)
@@ -113,6 +119,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   (graft only the harness + engine counter onto the old commit in a worktree).
 - Assert on side effects (history, rewards, snapshot fields), not just the end state.
 - Anything a trial changes must be applied at read time, never written into the snapshot/save.
+- Puzzles are one-move proofs (validation tests enforce it): "can any legal move reach the goal?"
+  is an exact, engine-free test — prefer it over eval drops (the engine scores B-vs-bare-king as a
+  draw, so it "prefers" Kd2 over the lesson's capture). (provisional)
+- Harness reads of the UI payload: re-emit after the AI settles; the turn's last emit fires while
+  `aiThinking` is still set. (provisional)
 - Phone UI: every visibility rule in `applyChessUi` has a twin in `labModal.syncPhonePuzzleLesson`
   (runs on resize). Change both.
 - Playwright: `require('playwright')` with the pre-installed Chromium; drive the board by reading
@@ -121,7 +132,8 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 ## Trials (built behind a switch, waiting for the owner's verdict)
 | Trial | Switch | What changes | Measured off → on (corrected clock, tune) |
 |---|---|---|---|
-| early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | walls 2→1; club first-try 0.14→0.23, tries per rival 2.6→2.3; ramp 0.22→0.68; skill gap 0.85→0.95; comebacks 0.27→0.24; unfinished 0→0. Holdout not yet re-run on the new clock (old clock: walls 2→0). Compare: do early rivals feel fair on the first try, or too soft? |
+| full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator numbers identical on and off (s4-fullstrength-tune). Compare: does the seal make you want to replay a beaten rival? |
+| early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
 - None open.
@@ -139,6 +151,34 @@ on every device), endgame-only resignation (unfinished 7→1), Chapter I finale 
 Independent reviews found and fixed: undo exploit, draw wiping the streak, resignation lost on
 reload, undo after resignation, device-dependent resign check. Owner approved all three
 session-2 decisions.
+
+### Session 4 (2026-12-01) — one round (gain: puzzle slips told 0→1.00; puzzle Hint marks the proof in 23/23 puzzles, was 20/23)
+- Baseline reproduced s3c-new-tune exactly. Played Chapter I as a careless novice on a phone viewport.
+- New check C12 (puzzle slip feedback): 59 of 92 natural wrong first moves lose the one-move proof;
+  the guide said so in 0 (it kept naming the capture that no longer works).
+- KEPT: "That move let the proof slip — Take back to try again." + Hint counts take backs; spoken
+  once for screen readers. C12 recall 0 → 1.00, false alarms 0 (tune and holdout). Rejected first
+  design (engine eval drop): the
+  engine prefers Kd2 over the lesson's Bxd4 (B vs bare king = dead draw), so eval can't judge slips.
+- KEPT: puzzle Hint marks a move that completes the proof (was the engine's favourite: Nc3 in the
+  castling lesson, d4 in the fianchetto, a "checkmate" line in the luft puzzle — 3/23), using the
+  authored hint text at the start (phones never showed it). Test walks all 23 puzzles.
+- MEASURED: early-relief on holdout with the corrected clock (walls 3 → 0; comebacks 0.21 → 0.18).
+Round 2 (owner: "continue")
+- C9 re-run on the corrected clock: desktop-speed walls = phone-speed walls (Prax, Elara): gap 0.
+- TRIAL (bolder, goals & progression): full-strength court seal + "Rematch at full strength" after a
+  relief win (previously no way back to a beaten rival). Review found: the Advance bypass fired in
+  duels (HIGH, fixed: match mode only); Reset dropped full strength under early-relief (fixed);
+  Enter focused the rematch (Advance now the marked default); wording vs early relief (fixed).
+- Review (fresh agent, code only): Hint/slip used "any move that meets the goal" (king walk instead
+  of castling, recapturable captures) → both now use the validation tests' sound-proof rule; C12's
+  reference used pure material → now the sound rule with the game's materialAdvantage, 8 slips per
+  puzzle (a loose-proof sabotage scores 0.87, failing the target); `--slip-only` wiped a concurrent
+  run's output → own folder; proof test uncached on every emit → cached (~7 ms once per position);
+  slip not announced → spoken once; pre-existing: solved puzzle said "Black to move" → "Proof sealed".
+- Final full eval, tune and holdout: every game check identical to the session start.
+- Process: (1) harness read a stale payload (fixed by re-emitting; Playbook line); (2) the first slip
+  judge used engine eval and was wrong for material puzzles — check the goal definition first.
 
 ### Session 3 (2026-11-27) — two rounds (gain: recap lesson 0.81→0.98 tune / 0.83→1.00 holdout; 2 UI dead ends removed; evaluator clock fixed)
 Round 1

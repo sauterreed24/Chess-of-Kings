@@ -73,6 +73,14 @@ export function buildRewardOverlayHtml(
           </ul>
         </div>`
     : ''
+  /* Trial full-strength: name the court's seal, or offer the rematch that earns it. */
+  const offer = flow.fullStrengthOffer?.() ?? null
+  const seal = flow.fullStrengthSeal?.() ?? null
+  const sealCard = offer
+    ? `<div class="reward-card reward-card--seal"><h4>Court seal</h4><ul><li>Won against ${offer.early ? 'early relief' : 'rematch relief'} ${['', 'I', 'II', 'III'][offer.step] ?? offer.step}. Beat ${escapeHtml(offer.rival)} at full strength for the court's seal — the win already stands.</li></ul></div>`
+    : seal
+      ? `<div class="reward-card reward-card--seal"><h4>Court seal</h4><ul><li>Full-strength seal — ${escapeHtml(seal)} beaten as authored.</li></ul></div>`
+      : ''
   const trainingFocus = flow.getAdaptiveTrainingPlan().map((line) => `<li>${escapeHtml(line)}</li>`).join('')
   const last = flow.getLatestMatchHistoryEntry()
   const canQuickRematch = last?.mode === 'duel' && (last.outcome === 'win' || last.outcome === 'loss' || last.outcome === 'draw')
@@ -109,6 +117,7 @@ export function buildRewardOverlayHtml(
           </div>
         </div>
         ${recap}
+        ${sealCard}
         ${cards}
         <div class="reward-card">
           <h4>${escapeHtml(trainingTitle)}</h4>
@@ -126,7 +135,8 @@ export function buildRewardOverlayHtml(
         </div>
         <div class="echo-controls reward-actions">
           ${canQuickRematch ? '<button type="button" class="ghost" id="btn-reward-rematch">Quick Rematch</button>' : ''}
-          <button type="button" class="primary" id="btn-reward-close">Advance</button>
+          ${offer ? '<button type="button" class="ghost" id="btn-reward-full-strength">Rematch at full strength</button>' : ''}
+          <button type="button" class="primary" id="btn-reward-close"${offer ? ' data-autofocus' : ''}>Advance</button>
         </div>
       </div>`
 }
@@ -187,6 +197,14 @@ export function showRewardBundles(
     root.querySelector<HTMLButtonElement>('#btn-reward-rematch')?.addEventListener('click', () => {
       const ok = flow.rematchLastDuel()
       if (ok) {
+        callbacks.closeRewardOverlay()
+        callbacks.clearLatestRecap()
+        callbacks.openLab()
+        callbacks.updateAdvance(flow)
+      }
+    })
+    root.querySelector<HTMLButtonElement>('#btn-reward-full-strength')?.addEventListener('click', () => {
+      if (flow.rematchAtFullStrength()) {
         callbacks.closeRewardOverlay()
         callbacks.clearLatestRecap()
         callbacks.openLab()

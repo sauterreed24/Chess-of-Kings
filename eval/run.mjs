@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { cpus } from 'node:os'
-import { scoreRun, scoreRecap, scoreLedger, formatScorecard, compareRuns } from './score.mjs'
+import { scoreRun, scoreRecap, scoreLedger, scoreSlip, formatScorecard, compareRuns } from './score.mjs'
 
 const args = process.argv.slice(2)
 const flag = (name, fallback) => {
@@ -25,7 +25,9 @@ if (args[0] === '--compare') {
 const seedset = flag('seedset', 'tune')
 const quick = args.includes('--quick')
 const shards = Number(flag('shards', Math.max(1, Math.min(4, cpus().length))))
-const outDir = `eval/out/${seedset}`
+const slipOnly = args.includes('--slip-only')
+/* --slip-only writes to its own folder so it never wipes a full run's output. */
+const outDir = slipOnly ? `eval/out/${seedset}-slip` : `eval/out/${seedset}`
 const label = flag('label', seedset)
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
@@ -51,6 +53,14 @@ const runShard = (i, file = 'eval/campaign.eval.ts', extraEnv = {}) =>
     })
     child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`shard ${i} exited ${code}`))))
   })
+
+/* `--slip-only`: run only the C12 puzzle-slip check (about a minute) and print it. */
+if (slipOnly) {
+  await runShard(0, 'eval/puzzleSlip.eval.ts', { EVAL_SHARD: '0/1' })
+  const slip = scoreSlip(JSON.parse(readFileSync(`${outDir}/slip.json`, 'utf8')))
+  console.log(JSON.stringify(slip, null, 1))
+  process.exit(0)
+}
 
 /* `--recap-only`: reuse eval/out/<label>-records.json and only (re)run the C10 replay. */
 const recapOnly = args.includes('--recap-only')
@@ -85,6 +95,10 @@ writeFileSync(`eval/out/${label}-recap.json`, JSON.stringify(recap))
 const scorecard = scoreRun(records)
 scorecard.checks.recapTruth = scoreRecap(recap)
 scorecard.checks.ledger = scoreLedger(recap)
+
+/* C12 puzzle slip feedback: one process, ~1 minute. */
+await runShard(0, 'eval/puzzleSlip.eval.ts', { EVAL_SHARD: '0/1' })
+scorecard.checks.slip = scoreSlip(JSON.parse(readFileSync(`${outDir}/slip.json`, 'utf8')))
 mkdirSync('eval/results', { recursive: true })
 const resultFile = `eval/results/${label}.json`
 writeFileSync(resultFile, JSON.stringify({ ...meta, scorecard }, null, 1))
