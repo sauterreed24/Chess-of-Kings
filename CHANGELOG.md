@@ -11,6 +11,14 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.145] — 2026-12-01
+
+Pass 153 — puzzles that tell you when the proof slipped:
+
+- **Slipped proofs are called out** — after a wrong first move and the archive's reply, a teaching puzzle whose goal no move can reach any more says "That move let the proof slip — Take back to try again." (the goal line used to keep naming a capture that no longer worked), and Hint says how many take backs bring the proof back. New evaluator check C12: called out 0 → 100% of 59 losing slips, no false alarms.
+- **Hint marks the proof** — a puzzle's Hint marked the engine's favourite move, which pointed away from the lesson in 3 of 23 puzzles (Nc3 in the castling lesson); it now marks a move that completes the proof and, from the start, says the puzzle's authored hint (phones never showed it).
+- Docs: [`docs/PASS153_PUZZLE_SLIPS.md`](docs/PASS153_PUZZLE_SLIPS.md).
+
 ## [0.5.144] — 2026-11-27
 
 Pass 152 — an honest recap, a recap you can see, no stuck puzzles:

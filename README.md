@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.144)
+## What's new in this release (v0.5.145)
+
+**Pass 153 — puzzles that tell you when the proof slipped** — after a wrong move in a teaching puzzle, the board now says when the proof is gone and how far to take back, and the Hint marks the move that completes the proof (it sometimes pointed elsewhere), in the puzzle's own words. See [`docs/PASS153_PUZZLE_SLIPS.md`](docs/PASS153_PUZZLE_SLIPS.md).
+
+## Previous release (v0.5.144)
 
 **Pass 152 — an honest recap** — the post-game "Study this" lesson now names a move that really cost you (about one in five lessons used to blame a move that cost nothing; now almost none do), the verdict sheet opens on that lesson with Advance pinned below, and a failed teaching puzzle offers Reset instead of waiting for an Advance that never comes. Also: an off-by-default playtest trial, `?try=early-relief`. See [`docs/PASS152_HONEST_RECAP.md`](docs/PASS152_HONEST_RECAP.md).
 
