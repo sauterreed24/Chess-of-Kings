@@ -445,4 +445,29 @@ describe('setTopBarInertForLab', () => {
     syncPhoneDossierFolds(document.body)
     expect(summary.style.minHeight).toBe('')
   })
+
+  it('hides empty .board-tools when undocking Prove on phone-to-desktop resize', () => {
+    stubPhoneLabNav(true)
+    document.body.innerHTML = `
+      <div id="app">
+        <article id="manuscript-panel">
+          <div id="narrative-body" data-puzzle-lesson=""></div>
+          <div class="narrative-actions"><button id="btn-next">Prove</button></div>
+        </article>
+        <div class="board-tools hidden">
+          <button id="btn-hint" hidden>Hint</button>
+          <button id="btn-undo" hidden>Take back</button>
+          <button id="btn-run-back" hidden>Run it back</button>
+          <button id="btn-reset" hidden>Reset</button>
+        </div>
+      </div>`
+    const body = document.querySelector<HTMLElement>('#narrative-body')!
+    const tools = document.querySelector<HTMLElement>('.board-tools')!
+    syncPhonePuzzleLesson(body)
+    expect(tools.classList.contains('hidden')).toBe(false)
+
+    stubPhoneLabNav(false)
+    syncPhonePuzzleLesson(body)
+    expect(tools.classList.contains('hidden')).toBe(true)
+  })
 })

@@ -326,4 +326,19 @@ describe('matchHistory precision (accuracy) forward-compat', () => {
     const s = loadSave()
     expect(s?.matchHistory.map((m) => m.accuracy)).toEqual([100, 0, undefined, 76])
   })
+
+  it('clamps negative and fractional chapterIndex/sceneIndex/highestUnlockedChapter safely', () => {
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({
+        chapterIndex: -3.7,
+        sceneIndex: 2.9,
+        highestUnlockedChapter: -1,
+      }),
+    )
+    const s = loadSave()
+    expect(s?.chapterIndex).toBe(0)
+    expect(s?.sceneIndex).toBe(2)
+    expect(s?.highestUnlockedChapter).toBe(0)
+  })
 })

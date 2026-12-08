@@ -145,6 +145,48 @@ describe('handleGlobalKey', () => {
     btn.remove()
   })
 
+  it('defers Enter and Space to focused <summary> and [role="button"] controls', () => {
+    const details = document.createElement('details')
+    const summary = document.createElement('summary')
+    summary.textContent = 'Why it works'
+    details.appendChild(summary)
+    const roleBtn = document.createElement('div')
+    roleBtn.setAttribute('role', 'button')
+    roleBtn.tabIndex = 0
+    document.body.append(details, roleBtn)
+
+    const deps = makeDeps({ isLabActive: () => true, canAdvance: () => true })
+    summary.focus()
+    for (const key of ['Enter', ' ']) {
+      const e = makeKey(key)
+      expect(handleGlobalKey(e, deps)).toBe(false)
+      expect(e.defaultPrevented).toBe(false)
+    }
+    roleBtn.focus()
+    const eRole = makeKey('Enter')
+    expect(handleGlobalKey(eRole, deps)).toBe(false)
+    expect(eRole.defaultPrevented).toBe(false)
+    expect(deps.advance).not.toHaveBeenCalled()
+
+    details.remove()
+    roleBtn.remove()
+  })
+
+  it('ignores Enter and Space while confirm or reward overlay is open', () => {
+    for (const overrides of [
+      { isLabActive: () => true, canAdvance: () => true, isConfirmOpen: () => true },
+      { isLabActive: () => true, canAdvance: () => true, isRewardOverlayOpen: () => true },
+    ]) {
+      const deps = makeDeps(overrides)
+      for (const key of ['Enter', ' ']) {
+        const e = makeKey(key)
+        expect(handleGlobalKey(e, deps)).toBe(false)
+        expect(e.defaultPrevented).toBe(false)
+      }
+      expect(deps.advance).not.toHaveBeenCalled()
+    }
+  })
+
   it('Enter is ignored when focus is inside the promotion panel', () => {
     const panel = document.createElement('div')
     panel.className = 'promo-panel'

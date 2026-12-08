@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DUEL_ROSTER } from '../../data/duelRoster'
 import {
   applyRewardToInventory,
   grantDuelVictory,
@@ -18,7 +19,7 @@ const emptyInventory = (): RewardInventoryState => ({
 })
 
 describe('RewardGrantService', () => {
-  it('matchRivalUnlockId maps story match ids', () => {
+  it('matchRivalUnlockId maps story match ids across all chapters', () => {
     expect(matchRivalUnlockId('c1-match-amara')).toBe('amara')
     expect(matchRivalUnlockId('c1-match-lukas')).toBe('lukas')
     expect(matchRivalUnlockId('c1-match-marius')).toBe('marius')
@@ -26,10 +27,33 @@ describe('RewardGrantService', () => {
     expect(matchRivalUnlockId('c3-match-kallistos')).toBe('kallistos')
     expect(matchRivalUnlockId('c4-match-nysa')).toBe('nysa')
     expect(matchRivalUnlockId('c4-match-cassian')).toBe('cassian')
-    expect(matchRivalUnlockId('c4-match-nysa')).toBe('nysa')
-    expect(matchRivalUnlockId('c4-match-cassian')).toBe('cassian')
+    expect(matchRivalUnlockId('c5-match-gage')).toBe('gage')
+    expect(matchRivalUnlockId('c5-match-helia')).toBe('helia')
+    expect(matchRivalUnlockId('c6-match-prax')).toBe('prax')
+    expect(matchRivalUnlockId('c6-match-iota')).toBe('iota')
+    expect(matchRivalUnlockId('c7-match-mira')).toBe('mira')
+    expect(matchRivalUnlockId('c7-match-soren')).toBe('soren')
+    expect(matchRivalUnlockId('c8-match-voss')).toBe('voss')
+    expect(matchRivalUnlockId('c8-match-elara')).toBe('elara')
+    expect(matchRivalUnlockId('c9-match-wren')).toBe('wren')
+    expect(matchRivalUnlockId('c9-match-bram')).toBe('bram')
     expect(matchRivalUnlockId('c3-match-demetrios-return')).toBe('')
     expect(matchRivalUnlockId('c5-boss-demetrios')).toBe('alexion')
+  })
+
+  it('unlocks every duel-roster rival immediately when its campaign match is won', () => {
+    for (const rival of DUEL_ROSTER) {
+      if (!rival.unlockedBySceneId) continue
+      const state = emptyInventory()
+      grantMatchVictory(state, {
+        id: rival.unlockedBySceneId,
+        type: 'match',
+        title: rival.opponentName,
+        playerColor: 'w',
+        difficulty: 2,
+      } as import('../../types').MatchScene)
+      expect(state.duelUnlockedOpponentIds).toContain(rival.opponentId)
+    }
   })
 
   it('applyRewardToInventory unlocks skins and codex once', () => {

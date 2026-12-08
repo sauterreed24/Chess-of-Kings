@@ -173,6 +173,16 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
     stylePhoneHitTarget(reset, phoneMatchTools && Boolean(reset && !reset.hidden))
     stylePhoneHitTarget(undo, phoneMatchTools && Boolean(undo && !undo.hidden))
     actions.prepend(next)
+    const runBack = scope.querySelector<HTMLButtonElement>('#btn-run-back')
+    tools.classList.toggle(
+      'hidden',
+      Boolean(
+        (!hintBtn || hintBtn.hidden) &&
+          (!undo || undo.hidden) &&
+          (!runBack || runBack.hidden) &&
+          (!reset || reset.hidden),
+      ),
+    )
     manuscript.classList.remove('hidden')
   }
 }

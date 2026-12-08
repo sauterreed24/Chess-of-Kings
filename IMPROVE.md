@@ -139,6 +139,29 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 6 (Pass 155) — full-codebase bug & regression elimination sweep (`v0.5.147`)
+- Whole-codebase audit uncovered and fixed 17 concrete player-visible bugs: Crown Engine v2 root
+  aspiration fail-high window inversion (`search.ts`), Chapters V–IX Duel Archive unlock gap
+  (`RewardGrantService.ts`), 4 unmapped Chapter I Duel AI profiles (`aiProfiles.ts`, verified
+  across all 26 `DUEL_ROSTER` variants without growing the worker bundle), confirm-dialog `Escape`
+  propagation (`confirmDialogController.ts`), `<summary>`/`[role="button"]` and open-modal
+  `Enter`/`Space` guards (`globalShortcuts.ts`), resumed-Duel rematch persistence (`DuelManager.ts`),
+  solved puzzle / completed calibration reload lock (`gameFlow.ts`), win-undo rating/RP farming lock
+  (`gameFlow.ts`), Duel chrome reset (`.play-crawl`, `#btn-skip-ahead` in `mountApp.ts`), negative /
+  fractional save index clamping (`storage.ts`, `CampaignOrchestrator.ts`), `BoardView.showLegalFrom`
+  roving `tabIndex` + guard clear and Move Guard 1600 ms expiry drift removal (`boardView.ts`),
+  legal-recapture hanging-piece detection (`hangingInsight.ts`), Chronicle Echo focus restoration,
+  autoplay focus stability, and step-0 timeline (`rewardOverlayController.ts`, `renderDuelUi.ts`),
+  Chapter Complete stale Quick Rematch guard (`showRewardBundles.ts`), promotion tactical motifs
+  (`motifs.ts`), and desktop-resize empty `.board-tools` hiding (`labModal.ts`).
+- Independent adversarial code review verified zero P0/P1 regressions and caught 3 P2 + 2 nit test
+  and defensive improvements (exact depth-4 non-PV fail-high FEN `7k/8/8/P7/3p4/8/5B2/6K1 w - - 0 1`,
+  `listFocusable(el)` visibility check in `replaceInner`, same-origin-square `showLegalFrom` guard
+  test, `last?.mode !== 'duel'` on `canCampaignRetry`, and `mountBoard()` terminal-reload test) — all
+  fixed. Verified via `npm run quality:gate` (1,139 tests, `index.js` `100,889 B <= 101,376 B`),
+  `eval --slip-only` (`1.00 / 0.00`), and 22/22 live headless Chrome E2E checks. See
+  `docs/PASS155_BUG_REGRESSION_SWEEP.md`.
+
 ### Session 5 (Pass 154) — playtest UX/gameplay fixes, C10 single-PV + back-step, wall-breaking relief & Backlog #4/#5
 - Played phone (`390×844`) and desktop (`1280×800`) builds in headless Chrome: fixed Black-side &
   terminal-ply `undo()`, settled `executeAiTurn().finally()` re-emit (Playbook line 125 fixed in

@@ -180,4 +180,31 @@ describe('createRewardOverlayController', () => {
     trigger.remove()
     el.remove()
   })
+
+  it('replaceInner preserves focus on the active control id and falls back if disabled', async () => {
+    const el = document.createElement('div')
+    el.classList.add('hidden')
+    document.body.appendChild(el)
+    const c = createRewardOverlayController(el)
+    c.open('<button type="button" id="btn-echo-prev">Prev</button><button type="button" id="btn-echo-play">Play</button>')
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('btn-echo-prev'))
+
+    const playBtn = el.querySelector<HTMLButtonElement>('#btn-echo-play')!
+    playBtn.focus()
+    c.replaceInner('<button type="button" id="btn-echo-prev">Prev</button><button type="button" id="btn-echo-play">Pause</button>')
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('btn-echo-play'))
+    expect(document.activeElement?.textContent).toBe('Pause')
+
+    /* If the previously focused control becomes disabled or hidden, fall back to first enabled control. */
+    c.replaceInner('<button type="button" id="btn-echo-prev">Prev</button><button type="button" id="btn-echo-play" hidden>Pause</button>')
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('btn-echo-prev'))
+
+    const prevBtn = el.querySelector<HTMLButtonElement>('#btn-echo-prev')!
+    prevBtn.focus()
+    c.replaceInner('<button type="button" id="btn-echo-prev" disabled>Prev</button><button type="button" id="btn-echo-play">Pause</button>')
+    await vi.waitFor(() => expect(document.activeElement?.id).toBe('btn-echo-play'))
+
+    c.close()
+    el.remove()
+  })
 })

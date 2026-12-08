@@ -844,4 +844,27 @@ describe('mounted duel dossier', () => {
     expect(narrative).not.toContain('Make at least four moves as White')
     expect(reloaded.querySelector('#recovery-controls')?.classList.contains('hidden')).toBe(false)
   })
+
+  it('restores .play-crawl and hides #btn-skip-ahead when launching a Duel after Prologue or Puzzle chrome', () => {
+    const app = document.createElement('div')
+    document.body.appendChild(app)
+    mountApp(app)
+
+    /* Enter Prologue (shows #btn-skip-ahead) and simulate puzzle hiding .play-crawl. */
+    app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
+    app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
+    const crawl = app.querySelector<HTMLElement>('.play-crawl')!
+    const skip = app.querySelector<HTMLButtonElement>('#btn-skip-ahead')!
+    expect(skip.classList.contains('hidden')).toBe(false)
+    crawl.classList.add('hidden')
+
+    /* Launch a Duel — Duel chrome must restore .play-crawl and clear #btn-skip-ahead. */
+    app.querySelector<HTMLButtonElement>('#btn-duel')?.click()
+    app.querySelector<HTMLButtonElement>('.duel-row')?.click()
+    app.querySelector<HTMLButtonElement>('#btn-start-duel')?.click()
+
+    expect(crawl.classList.contains('hidden')).toBe(false)
+    expect(skip.classList.contains('hidden')).toBe(true)
+    expect(skip.dataset.target).toBeUndefined()
+  })
 })

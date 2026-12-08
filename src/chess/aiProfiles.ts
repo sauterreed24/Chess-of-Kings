@@ -427,7 +427,10 @@ export function resolveProfileByDuelVariant(variantId: string): AiProfile {
   if (variantId.includes('mentor')) return AI_PROFILES.alexion_mentor
   if (variantId.includes('strategos')) return AI_PROFILES.alexion_strategos
   if (variantId.includes('apex')) return AI_PROFILES.alexion_apex
-  if (variantId.includes('veteran')) return AI_PROFILES.veteran_scholar
+  if (variantId.includes('initiate')) return AI_PROFILES.novice_court
+  if (variantId.includes('guard')) return AI_PROFILES.scholar_guard
+  if (variantId.includes('veteran') || variantId.includes('patience')) return AI_PROFILES.veteran_scholar
+  if (variantId.includes('relentless')) return AI_PROFILES.advisor_boss
   if (variantId.includes('rowan')) return AI_PROFILES.rowan_gambit
   if (variantId.includes('vega')) return AI_PROFILES.vega_italian
   if (variantId.includes('kallistos')) return AI_PROFILES.kallistos_classical

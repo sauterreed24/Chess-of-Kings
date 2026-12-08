@@ -93,15 +93,16 @@ function attackedSquaresFrom(chess: Chess, from: string, piece: PieceSymbol, col
 }
 
 function lineMotifsForSlider(chess: Chess, move: Move, enemy: Color): { pin: boolean; skewer: boolean } {
-  if (!(move.piece === 'b' || move.piece === 'r' || move.piece === 'q')) {
+  const piece = move.promotion ?? move.piece
+  if (!(piece === 'b' || piece === 'r' || piece === 'q')) {
     return { pin: false, skewer: false }
   }
   const from = parseSquare(move.to)
   const directions: Array<[number, number]> = []
-  if (move.piece === 'b' || move.piece === 'q') {
+  if (piece === 'b' || piece === 'q') {
     directions.push([1, 1], [1, -1], [-1, 1], [-1, -1])
   }
-  if (move.piece === 'r' || move.piece === 'q') {
+  if (piece === 'r' || piece === 'q') {
     directions.push([1, 0], [-1, 0], [0, 1], [0, -1])
   }
   let pin = false
@@ -111,21 +112,21 @@ function lineMotifsForSlider(chess: Chess, move: Move, enemy: Color): { pin: boo
     let r = from.rank + dr
     let first: { type: PieceSymbol; color: Color } | null = null
     while (inBounds(f, r)) {
-      const piece = chess.get(sq(f, r))
-      if (!piece) {
+      const occ = chess.get(sq(f, r))
+      if (!occ) {
         f += df
         r += dr
         continue
       }
-      if (piece.color !== enemy) break
+      if (occ.color !== enemy) break
       if (!first) {
-        first = piece
+        first = occ
         f += df
         r += dr
         continue
       }
-      if (first.type !== 'k' && piece.type === 'k') pin = true
-      if (first.type === 'k' && piece.type !== 'k') skewer = true
+      if (first.type !== 'k' && occ.type === 'k') pin = true
+      if (first.type === 'k' && occ.type !== 'k') skewer = true
       break
     }
   }
@@ -134,15 +135,16 @@ function lineMotifsForSlider(chess: Chess, move: Move, enemy: Color): { pin: boo
 
 export function detectTacticalMotifs(chessAfter: Chess, move: Move, mover: Color): TacticalMotifs {
   const enemy: Color = mover === 'w' ? 'b' : 'w'
-  const attacks = attackedSquaresFrom(chessAfter, move.to, move.piece, mover)
+  const piece = move.promotion ?? move.piece
+  const attacks = attackedSquaresFrom(chessAfter, move.to, piece, mover)
   const enemyTargets = attacks
     .map((square) => chessAfter.get(square))
     .filter((p): p is { type: PieceSymbol; color: Color } => Boolean(p && p.color === enemy))
   const threateningTargets = enemyTargets.filter((p) => p.type === 'k' || (PIECE_SCORE[p.type] ?? 0) >= 3)
   const givesCheck = enemyTargets.some((p) => p.type === 'k')
-  const fork = move.piece !== 'k' && threateningTargets.length >= 2
+  const fork = piece !== 'k' && threateningTargets.length >= 2
   const { pin, skewer } = lineMotifsForSlider(chessAfter, move, enemy)
-  const kingHunt = givesCheck && (move.piece === 'q' || move.piece === 'r' || move.piece === 'b' || move.piece === 'n')
+  const kingHunt = givesCheck && (piece === 'q' || piece === 'r' || piece === 'b' || piece === 'n')
   return {
     fork,
     pin,

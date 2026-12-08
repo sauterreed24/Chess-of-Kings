@@ -494,8 +494,13 @@ export function search(pos: Position, limits: SearchLimits = {}): SearchOutcome 
         }
       } else {
         score = -negamax(pos, depth - 1, -alpha - 1, -alpha, 1, true)
-        if (!aborted && score > alpha && score < beta) {
+        if (!aborted && score > alpha) {
+          if (score >= beta && beta < INF) beta = INF
           score = -negamax(pos, depth - 1, -beta, -alpha, 1, true)
+          if (!aborted && score >= beta && beta < INF) {
+            beta = INF
+            score = -negamax(pos, depth - 1, -INF, -alpha, 1, true)
+          }
         }
       }
       pos.unmake()

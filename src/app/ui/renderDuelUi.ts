@@ -501,8 +501,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
         const stopReplayTimer = () => {
           echoTimer.stop()
         }
-        closeRewardOverlay()
-        rewardOverlayCtl.setCleanup(stopReplayTimer)
+        let opened = false
         const drawEcho = () => {
           const html = `
             <div class="reward-sheet">
@@ -517,7 +516,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
                 </ul>
                 <p class="opponent-note"><strong>Replay step:</strong> ${idx}/${Math.max(0, replayFens.length - 1)}</p>
                 ${renderEchoBoardFen(replayFens[idx] ?? replayFens[0] ?? new Chess().fen(), flow.getSelectedPieceSkin())}
-                ${formatEchoTimeline(entry, Math.max(0, idx - 1))}
+                ${formatEchoTimeline(entry, idx - 1)}
                 <div class="echo-controls">
                   <button type="button" class="ghost" id="btn-echo-prev" ${idx <= 0 ? 'disabled' : ''}>Previous</button>
                   <button type="button" class="ghost" id="btn-echo-turn">Jump Turning Point</button>
@@ -527,7 +526,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
               </div>
               <button type="button" class="primary" id="btn-reward-close">Close Echo</button>
             </div>`
-          rewardOverlayCtl.replaceInner(html, (root) => {
+          const bindEcho = (root: HTMLDivElement) => {
             root.querySelector<HTMLButtonElement>('#btn-echo-prev')?.addEventListener('click', () => {
               stopReplayTimer()
               idx = Math.max(0, idx - 1)
@@ -564,8 +563,13 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
             root.querySelector<HTMLButtonElement>('#btn-reward-close')?.addEventListener('click', () => {
               closeRewardOverlay()
             })
-          })
-          rewardOverlayCtl.reveal()
+          }
+          if (!opened) {
+            opened = true
+            rewardOverlayCtl.open(html, bindEcho, stopReplayTimer)
+          } else {
+            rewardOverlayCtl.replaceInner(html, bindEcho)
+          }
         }
         drawEcho()
       })

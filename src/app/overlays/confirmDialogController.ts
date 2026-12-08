@@ -78,6 +78,7 @@ export function createConfirmDialogController(
         onKeyDown = (e: KeyboardEvent) => {
           if (e.key === 'Escape') {
             e.preventDefault()
+            e.stopPropagation()
             finish(false)
           }
         }

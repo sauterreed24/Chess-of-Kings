@@ -749,4 +749,116 @@ describe('GameFlow AI / puzzles', () => {
     expect(solved?.inCheck).toBe(false)
     expect(solved?.canHint).toBe(false)
   })
+
+  it('reloading a solved non-mate puzzle or completed calibration keeps board locked and never schedules an AI reply', async () => {
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate: vi.fn(),
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 4) // c1-tutorial-castle (White solves via O-O, Black to move)
+    flow.tryPlayerMove('e1', 'g1')
+    expect(flow.chess.turn()).toBe('b')
+    const solvedFen = flow.chess.fen()
+    flow.flushDeferredIO()
+    const savedPuzzle = vi.mocked(writeSave).mock.calls.at(-1)?.[0]
+    expect(savedPuzzle?.inProgress?.fen).toBe(solvedFen)
+
+    const reloadedBoard = mockBoard()
+    const reloaded = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate: vi.fn(),
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    reloaded.board = reloadedBoard as unknown as BoardView
+    reloaded.highestUnlockedChapter = 1
+    reloaded.chapterIndex = savedPuzzle!.chapterIndex
+    reloaded.sceneIndex = savedPuzzle!.sceneIndex
+    ;(reloaded as unknown as { snapshots: { setPendingSnapshot: (s: unknown) => void } }).snapshots.setPendingSnapshot(
+      savedPuzzle!.inProgress,
+    )
+    reloaded.refreshScene()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(reloaded.chess.fen()).toBe(solvedFen)
+    expect(reloadedBoard.setInteraction).toHaveBeenLastCalledWith(false)
+
+    /* Sibling path: mountBoard() with pre-existing solved puzzle history must stay locked and quiet. */
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    reloaded.mountBoard(container)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(reloaded.chess.fen()).toBe(solvedFen)
+    expect(container.querySelector('.chess-grid--locked') ?? container.classList.contains('chess-grid--locked')).toBeTruthy()
+    container.remove()
+
+    const calFlow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate: vi.fn(),
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    calFlow.board = mockBoard() as unknown as BoardView
+    const calIdx = PLAYABLE_CHAPTERS[0]!.scenes.findIndex((s) => s.type === 'calibration')
+    expect(calIdx).toBeGreaterThanOrEqual(0)
+    calFlow.jumpToScene(0, calIdx)
+    const calTarget = (PLAYABLE_CHAPTERS[0]!.scenes[calIdx] as { minMovesByPlayer: number }).minMovesByPlayer
+    ;(calFlow as unknown as { calibrationMoves: number }).calibrationMoves = calTarget - 1
+    calFlow.tryPlayerMove('e2', 'e4')
+    expect(calFlow.chess.turn()).toBe('b')
+    const calFen = calFlow.chess.fen()
+    calFlow.flushDeferredIO()
+    const savedCal = vi.mocked(writeSave).mock.calls.at(-1)?.[0]
+    expect(savedCal?.inProgress?.fen).toBe(calFen)
+
+    const reloadedCalBoard = mockBoard()
+    const reloadedCal = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate: vi.fn(),
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    reloadedCal.board = reloadedCalBoard as unknown as BoardView
+    reloadedCal.chapterIndex = savedCal!.chapterIndex
+    reloadedCal.sceneIndex = savedCal!.sceneIndex
+    ;(reloadedCal as unknown as { snapshots: { setPendingSnapshot: (s: unknown) => void } }).snapshots.setPendingSnapshot(
+      savedCal!.inProgress,
+    )
+    reloadedCal.refreshScene()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(reloadedCal.chess.fen()).toBe(calFen)
+    expect(reloadedCalBoard.setInteraction).toHaveBeenLastCalledWith(false)
+  })
+
+  it('blocks undo after winning a duel by checkmate so rating and rank points cannot be farmed', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+
+    const beforeMateFen = '7k/5Q2/6K1/8/8/8/8/8 w - - 0 1'
+    flow.chess.load(beforeMateFen)
+    ;(flow as unknown as { history: string[] }).history = [beforeMateFen]
+    flow.tryPlayerMove('f7', 'g7') // Qg7#
+    expect(flow.chess.isCheckmate()).toBe(true)
+    const afterWinPayload = onChessUpdate.mock.calls.at(-1)?.[0]
+    expect(afterWinPayload?.matchOutcome).toBe('win')
+    expect(afterWinPayload?.canUndo).toBe(false)
+
+    const rpAfterWin = flow.getRankPoints()
+    const ratedAfterWin = flow.getLadderRating().rated
+    const mateFen = flow.chess.fen()
+    flow.undo()
+    expect(flow.chess.fen()).toBe(mateFen)
+    expect(flow.getRankPoints()).toBe(rpAfterWin)
+    expect(flow.getLadderRating().rated).toBe(ratedAfterWin)
+  })
 })

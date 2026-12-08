@@ -145,6 +145,12 @@ export class DuelManager {
       difficulty: duel.difficulty,
     }
     this.session = session
+    this.lastSetup = {
+      opponentId: duel.opponentId,
+      variantId: duel.variantId,
+      playerColor: duel.playerColor,
+      difficulty: duel.difficulty,
+    }
     return session
   }
 

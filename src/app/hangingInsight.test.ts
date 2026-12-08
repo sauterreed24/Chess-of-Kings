@@ -58,4 +58,27 @@ describe('findHangingPiece', () => {
     expect(tip).toContain('knight on f3')
     expect(tip.length).toBeGreaterThan(20)
   })
+
+  it('flags a piece whose only defender is pinned to its king', () => {
+    // White knight on d5 is "defended" only by the white bishop on e4,
+    // which is pinned to the white king on e2 by the black rook on e8.
+    // White's f3 pawn defends e4 (so Rxe4 loses the exchange), leaving Bxd5 as a clean win.
+    const c = new Chess('4r1k1/5b2/8/3N4/4B3/5P2/4K3/8 b - - 0 1')
+    const t = findHangingPiece(c, 'w')
+    expect(t).not.toBeNull()
+    expect(t!.square).toBe('d5')
+    expect(t!.pieceType).toBe('n')
+    expect(t!.oppGain).toBeGreaterThanOrEqual(300)
+  })
+
+  it('flags a piece defended only by the king when the capturer is itself defended', () => {
+    // White bishop on d4 is "defended" only by White king on e3.
+    // After Black plays Bxd4, the black pawn on e5 defends d4, so White cannot legally play Kxd4.
+    const c = new Chess('4k3/8/8/2b1p3/3B4/4K3/8/8 b - - 0 1')
+    const t = findHangingPiece(c, 'w')
+    expect(t).not.toBeNull()
+    expect(t!.square).toBe('d4')
+    expect(t!.pieceType).toBe('b')
+    expect(t!.oppGain).toBeGreaterThanOrEqual(300)
+  })
 })

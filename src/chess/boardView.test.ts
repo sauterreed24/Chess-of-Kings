@@ -495,4 +495,53 @@ describe('BoardView skin, en passant, and deselect regressions', () => {
     expect(root.querySelectorAll('.sq-legal').length).toBe(2)
     root.remove()
   })
+
+  it('syncs roving tabindex and clears staged move guard when showLegalFrom is called', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const view = new BoardView({ root, orientation: 'w', onMove() {} })
+    const chess = new Chess()
+    view.setMoveGuard(true)
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+
+    root.querySelector<HTMLButtonElement>('[data-square="e2"]')!.click()
+    root.querySelector<HTMLButtonElement>('[data-square="e4"]')!.click()
+    expect(root.querySelector('[data-square="e4"]')?.classList.contains('sq-guard')).toBe(true)
+
+    /* Same origin square (e.g. pressing Hint while e2->e4 is guarded) must still clear .sq-guard. */
+    view.showLegalFrom(chess, 'e2', 'e4')
+    expect(root.querySelector('.sq-guard')).toBeNull()
+
+    view.showLegalFrom(chess, 'g1', 'f3')
+    expect(root.querySelector('.sq-guard')).toBeNull()
+    const tabbable = [...root.querySelectorAll<HTMLButtonElement>('.sq')].filter((b) => b.tabIndex === 0)
+    expect(tabbable.map((b) => b.dataset.square)).toEqual(['g1'])
+    root.remove()
+  })
+
+  it('confirms a staged Move Guard target cleanly even after >1600ms pause', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const moves: Array<[string, string]> = []
+    const view = new BoardView({ root, orientation: 'w', onMove: (f, t) => moves.push([f, t]) })
+    const chess = new Chess()
+    view.setMoveGuard(true)
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+
+    const nowSpy = vi.spyOn(performance, 'now')
+    nowSpy.mockReturnValue(1000)
+    root.querySelector<HTMLButtonElement>('[data-square="e2"]')!.click()
+    const e4 = root.querySelector<HTMLButtonElement>('[data-square="e4"]')!
+    e4.click()
+    expect(e4.classList.contains('sq-guard')).toBe(true)
+    expect(moves).toHaveLength(0)
+
+    /* Screen-reader or mobile user takes 5 seconds before confirming. */
+    nowSpy.mockReturnValue(6000)
+    e4.click()
+    expect(moves).toEqual([['e2', 'e4']])
+    expect(root.querySelector('.sq-guard')).toBeNull()
+    nowSpy.mockRestore()
+    root.remove()
+  })
 })

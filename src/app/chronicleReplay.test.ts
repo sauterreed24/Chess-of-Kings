@@ -45,6 +45,13 @@ describe('chronicleReplay', () => {
     expect(html).toContain('&lt;script&gt;')
     expect(html).not.toContain('<script>')
     expect(html).toContain('font-size:0.7rem')
+    expect(html).toContain('echo-active')
+
+    const stepZero = formatEchoTimeline(
+      entry({ id: 'b0', replaySans: ['e4', 'e5'], turningPointSan: 'e4' }),
+      -1,
+    )
+    expect(stepZero).not.toContain('echo-active')
   })
 
   it('renderEchoBoardFen renders 64 cells', () => {

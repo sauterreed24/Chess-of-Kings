@@ -47,7 +47,7 @@
 | **What it is** | Story-driven chess RPG with adaptive rival AI, shipped as a **static PWA** (no backend, no accounts). |
 | **Play** | **[Live demo](https://sauterreed24.github.io/Chess-of-Kings/)** — first step is always [Start here](#start-here). |
 | **Stack** | **TypeScript (strict)**, plain DOM, **Vite**, **Vitest**, `chess.js`; Capacitor shells for optional native builds. |
-| **Quality** | **763** automated tests, ESLint **0** warnings, CI on every PR (`quality:gate`: lint, typecheck, deterministic tests, UI smoke, build, pages-build assertions, bundle gzip report). Optional Playwright smoke job on `main`. |
+| **Quality** | **1,139** automated tests, ESLint **0** warnings, CI on every PR (`quality:gate`: lint, typecheck, deterministic tests, UI smoke, build, pages-build assertions, bundle gzip report). Optional Playwright smoke job on `main`. |
 | **Fit signals** | Accessibility-minded UI, save-format migrations, property-tested engine, small **gzip** JS budget (<99 KB). |
 | **Author** | **Reed Sauter** — [GitHub](https://github.com/sauterreed24) · [LinkedIn](https://www.linkedin.com/in/reed-sauter-205774208) |
 | **Core skills** | TypeScript · Vite · game development · chess engine / game AI · accessibility (ARIA, keyboard UI) · Vitest & property-based testing · PWA · client persistence · CI release gates · technical writing |
@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.146)
+## What's new in this release (v0.5.147)
+
+**Pass 155 — full-codebase bug & regression elimination sweep** — 17 verified fixes across the engine, Duel Archive, keyboard/modal accessibility, session recovery, and coaching: Crown Engine v2 root aspiration fail-high re-searches, immediate Duel Archive rival unlocks across Chapters V–IX, exact AI profile resolution for all 26 Duel variants, confirm-dialog `Escape` isolation and `<summary>`/modal `Enter`/`Space` guards, preserved rematch state on resumed Duel snapshots, locked terminal reloads for solved puzzles/calibration, win-undo anti-farming guard, clean Duel chrome reset, negative/fractional save clamping, Move Guard & Hint roving-focus fixes, legal-recapture hanging-piece detection, Chronicle Echo autoplay focus stability + step-0 highlight fix, promotion tactical motifs, and desktop-resize `.board-tools` cleanup. See [`docs/PASS155_BUG_REGRESSION_SWEEP.md`](docs/PASS155_BUG_REGRESSION_SWEEP.md).
+
+## Previous release (v0.5.146)
 
 **Pass 154 — playtest polish, honest single-PV recap verification, and wall-clearing rematch relief** — live phone and desktop playtest fixes (Black-side/terminal undo, settled AI turn UI emits, live skin redraws and Duel skin swatches, en passant capture highlighting, tap-to-deselect, promotion picker focus/Escape isolation, `force-reduced-motion` parity, single-announcement puzzle slips, and direct "Run it back" on campaign loss Verdict Sheets), matched-depth single-PV + horizon back-step recap verification (18/18 accurate, 0 missed on sampled losses), and rematch relief / tuning alignment clearing all 5 pre-finale club walls across tune and holdout while leaving first attempts untouched. See [`docs/PASS154_PLAYABILITY_RECAP_RELIEF.md`](docs/PASS154_PLAYABILITY_RECAP_RELIEF.md).
 

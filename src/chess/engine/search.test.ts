@@ -160,4 +160,21 @@ describe('Crown Engine v2 search', () => {
     })
     expect(Math.abs(result.score)).toBeGreaterThan(MATE_BOUND)
   })
+
+  it('re-searches non-PV root fail-highs cleanly without inverting the aspiration window', () => {
+    /* Depth 3 chooses f2d4 (556), setting depth 4 aspiration to [511, 601].
+       At depth 4, i=0 (f2d4) settles inside the window (596) leaving beta=601,
+       while non-PV move a5a6 jumps to 1060 (well above beta). Without widening
+       beta and re-searching, a5a6 would stay clamped at 601 and invert [alpha, beta]. */
+    const fen = '7k/8/8/P7/3p4/8/5B2/6K1 w - - 0 1'
+    const d3 = searchFen(fen, { maxDepth: 3, maxTimeMs: 4000, freshTable: true })
+    const best = searchFen(fen, { maxDepth: 4, maxTimeMs: 4000, freshTable: true })
+    const spec = searchFen(fen, { maxDepth: 4, maxTimeMs: 4000, spectrum: true, freshTable: true })
+    expect(d3.move?.uci).toBe('f2d4')
+    expect(best.depth).toBe(4)
+    expect(spec.depth).toBe(4)
+    expect(best.move?.uci).toBe('a5a6')
+    expect(best.score).toBe(spec.score)
+    expect(best.score).toBeGreaterThan(d3.score + 400)
+  })
 })

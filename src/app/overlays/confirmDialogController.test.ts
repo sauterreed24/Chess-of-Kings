@@ -42,18 +42,25 @@ describe('createConfirmDialogController', () => {
     el.remove()
   })
 
-  it('resolves false on Escape', async () => {
+  it('resolves false on Escape and stops propagation before reaching window shortcuts', async () => {
     const el = document.createElement('div')
     el.classList.add('hidden')
     document.body.appendChild(el)
     const c = createConfirmDialogController(el)
+    const windowEscape = vi.fn()
+    window.addEventListener('keydown', windowEscape)
 
-    const p = c.open({ title: 'Confirm', message: 'Sure?' })
-    await vi.waitFor(() => expect(c.isOpen()).toBe(true))
+    try {
+      const p = c.open({ title: 'Confirm', message: 'Sure?' })
+      await vi.waitFor(() => expect(c.isOpen()).toBe(true))
 
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await expect(p).resolves.toBe(false)
-
-    el.remove()
+      const btn = el.querySelector<HTMLButtonElement>('#btn-confirm-cancel')!
+      btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await expect(p).resolves.toBe(false)
+      expect(windowEscape).not.toHaveBeenCalled()
+    } finally {
+      window.removeEventListener('keydown', windowEscape)
+      el.remove()
+    }
   })
 })

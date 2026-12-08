@@ -57,7 +57,7 @@ function isFocusInBoardOrPromotion(): boolean {
  */
 function isFocusOnInteractiveControl(): boolean {
   const ae = document.activeElement
-  return ae instanceof HTMLElement && ae.matches('button, a[href], select')
+  return ae instanceof HTMLElement && ae.matches('button, a[href], select, summary, [role="button"]')
 }
 
 /**
@@ -92,6 +92,7 @@ export function handleGlobalKey(e: KeyboardEvent, deps: GlobalShortcutDeps): boo
   }
 
   if ((e.key === 'Enter' || e.key === ' ') && deps.isLabActive()) {
+    if (deps.isConfirmOpen() || deps.isRewardOverlayOpen()) return false
     if (isFocusInBoardOrPromotion()) return false
     if (isFocusOnInteractiveControl()) return false
     e.preventDefault()
