@@ -71,17 +71,20 @@ export interface VerifiedMoment extends CostliestMoment {
 export interface LessonEngine {
   scoreRoots(fen: string): Array<{ san: string; score: number }> | null
   scorePosition(fen: string): number | null
+  /** Full single-PV search from `fen`: preferred move SAN and score (side-to-move POV). */
+  scoreBest?(fen: string): { san: string; score: number } | null
+  /** Best move other than `excludeSan`, scored after making it (same depth as `afterMove`). */
+  scoreAlternative?(fen: string, excludeSan: string): { san: string; score: number } | null
 }
 
 /**
  * The game's eval trace comes from a cheap 12 ms probe that flips with
  * search parity and misses deeper tactics, so its largest "drop" often lands
- * on a move that was fine (measured: under half of lessons named a move that
- * truly cost a pawn). Re-check the few largest candidates from their own
- * positions: the move is a lesson only if the archive preferred another
- * move, and what it cost is the larger of the spectrum gap and the fall
- * once the rival's actual reply landed. Null when nothing truly cost
- * `minDropCp` — an honest silence beats a wrong lesson.
+ * on a move that was fine — or one full move late (horizon delay). Re-check
+ * the top candidates at matched single-PV depth, verify an alternative when
+ * the root search initially agreed with a move that immediately collapsed,
+ * and step back one player move (ply - 2) when a trace cliff lands on an
+ * already-lost position. Null when nothing truly cost `minDropCp`.
  */
 export function verifyCostliestMoment(
   sanLog: readonly string[],
@@ -89,11 +92,88 @@ export function verifyCostliestMoment(
   fensBefore: readonly string[],
   playerColor: 'w' | 'b',
   engine: LessonEngine,
-  { candidates = 4, minDropCp = 100, mateBound = 29_000, clipCp = 1200 } = {},
+  { candidates = 5, minDropCp = 100, minCandidateDropCp = 100, maxChecks = 8, mateBound = 29_000, clipCp = 1200 } = {},
 ): VerifiedMoment | null {
   const clip = (v: number) => Math.max(-clipCp, Math.min(clipCp, v))
   let best: VerifiedMoment | null = null
-  for (const cand of costlyCandidates(sanLog, evalTrace, playerColor).slice(0, candidates)) {
+
+  if (engine.scoreBest) {
+    const scoreBest = engine.scoreBest.bind(engine)
+    const checked = new Map<number, { bmScore: number; drop: number }>()
+    const evalPly = (ply: number): { bmScore: number; drop: number } => {
+      if (ply < 0 || ply >= sanLog.length) return { bmScore: 0, drop: 0 }
+      const cached = checked.get(ply)
+      if (cached) return cached
+      if (checked.size >= maxChecks) return { bmScore: 0, drop: 0 }
+      const empty = { bmScore: 0, drop: 0 }
+      checked.set(ply, empty)
+      const fen = fensBefore[ply]
+      const afterMove = fensBefore[ply + 1]
+      if (!fen || !afterMove || fen.split(' ')[1] !== playerColor) return empty
+      const san = sanLog[ply]!
+      const bm = scoreBest(fen)
+      if (!bm) return empty
+      const afterRaw = engine.scorePosition(afterMove)
+      if (afterRaw === null) {
+        const res = { bmScore: bm.score, drop: 0 }
+        checked.set(ply, res)
+        return res
+      }
+      const afterScore = -afterRaw
+
+      let prefSan = bm.san
+      let refScore = bm.score
+      let cmpAfter = afterScore
+      if (bm.san === san) {
+        if (clip(bm.score) - clip(afterScore) < minDropCp) {
+          const res = { bmScore: bm.score, drop: 0 }
+          checked.set(ply, res)
+          return res
+        }
+        const alt = engine.scoreAlternative?.(fen, san) ?? null
+        if (!alt) {
+          const res = { bmScore: bm.score, drop: 0 }
+          checked.set(ply, res)
+          return res
+        }
+        prefSan = alt.san
+        refScore = alt.score
+      } else if (clip(bm.score) - clip(afterScore) < 300) {
+        const afterReply = fensBefore[ply + 2]
+        if (afterReply) {
+          const repScore = engine.scorePosition(afterReply)
+          if (repScore !== null && repScore < cmpAfter) cmpAfter = repScore
+        }
+      }
+
+      const drop = clip(refScore) - clip(cmpAfter)
+      if (drop >= minDropCp && (!best || drop > best.dropCp)) {
+        best = {
+          ply,
+          san,
+          dropCp: Math.round(drop),
+          preferredSan: prefSan,
+          allowedMate: cmpAfter <= -mateBound && refScore > -mateBound,
+          missedMate: refScore >= mateBound && cmpAfter < mateBound,
+        }
+      }
+      const res = { bmScore: refScore, drop }
+      checked.set(ply, res)
+      return res
+    }
+
+    for (const cand of costlyCandidates(sanLog, evalTrace, playerColor, minCandidateDropCp).slice(0, candidates)) {
+      const { bmScore, drop } = evalPly(cand.ply)
+      /* Horizon back-step: a 3-ply UI trace often notices a 4-ply tactic one full
+         move late, when the position is already lost. Step back one player move. */
+      if (bmScore <= -150 && drop < minDropCp && cand.ply >= 2) {
+        evalPly(cand.ply - 2)
+      }
+    }
+    return best
+  }
+
+  for (const cand of costlyCandidates(sanLog, evalTrace, playerColor, minCandidateDropCp).slice(0, candidates)) {
     const fen = fensBefore[cand.ply]
     /* Only grade positions where the player was on move (custom start FENs). */
     if (!fen || fen.split(' ')[1] !== playerColor) continue

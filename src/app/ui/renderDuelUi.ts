@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import type { PieceSkinId } from '../../types'
-import { PIECE_SKIN_LABEL } from '../../chess/skins'
+import { glyphForSkin, PIECE_SKIN_LABEL } from '../../chess/skins'
 import { getBookTopLines } from '../../chess/openings'
 import {
   DUEL_DIFFICULTY_RATING_OFFSET,
@@ -153,10 +153,12 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
     const gradeCounts: Record<string, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 }
     for (const h of history) gradeCounts[h.styleGrade] = (gradeCounts[h.styleGrade] ?? 0) + 1
     const gradeOrder: Array<'S' | 'A' | 'B' | 'C' | 'D'> = ['S', 'A', 'B', 'C', 'D']
-    const dominantGrade = gradeOrder.sort(
-      (a: 'S' | 'A' | 'B' | 'C' | 'D', b: 'S' | 'A' | 'B' | 'C' | 'D') =>
-        (gradeCounts[b] ?? 0) - (gradeCounts[a] ?? 0),
-    )[0]
+    const dominantGrade = history.length
+      ? gradeOrder.sort(
+          (a: 'S' | 'A' | 'B' | 'C' | 'D', b: 'S' | 'A' | 'B' | 'C' | 'D') =>
+            (gradeCounts[b] ?? 0) - (gradeCounts[a] ?? 0),
+        )[0]
+      : '—'
     const weaknessMap =
       tendencies.flankPawnPushes >= 8
         ? 'Flank overextension detected — prioritize center before wing pawn storms.'
@@ -258,21 +260,47 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
         .slice(0, 4)
         .map((x) => `Ply ${x.ply}: ${x.san}`)
     }
-    const variantTraitHtml = (variantId: string) => {
+    const variantTraitHtml = (
+      variantId: string,
+      selectedBand: 'novice' | 'balanced' | 'relentless' = recommendedDifficultyId,
+    ) => {
       const variant = unlockedVariants.find((v) => v.id === variantId) ?? unlockedVariants[0]
       const profile = variant ? AI_PROFILES[variant.profileId] : undefined
       if (!profile) return '<p class="ledger-empty">No dossier is filed for this variant.</p>'
       /* The ledger prices the pairing: player ladder vs the rival's filed
-         strength at the recommended pressure band. Skill stacking, visible. */
+         strength at the selected pressure band. Skill stacking, visible. */
       const band = (
-        recommendedDifficultyId === 'novice' || recommendedDifficultyId === 'relentless'
-          ? recommendedDifficultyId
-          : 'balanced'
+        selectedBand === 'novice' || selectedBand === 'relentless' ? selectedBand : 'balanced'
       ) as 'novice' | 'balanced' | 'relentless'
       const rivalRating = opponentRatingFromProfile(profile, DUEL_DIFFICULTY_RATING_OFFSET[band])
       const odds = duelOddsLabel(flow.getLadderRating().rating, rivalRating)
       return `${aiTraitBars(profile)}
         <p class="opponent-note duel-odds">The ledger gives you <strong>${escapeHtml(odds)}</strong> against this doctrine.</p>`
+    }
+    const SKIN_PREVIEW_TONES: Record<PieceSkinId, { w: [string, string]; b: [string, string] }> = {
+      'classic-royal': { w: ['#fff6d8', '#3d2c12'], b: ['#071526', '#f0d28a'] },
+      'high-contrast': { w: ['#ffffff', '#000000'], b: ['#000000', '#ffffff'] },
+      'alexandrine-ornate': { w: ['#fdf5e2', '#6b4e14'], b: ['#12213a', '#dcae43'] },
+      'obsidian-neon': { w: ['#09101a', '#00ffcc'], b: ['#09101a', '#ff007f'] },
+    }
+    const renderSkinPreviewHtml = (skin: PieceSkinId) => {
+      const tones = SKIN_PREVIEW_TONES[skin] ?? SKIN_PREVIEW_TONES['classic-royal']
+      const sample: Array<{ c: 'w' | 'b'; p: 'k' | 'q' | 'n' }> = [
+        { c: 'w', p: 'k' },
+        { c: 'w', p: 'q' },
+        { c: 'w', p: 'n' },
+        { c: 'b', p: 'k' },
+        { c: 'b', p: 'q' },
+        { c: 'b', p: 'n' },
+      ]
+      const pieces = sample
+        .map(({ c, p }, i) => {
+          const [fill, stroke] = tones[c]
+          const bg = i % 2 === 0 ? '#cbb894' : '#5b4834'
+          return `<span class="piece piece--${c}" aria-hidden="true" style="display:inline-flex;width:2rem;height:2rem;border-radius:4px;background:${bg};--piece-fill:${fill};--piece-stroke:${stroke}">${glyphForSkin(skin, c, p)}</span>`
+        })
+        .join('')
+      return `${pieces}<span class="opponent-note" style="margin:0;font-size:0.78rem">${escapeHtml(PIECE_SKIN_LABEL[skin])} active</span>`
     }
     duelPanel.innerHTML = `
       <div class="match-card">
@@ -321,6 +349,8 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
             </button>
           </div>
           <p class="opponent-note" id="duel-band-status" aria-live="polite">Lens suggests ${recommendedDifficulty} — selected.</p>
+          <div id="duel-skin-preview" class="hidden" style="align-items:center;gap:0.4rem;margin:0.2rem 0 0.4rem;flex-wrap:wrap"></div>
+          <span id="duel-skin-preview-status" class="sr-only" aria-live="polite"></span>
           <p class="mastery-trial-hint opponent-note">Mastery Trial locks the Relentless band for one match and the highest-tier skin unlock path.</p>
         </div>
         <div class="dossier-stat-grid" aria-label="Duel history">
@@ -392,37 +422,54 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
       syncPhoneHitTarget(el, true)
     }
     syncPhoneDossierFolds(duelPanel)
-    duelPanel.querySelector<HTMLButtonElement>('#btn-preview-skin')?.addEventListener('click', () => {
+    const skinPreviewEl = duelPanel.querySelector<HTMLDivElement>('#duel-skin-preview')
+    const skinPreviewStatusEl = duelPanel.querySelector<HTMLSpanElement>('#duel-skin-preview-status')
+    const showSkinPreview = () => {
       const val = (duelPanel.querySelector<HTMLSelectElement>('#duel-skin')?.value ?? 'classic-royal') as PieceSkinId
       flow.setPieceSkin(val)
-    })
+      if (skinPreviewEl) {
+        skinPreviewEl.innerHTML = renderSkinPreviewHtml(val)
+        skinPreviewEl.style.display = 'flex'
+        skinPreviewEl.classList.remove('hidden')
+      }
+      if (skinPreviewStatusEl) skinPreviewStatusEl.textContent = `${PIECE_SKIN_LABEL[val]} piece skin active.`
+    }
+    duelPanel.querySelector<HTMLButtonElement>('#btn-preview-skin')?.addEventListener('click', showSkinPreview)
+    duelPanel.querySelector<HTMLSelectElement>('#duel-skin')?.addEventListener('change', showSkinPreview)
     const diffSelect = duelPanel.querySelector<HTMLSelectElement>('#duel-difficulty')
     if (diffSelect) diffSelect.value = recommendedDifficultyId
     const bandStatusEl = duelPanel.querySelector<HTMLParagraphElement>('#duel-band-status')
     const bandLabel = (id: string) =>
       id === 'relentless' ? 'Relentless' : id === 'novice' ? 'Forgiving' : 'Balanced'
-    const syncBandStatus = () => {
-      if (!bandStatusEl || !diffSelect) return
-      const selected = diffSelect.value
-      if (selected === recommendedDifficultyId) {
-        bandStatusEl.textContent = `Lens suggests ${recommendedDifficulty} — selected.`
-        return
-      }
-      bandStatusEl.textContent = `Lens suggests ${recommendedDifficulty}; you chose ${bandLabel(selected)}.`
-    }
-    syncBandStatus()
-    diffSelect?.addEventListener('change', syncBandStatus)
     const variantSelect = duelPanel.querySelector<HTMLSelectElement>('#duel-variant')
     const openingWatchEl = duelPanel.querySelector<HTMLUListElement>('#duel-opening-watch')
     const traitEl = duelPanel.querySelector<HTMLDivElement>('#duel-ai-traits')
+    const selectedBand = (): 'novice' | 'balanced' | 'relentless' => {
+      const v = diffSelect?.value
+      return v === 'novice' || v === 'relentless' ? v : 'balanced'
+    }
     const updateOpeningWatch = () => {
       if (!openingWatchEl || !variantSelect) return
       const lines = openingWatch(variantSelect.value)
       openingWatchEl.innerHTML = lines.length
         ? lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')
         : '<li>No opening book lines for this variant; expect improvised play.</li>'
-      if (traitEl) traitEl.innerHTML = variantTraitHtml(variantSelect.value)
+      if (traitEl) traitEl.innerHTML = variantTraitHtml(variantSelect.value, selectedBand())
     }
+    const syncBandStatus = () => {
+      if (!bandStatusEl || !diffSelect) return
+      const selected = diffSelect.value
+      if (selected === recommendedDifficultyId) {
+        bandStatusEl.textContent = `Lens suggests ${recommendedDifficulty} — selected.`
+      } else {
+        bandStatusEl.textContent = `Lens suggests ${recommendedDifficulty}; you chose ${bandLabel(selected)}.`
+      }
+      if (traitEl && variantSelect) {
+        traitEl.innerHTML = variantTraitHtml(variantSelect.value, selectedBand())
+      }
+    }
+    syncBandStatus()
+    diffSelect?.addEventListener('change', syncBandStatus)
     variantSelect?.addEventListener('change', updateOpeningWatch)
     duelPanel.querySelector<HTMLButtonElement>('#btn-auto-duel')?.addEventListener('click', () => {
       const diff = duelPanel.querySelector<HTMLSelectElement>('#duel-difficulty')

@@ -31,8 +31,8 @@ export type RematchRelief = {
 const STEPS: readonly RematchRelief[] = [
   { step: 0, depthCut: 0, blunderAdd: 0, blunderFloor: 0, strictnessCap: 1, alertnessCap: 1, thinkScale: 1 },
   { step: 1, depthCut: 1, blunderAdd: 0.03, blunderFloor: 0.06, strictnessCap: 0.85, alertnessCap: 0.78, thinkScale: 0.75 },
-  { step: 2, depthCut: 1, blunderAdd: 0.06, blunderFloor: 0.12, strictnessCap: 0.7, alertnessCap: 0.7, thinkScale: 0.6 },
-  { step: 3, depthCut: 2, blunderAdd: 0.09, blunderFloor: 0.18, strictnessCap: 0.55, alertnessCap: 0.6, thinkScale: 0.5 },
+  { step: 2, depthCut: 2, blunderAdd: 0.07, blunderFloor: 0.15, strictnessCap: 0.65, alertnessCap: 0.68, thinkScale: 0.52 },
+  { step: 3, depthCut: 3, blunderAdd: 0.11, blunderFloor: 0.22, strictnessCap: 0.5, alertnessCap: 0.58, thinkScale: 0.42 },
 ]
 
 export function rematchRelief(lossStreak: number): RematchRelief {

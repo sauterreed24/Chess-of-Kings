@@ -644,4 +644,109 @@ describe('GameFlow AI / puzzles', () => {
     expect(flavorFor('rowan', 'rowan-gambit')).toMatch(/Rowan turns imbalance into fire/)
     expect(flavorFor('vega', 'vega-italian')).toMatch(/Vega audits romance with law/)
   })
+
+  it('does not leak a campaign puzzle goal onto a Duel started while parked on that puzzle', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 2) // c1-tutorial-hanging ("Take the loose knight on d4...")
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.boardGuide).toMatch(/loose knight/)
+
+    onChessUpdate.mockClear()
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    const duelGuide = onChessUpdate.mock.calls.at(-1)?.[0]?.boardGuide ?? ''
+    expect(duelGuide).not.toMatch(/loose knight/)
+    expect(duelGuide).toMatch(/accountable|no loose pieces/)
+  })
+
+  it('Black-side undo never freezes on White turn and only enables after a Black move', async () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'b')).toBe(true)
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(flow.chess.turn()).toBe('b')
+    /* Only White's opening ply exists — player (Black) has not moved yet. */
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.canUndo).toBe(false)
+    const fenAfterWhite1 = flow.chess.fen()
+    flow.undo()
+    expect(flow.chess.fen()).toBe(fenAfterWhite1)
+    expect(flow.chess.turn()).toBe('b')
+
+    /* Black plays, White replies — now undo pops both back to Black's turn. */
+    const blackMove = flow.chess.moves({ verbose: true })[0]!
+    flow.tryPlayerMove(blackMove.from, blackMove.to, blackMove.promotion)
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(flow.chess.turn()).toBe('b')
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.canUndo).toBe(true)
+
+    flow.undo()
+    expect(flow.chess.fen()).toBe(fenAfterWhite1)
+    expect(flow.chess.turn()).toBe('b')
+    expect(onChessUpdate.mock.calls.at(-1)?.[0]?.canUndo).toBe(false)
+  })
+
+  it('undo after a player move that ended the board pops 1 ply back to the player turn', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, 4) // c1-tutorial-castle (White solves on O-O)
+    flow.tryPlayerMove('e1', 'g1')
+    const solvedPayload = onChessUpdate.mock.calls.at(-1)?.[0]
+    expect(solvedPayload?.puzzleSolved).toBe(true)
+    expect(solvedPayload?.status).toBe('')
+    expect(flow.chess.turn()).toBe('b')
+
+    /* Simulate a 3-ply history ending on White's sealing move (len 4, Black to move). */
+    const beforeSolve = (flow as unknown as { history: string[] }).history[0]!
+    ;(flow as unknown as { history: string[] }).history = [beforeSolve, beforeSolve.replace(' w ', ' b '), beforeSolve, flow.chess.fen()]
+    flow.undo()
+    /* Must step back 1 ply to White's turn, never 2 plies onto Black's turn. */
+    expect(flow.chess.turn()).toBe('w')
+    expect(flow.chess.fen()).toBe(beforeSolve)
+  })
+
+  it('suppresses inCheck and canHint when a non-mate puzzle is solved with a checking move', () => {
+    const onChessUpdate = vi.fn()
+    const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+      onSceneChange: vi.fn(),
+      onChessUpdate,
+      onChapterComplete: vi.fn(),
+      onCampaignFinished: vi.fn(),
+    })
+    flow.board = mockBoard() as unknown as BoardView
+    const ch8 = PLAYABLE_CHAPTERS.findIndex((c) => c.id === 'ch8')
+    const forkIdx = PLAYABLE_CHAPTERS[ch8]!.scenes.findIndex((s) => s.id === 'c8-puzzle-fork')
+    expect(forkIdx).toBeGreaterThanOrEqual(0)
+    flow.highestUnlockedChapter = ch8
+    flow.jumpToScene(ch8, forkIdx)
+
+    /* Find the legal checking move that solves c8-puzzle-fork (Nc7+). */
+    const checkMove = flow.chess.moves({ verbose: true }).find((m) => m.san === 'Nc7+')!
+    expect(checkMove).toBeDefined()
+    flow.tryPlayerMove(checkMove.from, checkMove.to, checkMove.promotion)
+    const solved = onChessUpdate.mock.calls.at(-1)?.[0]
+    expect(flow.chess.inCheck()).toBe(true)
+    expect(solved?.puzzleSolved).toBe(true)
+    expect(solved?.status).toBe('')
+    expect(solved?.inCheck).toBe(false)
+    expect(solved?.canHint).toBe(false)
+  })
 })

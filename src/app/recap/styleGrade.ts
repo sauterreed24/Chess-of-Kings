@@ -24,7 +24,7 @@
  *   first 'mistake', then the first 'good', then the final move played;
  *   falls back to '...' SAN when the log is empty.
  */
-import type { MoveQuality } from '../gameFlow'
+import type { MatchOutcome, MoveQuality } from '../gameFlow'
 
 export type StyleGrade = 'S' | 'A' | 'B' | 'C' | 'D'
 
@@ -34,6 +34,8 @@ interface RecapPayload {
   /** White-positive engine eval after each ply (optional, session-only). */
   evalTrace?: number[]
   playerColor?: 'w' | 'b'
+  /** When 'loss', the turning point names the decisive swing against the player. */
+  matchOutcome?: MatchOutcome
 }
 
 const QUALITY_SCORE: Record<NonNullable<MoveQuality>, number> = {
@@ -74,17 +76,20 @@ function formatSanAt(p: RecapPayload, idx: number): string {
 
 /**
  * The ply where the game actually turned: the largest single-ply eval
- * swing toward the player (their punch or the rival's stumble).
+ * swing toward the winner (toward the player on wins/draws, or against
+ * the player on losses so a loss recap does not highlight an irrelevant
+ * rival slip next to the real mistake).
  */
 function largestSwingIndex(p: RecapPayload): number {
   const trace = p.evalTrace
   if (!trace || trace.length !== p.sanLog.length || trace.length === 0) return -1
   const sign = p.playerColor === 'b' ? -1 : 1
+  const dir = p.matchOutcome === 'loss' ? -1 : 1
   let bestIdx = -1
   let bestSwing = TURNING_POINT_SWING_CP
   for (let i = 0; i < trace.length; i++) {
     const previous = i === 0 ? 0 : trace[i - 1]!
-    const swing = sign * (trace[i]! - previous)
+    const swing = dir * sign * (trace[i]! - previous)
     if (swing >= bestSwing) {
       bestSwing = swing
       bestIdx = i
@@ -93,15 +98,24 @@ function largestSwingIndex(p: RecapPayload): number {
   return bestIdx
 }
 
-export function turningPointLine(p: RecapPayload): string {
+/** Ply index of the match's turning point (0 when the log is empty). */
+export function turningPointIndex(p: RecapPayload): number {
   const swingIdx = largestSwingIndex(p)
-  if (swingIdx >= 0) return formatSanAt(p, swingIdx)
-  let idx = p.sanQuality.findIndex((q) => q === 'brilliant')
+  if (swingIdx >= 0) return swingIdx
+  let idx =
+    p.matchOutcome === 'loss'
+      ? p.sanQuality.findIndex((q) => q === 'blunder')
+      : p.sanQuality.findIndex((q) => q === 'brilliant')
   /* Without a trace (resumed sessions drop it), the first blunder or mistake
      is where the game swung. "First good move" alone usually names 1. e4. */
   if (idx < 0) idx = p.sanQuality.findIndex((q) => q === 'blunder')
   if (idx < 0) idx = p.sanQuality.findIndex((q) => q === 'mistake')
+  if (idx < 0) idx = p.sanQuality.findIndex((q) => q === 'brilliant')
   if (idx < 0) idx = p.sanQuality.findIndex((q) => q === 'good')
   if (idx < 0) idx = Math.max(0, p.sanLog.length - 1)
-  return formatSanAt(p, idx)
+  return idx
+}
+
+export function turningPointLine(p: RecapPayload): string {
+  return formatSanAt(p, turningPointIndex(p))
 }

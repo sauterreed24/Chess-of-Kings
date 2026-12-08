@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { costliestLessonLine, costlyCandidates, plyMoveLabel, verifyCostliestMoment } from './costliestMoment'
+import { createLessonEngine } from './lessonEngine'
 
 /** The shallow pass alone: the largest candidate, or null. */
 const findCostliestMoment = (...args: Parameters<typeof costlyCandidates>) => costlyCandidates(...args)[0] ?? null
@@ -152,5 +153,90 @@ describe('verifyCostliestMoment', () => {
   it('ranks candidates by the dip after the move or after the reply', () => {
     /* Ply 2 is flat on its own but the reply exposes it. */
     expect(costlyCandidates(['e4', 'e5', 'Nf3', 'Nc6'], [25, 20, 15, -400], 'w')[0]?.ply).toBe(2)
+  })
+
+  it('steps back one player move when a trace cliff lands on an already-lost position', () => {
+    /* Trace only notices the disaster at ply 4 (Kd2), when the position was
+       already lost after ply 2 (c3). Horizon back-step checks ply 2 and names it. */
+    const backstepEngine = {
+      scoreRoots: () => null,
+      scoreBest: (fen: string) => {
+        const key = fen.split(' ')[0]
+        if (key === 'fen4') return { san: 'Ke2', score: -700 }
+        if (key === 'fen2') return { san: 'd4', score: 20 }
+        return null
+      },
+      scorePosition: (fen: string) => {
+        const key = fen.split(' ')[0]
+        /* Opposite side to move after White's move: +700 for Black = -700 for White. */
+        if (key === 'fen5') return 705
+        if (key === 'fen6') return -705
+        if (key === 'fen3') return 700
+        return null
+      },
+    }
+    const delayedTrace = [25, 20, 15, 10, -700, -700, -700, -700]
+    const m = verifyCostliestMoment(sanLog, delayedTrace, fens, 'w', backstepEngine)
+    expect(m).not.toBeNull()
+    expect(m!.ply).toBe(2)
+    expect(m!.san).toBe('Nf3')
+    expect(m!.preferredSan).toBe('d4')
+    expect(m!.dropCp).toBe(720)
+  })
+
+  it('verifies an alternative at matched depth when scoreBest initially likes a collapsing move', () => {
+    const collapseEngine = {
+      scoreRoots: () => null,
+      scoreBest: (fen: string) => (fen.startsWith('fen2 ') ? { san: 'Nf3', score: 60 } : null),
+      scorePosition: (fen: string) => (fen.startsWith('fen3 ') ? 29_997 : null),
+      scoreAlternative: (_fen: string, exclude: string) =>
+        exclude === 'Nf3' ? { san: 'd4', score: 80 } : null,
+    }
+    const m = verifyCostliestMoment(sanLog, trace, fens, 'w', collapseEngine)
+    expect(m).not.toBeNull()
+    expect(m!.ply).toBe(2)
+    expect(m!.preferredSan).toBe('d4')
+    expect(m!.allowedMate).toBe(true)
+
+    /* If the best alternative ALSO gets mated at the same depth, stay silent. */
+    const alreadyMated = {
+      ...collapseEngine,
+      scoreAlternative: () => ({ san: 'd4', score: -29_995 }),
+    }
+    expect(verifyCostliestMoment(sanLog, trace, fens, 'w', alreadyMated)).toBeNull()
+  })
+
+  it('back-steps when scoreAlternative confirms the candidate position was already lost', () => {
+    const engine = {
+      scoreRoots: () => null,
+      scoreBest: (fen: string) => {
+        const key = fen.split(' ')[0]
+        if (key === 'fen4') return { san: 'Bb5', score: 40 }
+        if (key === 'fen2') return { san: 'd4', score: 30 }
+        return null
+      },
+      scorePosition: (fen: string) => {
+        const key = fen.split(' ')[0]
+        if (key === 'fen5') return 29_995 /* White mated after ply 4 */
+        if (key === 'fen3') return 800 /* White already lost after ply 2 */
+        return null
+      },
+      scoreAlternative: (fen: string) => (fen.startsWith('fen4 ') ? { san: 'd4', score: -29_995 } : null),
+    }
+    const delayed = [25, 20, 15, 10, -900, -900, -900, -900]
+    const m = verifyCostliestMoment(sanLog, delayed, fens, 'w', engine)
+    expect(m?.ply).toBe(2)
+    expect(m?.preferredSan).toBe('d4')
+  })
+
+  it('createLessonEngine scores checkmate/stalemate honestly and still searches past 50 halfmoves', () => {
+    const real = createLessonEngine(1500)
+    /* Fool's mate: White is checkmated on turn -> -30000 (not null). */
+    expect(real.scorePosition('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3')).toBe(-30_000)
+    /* Stalemate -> 0 (not null). */
+    expect(real.scorePosition('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')).toBe(0)
+    /* Halfmove clock >= 100 ("No move cap" match): scoreBest still returns a move. */
+    const bm = real.scoreBest!('4k3/8/8/8/8/8/4Q3/4K3 w - - 102 60')
+    expect(bm).not.toBeNull()
   })
 })

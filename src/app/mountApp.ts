@@ -1262,7 +1262,9 @@ export function mountApp(app: HTMLDivElement) {
 
   function revealBoardScene() {
     window.requestAnimationFrame(() => {
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      const reduce =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.classList.contains('force-reduced-motion')
       const compact = window.matchMedia?.(COMPACT_MEDIA_QUERY).matches
       const reveal = (target: HTMLElement | null, block: ScrollLogicalPosition) => {
         if (!target || typeof target.scrollIntoView !== 'function') return
@@ -1330,7 +1332,9 @@ export function mountApp(app: HTMLDivElement) {
       window.requestAnimationFrame(() => {
         if (typeof btnNext.scrollIntoView !== 'function') return
         try {
-          const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          const reduce =
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+            document.documentElement.classList.contains('force-reduced-motion')
           btnNext.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
         } catch {
           btnNext.scrollIntoView(false)

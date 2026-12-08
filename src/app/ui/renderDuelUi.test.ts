@@ -69,5 +69,27 @@ describe('renderDuelUi', () => {
     expect(panelText.indexOf('Counter-Prep Briefing')).toBeLessThan(panelText.indexOf('Duel Analytics'))
     expect(panelText.indexOf('Opening Watchlist')).toBeLessThan(panelText.indexOf('Duel Analytics'))
     expect(panelText.indexOf('Adaptive Training Missions')).toBeLessThan(panelText.indexOf('Duel Analytics'))
+
+    /* Unplayed rivals show a dash rather than an unearned 'S' common grade. */
+    const commonGrade = duelPanel.querySelectorAll('.dossier-stat-grid span')[3]?.querySelector('strong')?.textContent
+    expect(commonGrade).toBe('—')
+
+    /* Changing the pressure band recomputes the ledger odds live. */
+    const diffSelect = duelPanel.querySelector<HTMLSelectElement>('#duel-difficulty')!
+    diffSelect.value = 'novice'
+    diffSelect.dispatchEvent(new Event('change'))
+    const noviceOdds = duelPanel.querySelector('.duel-odds')?.textContent ?? ''
+    diffSelect.value = 'relentless'
+    diffSelect.dispatchEvent(new Event('change'))
+    const relentlessOdds = duelPanel.querySelector('.duel-odds')?.textContent ?? ''
+    expect(noviceOdds).not.toBe(relentlessOdds)
+
+    /* Preview Skin reveals carved piece glyphs and applies the selection. */
+    const preview = duelPanel.querySelector<HTMLDivElement>('#duel-skin-preview')!
+    expect(preview.classList.contains('hidden')).toBe(true)
+    duelPanel.querySelector<HTMLButtonElement>('#btn-preview-skin')!.click()
+    expect(preview.classList.contains('hidden')).toBe(false)
+    expect(preview.querySelectorAll('.piece').length).toBe(6)
+    expect(preview.textContent).toContain('active')
   })
 })

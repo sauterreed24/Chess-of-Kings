@@ -573,4 +573,121 @@ describe('applyChessUi', () => {
     expect(dismiss.style.minHeight).toBe('44px')
     expect(dom.recoveryControls.classList.contains('hidden')).toBe(false)
   })
+
+  it('marks solved non-mate puzzles (like castling) as Sealed and announces Proof sealed', () => {
+    const chess = new Chess('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 1')
+    const dom = refs()
+    const say = vi.fn()
+    applyChessUi(
+      {
+        ...payload(chess),
+        calibration: undefined,
+        status: '',
+        sanLog: ['O-O'],
+        sanQuality: [null],
+        puzzleSolved: true,
+        puzzleSpent: false,
+        boardGuide: 'Proof sealed. Continue when Advance appears.',
+      },
+      {
+        dom,
+        play: createMountPlayState(),
+        getFlow: () => null,
+        sfx: createSfxController({ enabled: false }),
+        announcer: { ...createAnnouncer(node()), say },
+      },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    expect(dom.turnPulseEl.textContent).toBe('Sealed')
+    expect(dom.turnPulseEl.classList.contains('play-chip--done')).toBe(true)
+    expect(say).toHaveBeenCalledWith('Proof sealed. Advance when ready.')
+  })
+
+  it('marks spent puzzles as Proof spent and never announces Proof sealed', () => {
+    const chess = new Chess('8/8/8/8/5n2/5k2/3K4/8 w - - 0 40')
+    const dom = refs()
+    const say = vi.fn()
+    applyChessUi(
+      {
+        ...payload(chess),
+        calibration: undefined,
+        status: '',
+        sanLog: ['Kd2'],
+        sanQuality: [null],
+        puzzleSolved: false,
+        puzzleSpent: true,
+        boardGuide: 'Proof spent — no proof from this position. Reset to try again.',
+      },
+      {
+        dom,
+        play: createMountPlayState(),
+        getFlow: () => null,
+        sfx: createSfxController({ enabled: false }),
+        announcer: { ...createAnnouncer(node()), say },
+      },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    expect(dom.turnPulseEl.textContent).toBe('Proof spent')
+    expect(say).toHaveBeenCalledTimes(1)
+    expect(say.mock.calls[0]![0]).toMatch(/Proof spent/)
+    expect(say.mock.calls[0]![0]).not.toMatch(/Proof sealed/)
+  })
+
+  it('folds a puzzle slip with the rival reply into one announcement so the reply cannot clobber it', () => {
+    const chess = new Chess('8/8/5k2/8/3n4/2B5/8/3K4 w - - 0 1')
+    chess.move('Bd2')
+    chess.move('Ke7')
+    const dom = refs()
+    const say = vi.fn()
+    const play = createMountPlayState()
+    play.prevSanLen = 1
+    applyChessUi(
+      {
+        ...payload(chess),
+        playerColor: 'w',
+        calibration: undefined,
+        status: 'White to move.',
+        sanLog: ['Bd2', 'Ke7'],
+        sanQuality: [null, null],
+        puzzleSlipped: true,
+        boardGuide: 'That move let the proof slip — Take back to try again.',
+      },
+      {
+        dom,
+        play,
+        getFlow: () => null,
+        sfx: createSfxController({ enabled: false }),
+        announcer: { ...createAnnouncer(node()), say },
+      },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    expect(say).toHaveBeenCalledTimes(1)
+    expect(say.mock.calls[0]![0]).toMatch(/Black king.*let the proof slip/)
+  })
+
+  it('refreshes captured piece rows when the active piece skin changes on the same FEN', () => {
+    const chess = new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1')
+    const dom = refs()
+    const play = createMountPlayState()
+    play.showEvalBar = true
+    let skin: 'classic-royal' | 'alexandrine-ornate' = 'classic-royal'
+    const rt = {
+      dom,
+      play,
+      getFlow: () =>
+        ({
+          getSelectedPieceSkin: () => skin,
+          consumePendingRewards: () => [],
+        }) as unknown as import('../gameFlow').GameFlow,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
+    expect(dom.capturedBot.innerHTML).not.toContain('--piece-stroke:#6b4e14')
+
+    skin = 'alexandrine-ornate'
+    applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
+    expect(dom.capturedBot.innerHTML).toContain('--piece-stroke:#6b4e14')
+  })
 })

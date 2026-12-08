@@ -20,6 +20,7 @@ import { searchFen } from '../chess/engine'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
+import { styleGradeFromPayload, turningPointIndex } from './recap/styleGrade'
 import { activeTrials, type TrialId } from './trials'
 import { describeHint } from './play/hintReason'
 import { materialAndPst } from '../chess/evaluate'
@@ -160,6 +161,8 @@ export type ChessUiPayload = {
   canRetry: boolean
   /** Show the on-demand learning hint (player's turn on a live board). */
   canHint: boolean
+  /** Puzzle proof is complete (including non-mate goals like castling or material wins). */
+  puzzleSolved?: boolean
   /** Puzzle board is over (mate, stalemate, dead draw) without the proof: only Reset helps. */
   puzzleSpent: boolean
   /** A missed move let the one-move proof slip (Take back restores it). */
@@ -812,6 +815,7 @@ export class GameFlow {
     this.lastCostliestPly = null
     this.pendingCostliest = null
     this.lastResolvedOutcomeKey = null
+    this.rivalResignedFen = null
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
@@ -899,6 +903,7 @@ export class GameFlow {
     this.pendingCostliest = null
     this.lastCoachTip = null
     this.lastResolvedOutcomeKey = null
+    this.rivalResignedFen = null
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
     this.sessionRecoveredNotice = false
@@ -935,7 +940,6 @@ export class GameFlow {
          rival mid-game; the next attempt picks the new streak up. */
       this.matchReliefStreak = this.reliefStreakFor(sc.id)
       this.takeFullStrengthBoard()
-      this.rivalResignedFen = null
       this.playerColor = sc.playerColor
       this.chess.load(sc.fen ?? DEFAULT_POSITION)
       this.history = [this.chess.fen()]
@@ -989,12 +993,21 @@ export class GameFlow {
     })
   }
 
+  private hasUndoablePlayerMove(): boolean {
+    if (this.history.length <= 1) return false
+    if (this.mode === 'freeplay') return true
+    for (let i = this.history.length - 2; i >= 0; i--) {
+      if (this.history[i]?.split(' ')[1] === this.playerColor) return true
+    }
+    return false
+  }
+
   private emitChessNow() {
     const sc = this.currentScene()
     const chessy = this.mode === 'duel' || this.sceneUsesBoard(sc)
     const canUndo =
       chessy &&
-      this.history.length > 1 &&
+      this.hasUndoablePlayerMove() &&
       this.mode !== 'calibration' &&
       !this.aiThinking &&
       !this.rivalHasResigned()
@@ -1003,6 +1016,7 @@ export class GameFlow {
         ? { current: this.calibrationMoves, target: this.calibrationScene.minMovesByPlayer }
         : undefined
     const matchOutcome = this.computeMatchOutcome()
+    const puzzleDone = this.mode === 'puzzle' && this.puzzleSolved()
     const fen = this.chess.fen()
     const ledgerFp = ledgerContentFingerprint(this.sanLog, this.sanQuality)
     const evalScore = chessy ? this.evalScoreForUi(fen) : 0
@@ -1015,7 +1029,7 @@ export class GameFlow {
       sanQuality: [...this.sanQuality],
       ledgerFp,
       calibration,
-      inCheck: chessy && this.chess.inCheck() && !this.isSceneTerminalForCurrentMode(),
+      inCheck: chessy && this.chess.inCheck() && !this.isSceneTerminalForCurrentMode() && !puzzleDone,
       aiThinking: this.aiThinking,
       coachTip:
         (this.mode === 'puzzle' || this.mode === 'calibration') &&
@@ -1042,9 +1056,11 @@ export class GameFlow {
         chessy &&
         !this.aiThinking &&
         !matchOutcome &&
+        !puzzleDone &&
         !this.isSceneTerminalForCurrentMode() &&
         this.chess.turn() === this.playerColor &&
         !(this.mode === 'calibration' && this.calibrationSolved()),
+      puzzleSolved: puzzleDone,
       puzzleSpent: this.isPuzzleSpent(),
       puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
@@ -1095,6 +1111,11 @@ export class GameFlow {
     this.evalTrace = []
     this.lastAiMoveKey = null
     this.lastTacticalPulse = null
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
+    this.rivalResignedFen = null
     this.lastResolvedOutcomeKey = null
     this.boardSelection = emptyBoardSelection()
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
@@ -1205,6 +1226,8 @@ export class GameFlow {
             ? this.matchScene?.id
             : undefined
       if (!key) return ''
+      if (this.mode === 'match' && this.effectiveReliefStreak() > 0) return ''
+      if (this.mode === 'duel' && this.recentLossStreak(key) > 0) return ''
       const mem = this.rivalMemory[key]
       if (!mem || mem.games < 2) return ''
       if (mem.punishedFlankPushes >= 6) return ' This rival now preys on early wing pawn drift.'
@@ -1305,14 +1328,16 @@ export class GameFlow {
     const diffRamp = (diff - 1) * 0.06 + chapterRamp
     const endgameRamp = this.sanLog.length >= 24 ? 0.06 : 0
     const mem = asAuthored ? undefined : this.rivalMemory[match.id]
-    const memoryRamp = mem
-      ? Math.min(0.16, (mem.punishedFlankPushes + mem.punishedEarlyQueen + mem.punishedCheckSpam) * 0.006)
-      : 0
+    const reliefStreak = asAuthored ? 0 : this.effectiveReliefStreak()
+    const memoryRamp =
+      mem && reliefStreak === 0
+        ? Math.min(0.16, (mem.punishedFlankPushes + mem.punishedEarlyQueen + mem.punishedCheckSpam) * 0.006)
+        : 0
     const totalRamp = diffRamp + memoryRamp
     const rivalryPressure = mem ? mem.losses - mem.wins : 0
     const fairnessSoften = rivalryPressure >= 2 ? Math.min(0.18, rivalryPressure * 0.05) : 0
     const momentumHarden = mem && mem.wins - mem.losses >= 2 ? Math.min(0.1, (mem.wins - mem.losses) * 0.03) : 0
-    const tiltStreak = asAuthored ? 0 : this.recentLossStreak(match.id)
+    const tiltStreak = asAuthored || this.boardAtFullStrength ? 0 : this.matchReliefStreak
     const antiTiltRelief = tiltStreak >= 2 ? Math.min(tiltStreak >= 4 ? 0.22 : 0.18, tiltStreak * 0.045) : 0
     const tuned: AiProfile = {
       ...base,
@@ -1438,9 +1463,11 @@ export class GameFlow {
     opponentId?: string,
   ): AiProfile {
     const mem = opponentId ? this.rivalMemory[opponentId] : undefined
-    const memoryRamp = mem
-      ? Math.min(0.14, (mem.punishedFlankPushes + mem.punishedEarlyQueen + mem.punishedCheckSpam) * 0.005)
-      : 0
+    const tiltStreak = opponentId ? this.recentLossStreak(opponentId) : 0
+    const memoryRamp =
+      mem && tiltStreak === 0
+        ? Math.min(0.14, (mem.punishedFlankPushes + mem.punishedEarlyQueen + mem.punishedCheckSpam) * 0.005)
+        : 0
     const tunedBase: AiProfile = {
       ...base,
       tacticalAlertness: Math.min(1, base.tacticalAlertness + memoryRamp),
@@ -1449,7 +1476,6 @@ export class GameFlow {
     }
     const rivalryPressure = mem ? mem.losses - mem.wins : 0
     const rivalryRelief = rivalryPressure >= 2 ? Math.min(0.12, rivalryPressure * 0.04) : 0
-    const tiltStreak = opponentId ? this.recentLossStreak(opponentId) : 0
     const antiTiltRelief = tiltStreak >= 2 ? Math.min(0.14, tiltStreak * 0.04) : 0
     if (difficulty === 'novice') {
       /* The Forgiving band must be genuinely forgiving: a near-beginner
@@ -1535,43 +1561,8 @@ export class GameFlow {
     return null
   }
 
-  private styleGradeFromLog(): 'S' | 'A' | 'B' | 'C' | 'D' {
-    let score = 0
-    for (const q of this.sanQuality) {
-      if (!q) continue
-      if (q === 'brilliant') score += 3
-      else if (q === 'good') score += 2
-      else if (q === 'ok') score += 1
-      else if (q === 'inaccuracy') score -= 1
-      else if (q === 'mistake') score -= 2
-      else if (q === 'blunder') score -= 3
-    }
-    if (score >= 16) return 'S'
-    if (score >= 10) return 'A'
-    if (score >= 5) return 'B'
-    if (score >= 1) return 'C'
-    return 'D'
-  }
-
-  private turningPointFromLog(): string {
-    let idx = -1
-    for (let i = 0; i < this.sanQuality.length; i++) {
-      if (this.sanQuality[i] === 'brilliant') { idx = i; break }
-    }
-    if (idx < 0) {
-      for (let i = 0; i < this.sanQuality.length; i++) {
-        if (this.sanQuality[i] === 'good') { idx = i; break }
-      }
-    }
-    if (idx < 0) idx = Math.max(0, this.sanLog.length - 1)
-    return this.sanLog[idx] ?? '...'
-  }
-
-  private replaySliceFromLog(turningPointSan: string): { sans: string[]; startFen: string } {
-    const idx = Math.max(
-      0,
-      this.sanLog.lastIndexOf(turningPointSan as (typeof this.sanLog)[number]),
-    )
+  private replaySliceFromLog(turningPointIdx: number): { sans: string[]; startFen: string } {
+    const idx = Math.max(0, Math.min(Math.max(0, this.sanLog.length - 1), turningPointIdx))
     const start = Math.max(0, idx - 3)
     const end = Math.min(this.sanLog.length, idx + 4)
     return {
@@ -1598,8 +1589,16 @@ export class GameFlow {
       ? this.duelSession?.roster.opponentName ?? 'Duel Opponent'
       : this.matchScene?.opponentName ?? 'Opponent'
 
-    const turningPointSan = this.turningPointFromLog()
-    const replay = this.replaySliceFromLog(turningPointSan)
+    const recapInput = {
+      sanLog: this.sanLog,
+      sanQuality: this.sanQuality,
+      evalTrace: this.evalTrace,
+      playerColor: this.playerColor,
+      matchOutcome: outcome,
+    }
+    const turningIdx = turningPointIndex(recapInput)
+    const turningPointSan = this.sanLog[turningIdx] ?? '...'
+    const replay = this.replaySliceFromLog(turningIdx)
     const accuracy = accuracyFromQualities(this.sanQuality)
     this.matchHistory.push({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -1611,7 +1610,7 @@ export class GameFlow {
       variantId: this.mode === 'duel' ? this.duelSession?.variant.id : undefined,
       outcome,
       moves: this.sanLog.length,
-      styleGrade: this.styleGradeFromLog(),
+      styleGrade: styleGradeFromPayload(recapInput),
       turningPointSan,
       replaySans: replay.sans,
       replayStartFen: replay.startFen,
@@ -1705,6 +1704,7 @@ export class GameFlow {
   requestHint(): void {
     if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return
     if (this.mode === 'calibration' && this.calibrationSolved()) return
+    if (this.mode === 'puzzle' && this.puzzleSolved()) return
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (this.isPuzzleProofLost()) {
@@ -2002,8 +2002,9 @@ export class GameFlow {
       if (this.chess.isDraw()) return 'No move cap — continue until mate, resignation, or dead draw.'
     }
     if (this.mode === 'puzzle' || this.mode === 'calibration') {
-      /* Marble already says Proof sealed. Draw. after Bxd4 is a rules
-         footnote that unhides the idle header on teaching phones. */
+      /* Marble already says Proof sealed. Draw. or Black to move. after a
+         puzzle solve would unhide the idle header or mislead on teaching phones. */
+      if (this.mode === 'puzzle' && this.puzzleSolved()) return ''
       if (this.chess.isStalemate() || this.chess.isDraw()) return ''
     }
     if (this.chess.isStalemate()) return 'Stalemate.'
@@ -2045,7 +2046,7 @@ export class GameFlow {
     if (this.aiThinking) {
       return 'Opponent calculating - board resolves after reply.'
     }
-    if (this.chess.turn() !== this.playerColor && scene.type !== 'freeplay') {
+    if (this.chess.turn() !== this.playerColor && this.mode !== 'freeplay') {
       const opp = this.playerColor === 'w' ? 'Black' : 'White'
       const mine = this.playerColor === 'w' ? 'White' : 'Black'
       return `${opp} to move - command ${mine}. Targets return.`
@@ -2061,26 +2062,26 @@ export class GameFlow {
       if (
         liveCommand &&
         !this.boardSelection.guardTarget &&
-        (scene.type === 'match' || this.mode === 'duel' || this.boardSelection.castleSquares.length === 0)
+        (this.mode === 'match' || this.mode === 'duel' || this.boardSelection.castleSquares.length === 0)
       ) {
         return liveCommand
       }
       return selectionGuide
     }
     if (liveCommand) return liveCommand
-    if (scene.type === 'freeplay') {
+    if (this.mode === 'freeplay') {
       return 'Select side. Targets glow; captures bronze, check crimson.'
     }
     return defaultGuide
   }
 
   private liveTeachingGoal(scene: Scene): string | null {
-    if (scene.type === 'calibration' && this.calibrationScene) {
+    if (this.mode === 'calibration' && this.calibrationScene) {
       const teaching = this.calibrationScene.teaching
       return teaching?.goalBrief ?? teaching?.goalPlain ?? 'Develop center; guard king.'
     }
-    if (scene.type === 'puzzle') {
-      const teaching = scene.teaching
+    if (this.mode === 'puzzle' && this.puzzleScene) {
+      const teaching = this.puzzleScene.teaching ?? (scene.type === 'puzzle' ? scene.teaching : undefined)
       return teaching?.goalBrief ?? teaching?.goalPlain ?? 'Goal: solve proof. Advance when sealed.'
     }
     return null
@@ -2430,6 +2431,7 @@ export class GameFlow {
            a no-op turn must not retry forever on inconsistent state. */
         const progressed = this.chess.history().length > pliesBefore
         if (progressed && this.chess.turn() !== this.playerColor) this.scheduleAiMove()
+        else this.emitChess()
       })
   }
 
@@ -2567,6 +2569,10 @@ export class GameFlow {
   resetChessScene() {
     this.cancelAiTimer()
     this.lastCoachTip = null
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
     this.lastResolvedOutcomeKey = null
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
@@ -2611,49 +2617,47 @@ export class GameFlow {
   undo() {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
-    if (this.history.length <= 1) return
+    if (!this.hasUndoablePlayerMove()) return
     /* A resignation is final, as over the board (and undoing into the
        rival's turn would leave nobody to move). Reset / Run it back remain. */
     if (this.rivalHasResigned()) return
 
+    /* Always step back to the player's most recent decision so undoing as Black
+       (after the rival's opening move) or after a game-ending player ply never
+       strands the board on the rival's turn. */
+    let targetIdx = this.history.length - 2
+    if (this.mode !== 'freeplay') {
+      targetIdx = -1
+      for (let i = this.history.length - 2; i >= 0; i--) {
+        if (this.history[i]?.split(' ')[1] === this.playerColor) {
+          targetIdx = i
+          break
+        }
+      }
+      if (targetIdx < 0) return
+    }
+
     this.cancelAiTimer()
     this.lastCoachTip = null
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
     this.lastResolvedOutcomeKey = null
     this.lastTacticalPulse = null
     this.lastAiMoveKey = null
     this.boardSelection = emptyBoardSelection()
 
-    const twoStepUndo =
-      (this.mode === 'duel' || sc.type === 'match' || sc.type === 'calibration' || sc.type === 'puzzle') &&
-      this.history.length > 2
+    const stepsToPop = this.history.length - 1 - targetIdx
+    const undonePlayerSan = targetIdx < this.sanLog.length ? this.sanLog[targetIdx]! : null
+    const halfMoveCountAfterPlayerPly = targetIdx + 1
+    const fenBeforeUndonePlayerPly = this.history[targetIdx] ?? null
 
-    const nSans = this.sanLog.length
-    let undonePlayerSan: string | null = null
-    let halfMoveCountAfterPlayerPly = 0
-    if (twoStepUndo && nSans >= 2) {
-      undonePlayerSan = this.sanLog[nSans - 2]!
-      halfMoveCountAfterPlayerPly = nSans - 1
-    } else if (!twoStepUndo && nSans >= 1) {
-      undonePlayerSan = this.sanLog[nSans - 1]!
-      halfMoveCountAfterPlayerPly = nSans
-    }
-
-    /* FEN before the undone player ply — read before mutating `history` (must match `sanLog` / `history` pairing). */
-    const fenBeforeUndonePlayerPly =
-      undonePlayerSan && this.history.length >= (twoStepUndo ? 3 : 2)
-        ? this.history[this.history.length - (twoStepUndo ? 3 : 2)]!
-        : null
-
-    this.history.pop()
-    if (this.sanLog.length > 0) this.sanLog.pop()
-    if (this.sanQuality.length > 0) this.sanQuality.pop()
-    if (this.evalTrace.length > 0) this.evalTrace.pop()
-
-    if (twoStepUndo) {
+    for (let k = 0; k < stepsToPop; k++) {
       this.history.pop()
       if (this.sanLog.length > 0) this.sanLog.pop()
       if (this.sanQuality.length > 0) this.sanQuality.pop()
-    if (this.evalTrace.length > 0) this.evalTrace.pop()
+      if (this.evalTrace.length > 0) this.evalTrace.pop()
     }
 
     if (this.mode === 'calibration') {
@@ -2678,6 +2682,13 @@ export class GameFlow {
     this.board?.setInteraction(true)
     this.persist()
     this.emitChess()
+    if (
+      this.mode !== 'freeplay' &&
+      this.chess.turn() !== this.playerColor &&
+      !this.isSceneTerminalForCurrentMode()
+    ) {
+      this.scheduleAiMove()
+    }
   }
 
   advanceScene() {
@@ -2767,6 +2778,11 @@ export class GameFlow {
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
     this.matchHistory = []
     this.rivalMemory = {}
+    this.matchReliefStreak = 0
+    this.rivalResignedFen = null
+    this.fullStrengthSceneId = null
+    this.boardAtFullStrength = false
+    this.soundProofCache.clear()
     this.ladder = defaultLadderRating()
     this.lastRatingDelta = 0
     this.lastResolvedOutcomeKey = null

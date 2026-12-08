@@ -1,4 +1,4 @@
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { Chess } from 'chess.js'
 import { BoardView, squareEdgeLabelHtml } from './boardView'
 import type { BoardSelectionState } from './boardView'
@@ -401,12 +401,24 @@ describe('BoardView promotion picker keyboard', () => {
     root.remove()
   })
 
-  it('Escape dismisses the picker without invoking onMove', () => {
+  it('Escape dismisses the picker without invoking onMove, stops propagation, and restores focus + roving tabIndex to the pawn square', () => {
     const { root, moves, panel } = openPicker()
-    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(document.querySelector('.promo-panel')).toBeNull()
-    expect(moves).toEqual([])
-    root.remove()
+    const windowEsc = vi.fn()
+    window.addEventListener('keydown', windowEsc)
+    try {
+      panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      expect(document.querySelector('.promo-panel')).toBeNull()
+      expect(moves).toEqual([])
+      expect(windowEsc).not.toHaveBeenCalled()
+      const b7 = root.querySelector<HTMLButtonElement>('[data-square="b7"]')!
+      const b8 = root.querySelector<HTMLButtonElement>('[data-square="b8"]')!
+      expect(document.activeElement).toBe(b7)
+      expect(b7.tabIndex).toBe(0)
+      expect(b8.tabIndex).toBe(-1)
+    } finally {
+      window.removeEventListener('keydown', windowEsc)
+      root.remove()
+    }
   })
 
   it('Tab cycles forward, Shift+Tab cycles backward inside the panel (focus trap)', () => {
@@ -418,6 +430,69 @@ describe('BoardView promotion picker keyboard', () => {
     expect(document.activeElement).toBe(buttons[0])
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
     expect(document.activeElement).toBe(buttons[3])
+    root.remove()
+  })
+})
+
+describe('BoardView skin, en passant, and deselect regressions', () => {
+  it('redraws all pieces when setSkin changes to a different skin', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const view = new BoardView({ root, orientation: 'w', onMove() {} })
+    const chess = new Chess()
+    view.setSkin('classic-royal')
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+    const beforeHtml = root.querySelector('[data-square="e2"] .piece')?.outerHTML ?? ''
+
+    view.setSkin('alexandrine-ornate')
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+    const afterHtml = root.querySelector('[data-square="e2"] .piece')?.outerHTML ?? ''
+    expect(afterHtml).not.toBe(beforeHtml)
+    expect(afterHtml).toContain('--piece-stroke:#6b4e14')
+    root.remove()
+  })
+
+  it('marks en passant as a legal capture target and counts it as a capture', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const states: BoardSelectionState[] = []
+    const view = new BoardView({
+      root,
+      orientation: 'w',
+      onMove() {},
+      onSelectionChange: (s) => states.push(s),
+    })
+    const chess = new Chess('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1')
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+    view.showLegalFrom(chess, 'e5')
+
+    const d6 = root.querySelector<HTMLButtonElement>('[data-square="d6"]')!
+    expect(d6.classList.contains('sq-legal-capture')).toBe(true)
+    expect(d6.classList.contains('sq-legal-dot')).toBe(false)
+    expect(d6.getAttribute('aria-label')).toContain('legal capture target')
+    expect(states.at(-1)).toMatchObject({ selected: 'e5', captureCount: 1, quietMoveCount: 1 })
+    root.remove()
+  })
+
+  it('deselects on second click of the same piece, and expands a narrowed hint on re-click', () => {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const view = new BoardView({ root, orientation: 'w', onMove() {} })
+    const chess = new Chess()
+    view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
+
+    const e2 = root.querySelector<HTMLButtonElement>('[data-square="e2"]')!
+    e2.click()
+    expect(e2.classList.contains('sq-selected')).toBe(true)
+    e2.click()
+    expect(e2.classList.contains('sq-selected')).toBe(false)
+    expect(root.querySelector('.sq-legal')).toBeNull()
+
+    /* Narrowed hint: clicking the same piece widens back to all legal moves. */
+    view.showLegalFrom(chess, 'e2', 'e4')
+    expect(root.querySelectorAll('.sq-legal').length).toBe(1)
+    e2.click()
+    expect(root.querySelectorAll('.sq-legal').length).toBe(2)
     root.remove()
   })
 })

@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.145)
+## What's new in this release (v0.5.146)
+
+**Pass 154 — playtest polish, honest single-PV recap verification, and wall-clearing rematch relief** — live phone and desktop playtest fixes (Black-side/terminal undo, settled AI turn UI emits, live skin redraws and Duel skin swatches, en passant capture highlighting, tap-to-deselect, promotion picker focus/Escape isolation, `force-reduced-motion` parity, single-announcement puzzle slips, and direct "Run it back" on campaign loss Verdict Sheets), matched-depth single-PV + horizon back-step recap verification (18/18 accurate, 0 missed on sampled losses), and rematch relief / tuning alignment clearing all 5 pre-finale club walls across tune and holdout while leaving first attempts untouched. See [`docs/PASS154_PLAYABILITY_RECAP_RELIEF.md`](docs/PASS154_PLAYABILITY_RECAP_RELIEF.md).
+
+## Previous release (v0.5.145)
 
 **Pass 153 — puzzles that tell you when the proof slipped** — after a wrong move in a teaching puzzle, the board now says when the proof is gone and how far to take back, and the Hint marks the move that completes the proof (it sometimes pointed elsewhere), in the puzzle's own words. See [`docs/PASS153_PUZZLE_SLIPS.md`](docs/PASS153_PUZZLE_SLIPS.md).
 

@@ -154,8 +154,10 @@ export function createSfxController(opts: SfxControllerOptions): SfxController {
       if (!c) return
       /* Reduced-motion users still hear cues, but at a softer envelope. */
       const reduced =
-        typeof matchMedia !== 'undefined' &&
-        matchMedia('(prefers-reduced-motion: reduce)').matches
+        (typeof matchMedia !== 'undefined' &&
+          matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+        (typeof document !== 'undefined' &&
+          document.documentElement.classList.contains('force-reduced-motion'))
       const peak = reduced ? 0.018 : 0.028
       const cues: Record<SfxEvent, { freq: number; dur: number; type: OscillatorType }> = {
         undo: { freq: 220, dur: 0.05, type: 'sine' },
