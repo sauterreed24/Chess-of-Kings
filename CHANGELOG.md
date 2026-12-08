@@ -11,6 +11,15 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.147] — 2026-12-08
+
+Pass 155 — full-codebase bug & regression elimination sweep:
+
+- **Engine, AI profiles & Duel Archive unlocks** — fixed Crown Engine v2 root aspiration fail-high handling (`src/chess/engine/search.ts`) so non-PV moves beating `beta = lastScore + 45` widen `beta = INF` and complete exact full-window re-searches without inverting `[alpha, beta]`; fixed `matchRivalUnlockId()` (`src/app/rewards/RewardGrantService.ts`) via `inferRivalIdFromSceneId()` so Chapters V–IX rivals unlock immediately in Duel Archive upon victory; mapped all four missing Chapter I Duel variants (`amara-initiate`, `edred-guard`, `marius-patience`, `marius-relentless`) in `resolveProfileByDuelVariant()` (`src/chess/aiProfiles.ts`) so all 26 roster variants match their authored profiles without bloating the worker bundle.
+- **Keyboard, modal, session & save integrity** — stopped `Escape` propagation in `confirmDialogController` to prevent double-Escape loops; deferred global `Enter`/`Space` to `<summary>` and `[role="button"]` and blocked scene advance behind open confirm/reward overlays; preserved `DuelManager.lastSetup` on snapshot restoration so resumed Duels retain "Run it back" / "Quick Rematch"; treated solved non-mate puzzles and completed calibration as terminal across `mountBoard()` and `refreshScene()` so reloads stay locked with no AI reply; blocked `undo()` after match/duel victories (checkmate/lockmate/dominance stalemate/resignation) to prevent rating/RP farming while keeping puzzle and loss/draw undo intact; reset `.play-crawl` and `#btn-skip-ahead` in `renderDuelLabBrief()`; clamped negative/fractional/non-finite `chapterIndex`/`sceneIndex`/`highestUnlockedChapter` in `loadSave()` and `CampaignOrchestrator.hydrateFromSave()`.
+- **Board, coaching, Chronicle Echo, motifs & resize polish** — `BoardView.showLegalFrom()` now syncs roving `tabIndex` and clears staged Move Guard; removed Move Guard's silent 1600 ms expiry drift so staged moves stay confirmable for screen-reader and mobile users; `findHangingPiece()` now probes legal recaptures to catch pinned defenders and king-vs-defended capturers; Chronicle Echo opens via `rewardOverlayCtl.open()` (restoring trigger focus), preserves focus on visible/focusable controls across `replaceInner()` autoplay ticks, and leaves step 0 unhighlighted; gated "Quick Rematch" off Chapter Complete reward bundles; fixed pawn-promotion tactical motif detection in `motifs.ts`; hid empty `.board-tools` after phone→desktop undocking in `labModal.ts`.
+- Docs: [`docs/PASS155_BUG_REGRESSION_SWEEP.md`](docs/PASS155_BUG_REGRESSION_SWEEP.md).
+
 ## [0.5.146] — 2026-12-07
 
 Pass 154 — playtest UX/gameplay fixes, honest single-PV recap verification, and wall-clearing rematch relief:

@@ -83,11 +83,17 @@ export function buildRewardOverlayHtml(
       : ''
   const trainingFocus = flow.getAdaptiveTrainingPlan().map((line) => `<li>${escapeHtml(line)}</li>`).join('')
   const last = flow.getLatestMatchHistoryEntry()
-  const canQuickRematch = last?.mode === 'duel' && (last.outcome === 'win' || last.outcome === 'loss' || last.outcome === 'draw')
+  const isDuelOverlay =
+    flow.isInDuelMode?.() ?? bundles.every((b) => !b.sourceId.startsWith('ch'))
+  const canQuickRematch =
+    isDuelOverlay &&
+    last?.mode === 'duel' &&
+    (last.outcome === 'win' || last.outcome === 'loss' || last.outcome === 'draw')
   const isLossOrDraw = last?.outcome === 'loss' || last?.outcome === 'draw'
   const canCampaignRetry =
     bundles.length === 0 &&
     !canQuickRematch &&
+    last?.mode !== 'duel' &&
     !offer &&
     (latestResolvedForRecap?.canRetry ?? (last?.mode === 'match' && isLossOrDraw))
   const heroHeading = bundles.length

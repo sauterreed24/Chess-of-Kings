@@ -147,10 +147,12 @@ export class CampaignOrchestrator {
   static hydrateFromSave(chapters: Chapter[], save: SaveData | null): CampaignOrchestrator {
     const progress = defaultCampaignProgress()
     if (save) {
-      progress.chapterIndex = Math.min(save.chapterIndex, chapters.length - 1)
+      const clampIdx = (n: number, max: number) =>
+        Math.max(0, Math.min(Number.isFinite(n) ? Math.floor(n) : 0, max))
+      progress.chapterIndex = clampIdx(save.chapterIndex, chapters.length - 1)
       const ch = chapters[progress.chapterIndex]!
-      progress.sceneIndex = Math.min(save.sceneIndex, ch.scenes.length - 1)
-      progress.highestUnlockedChapter = Math.min(save.highestUnlockedChapter, chapters.length - 1)
+      progress.sceneIndex = clampIdx(save.sceneIndex, ch.scenes.length - 1)
+      progress.highestUnlockedChapter = clampIdx(save.highestUnlockedChapter, chapters.length - 1)
       progress.chapter1Complete = save.chapter1Complete
       progress.chapter2Complete = save.chapter2Complete
       progress.completedSceneIds = [...save.completedSceneIds]

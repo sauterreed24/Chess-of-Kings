@@ -869,13 +869,15 @@ export class GameFlow {
     this.board.setSkin(this.selectedPieceSkin)
     if (this.history.length) {
       const freeplay = this.mode === 'freeplay'
+      const terminal = this.isSceneTerminalForCurrentMode()
       this.board.setOrientation(this.playerColor)
       this.board.draw(this.chess, null, {
         mode: freeplay ? 'free' : 'solo',
         soloColor: this.playerColor,
       })
+      this.board.setInteraction(!terminal)
       this.emitChess()
-      if (!freeplay && this.chess.turn() !== this.playerColor) {
+      if (!freeplay && !terminal && this.chess.turn() !== this.playerColor) {
         this.scheduleAiMove()
       }
       return
@@ -962,6 +964,7 @@ export class GameFlow {
       this.board.setSkin(this.selectedPieceSkin)
       const duelActive = this.duelSession !== null
       const interactive = duelActive || this.sceneUsesBoard(sc)
+      const terminal = this.isSceneTerminalForCurrentMode()
       const pickMode: BoardPickMode =
         duelActive
           ? 'solo'
@@ -971,8 +974,8 @@ export class GameFlow {
               ? 'solo'
               : 'off'
       this.board.draw(this.chess, null, { mode: pickMode, soloColor: this.playerColor })
-      this.board.setInteraction(interactive)
-      if (interactive && this.chess.turn() !== this.playerColor && this.mode !== 'freeplay') {
+      this.board.setInteraction(interactive && !terminal)
+      if (interactive && !terminal && this.chess.turn() !== this.playerColor && this.mode !== 'freeplay') {
         this.scheduleAiMove()
       }
     }
@@ -1005,17 +1008,17 @@ export class GameFlow {
   private emitChessNow() {
     const sc = this.currentScene()
     const chessy = this.mode === 'duel' || this.sceneUsesBoard(sc)
+    const matchOutcome = this.computeMatchOutcome()
     const canUndo =
       chessy &&
       this.hasUndoablePlayerMove() &&
       this.mode !== 'calibration' &&
       !this.aiThinking &&
-      !this.rivalHasResigned()
+      matchOutcome !== 'win'
     const calibration =
       this.mode === 'calibration' && this.calibrationScene
         ? { current: this.calibrationMoves, target: this.calibrationScene.minMovesByPlayer }
         : undefined
-    const matchOutcome = this.computeMatchOutcome()
     const puzzleDone = this.mode === 'puzzle' && this.puzzleSolved()
     const fen = this.chess.fen()
     const ledgerFp = ledgerContentFingerprint(this.sanLog, this.sanQuality)
@@ -1969,6 +1972,8 @@ export class GameFlow {
 
   private isSceneTerminalForCurrentMode(): boolean {
     if (this.mode === 'match' || this.mode === 'duel') return this.isTerminalMatchPosition()
+    if (this.mode === 'puzzle' && this.puzzleSolved()) return true
+    if (this.mode === 'calibration' && this.calibrationSolved()) return true
     return this.chess.isGameOver()
   }
 
@@ -2618,9 +2623,9 @@ export class GameFlow {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (!this.hasUndoablePlayerMove()) return
-    /* A resignation is final, as over the board (and undoing into the
-       rival's turn would leave nobody to move). Reset / Run it back remain. */
-    if (this.rivalHasResigned()) return
+    /* A won game (resignation, checkmate, or lockmate) is final over the board
+       so victories cannot be undone to replay rating/rank grants. */
+    if (this.computeMatchOutcome() === 'win') return
 
     /* Always step back to the player's most recent decision so undoing as Black
        (after the rival's opening move) or after a game-ending player ply never

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
+import { DUEL_ROSTER } from '../data/duelRoster'
 import {
   AI_PROFILES,
   detectGamePhase,
@@ -9,6 +10,13 @@ import {
 } from './aiProfiles'
 
 describe('AI profile resolver', () => {
+  it('resolves every authored DUEL_ROSTER variant to its exact declared profileId', () => {
+    const variants = DUEL_ROSTER.flatMap((r) => r.variants)
+    expect(variants.length).toBeGreaterThanOrEqual(20)
+    for (const v of variants) {
+      expect(resolveProfileByDuelVariant(v.id).id, `variant ${v.id}`).toBe(v.profileId)
+    }
+  })
   it('resolves profile by match id and duel variant id', () => {
     const amara = resolveProfileByMatchId('c1-match-amara')
     const apex = resolveProfileByDuelVariant('alexion-apex')

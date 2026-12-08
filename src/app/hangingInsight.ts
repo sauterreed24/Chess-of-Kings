@@ -1,4 +1,4 @@
-import type { Chess, Color, PieceSymbol } from 'chess.js'
+import { Chess, type Color, type PieceSymbol } from 'chess.js'
 import { PIECE_VALUES } from '../chess/evaluate'
 
 export interface HangingThreat {
@@ -24,37 +24,35 @@ const MIN_GAIN = 160
 /**
  * Called with the position after the player's move, with the opponent on move.
  * Finds the player piece the opponent can win the most material from with an
- * immediate legal capture, using a one-exchange static estimate:
- * - undefended piece: opponent wins its full value
- * - defended piece: opponent captures with its least valuable attacker and the
- *   player recaptures, so the opponent nets piece value minus attacker value
+ * immediate legal capture, using a one-exchange legal-recapture estimate:
+ * - undefended piece (or pinned / king-blocked defender): opponent wins its full value
+ * - legally defended piece: opponent nets captured value minus attacker value
  *
- * Building it from the opponent's legal captures means pinned or otherwise
- * illegal attackers never raise a false alarm. Returns null while the opponent
- * is in check or when nothing meaningful hangs.
+ * Probing legal replies after each candidate capture ensures pinned defenders
+ * and kings that cannot legally recapture a defended capturer are never
+ * mistaken for safe defense. Returns null while the opponent is in check or
+ * when nothing meaningful hangs.
  */
 export function findHangingPiece(chess: Chess, playerColor: Color): HangingThreat | null {
   if (chess.isGameOver() || chess.inCheck()) return null
   const opp: Color = playerColor === 'w' ? 'b' : 'w'
   if (chess.turn() !== opp) return null
 
-  type Agg = { capturedVal: number; minAttacker: number; type: PieceSymbol }
-  const byTarget = new Map<string, Agg>()
-  for (const m of chess.moves({ verbose: true })) {
-    if (!m.captured) continue
-    const attackerVal = PIECE_VALUES[m.piece]
-    const prev = byTarget.get(m.to)
-    if (!prev || attackerVal < prev.minAttacker) {
-      byTarget.set(m.to, { capturedVal: PIECE_VALUES[m.captured], minAttacker: attackerVal, type: m.captured })
-    }
-  }
+  const captures = chess
+    .moves({ verbose: true })
+    .filter((m) => m.captured && PIECE_VALUES[m.captured] >= MIN_GAIN && (!m.promotion || m.promotion === 'q'))
+  if (!captures.length) return null
 
+  const probe = new Chess(chess.fen())
   let worst: HangingThreat | null = null
-  for (const [square, info] of byTarget) {
-    const defended = chess.attackers(square as Parameters<Chess['attackers']>[0], playerColor).length > 0
-    const oppGain = defended ? info.capturedVal - info.minAttacker : info.capturedVal
+  for (const m of captures) {
+    const capturedVal = PIECE_VALUES[m.captured!]
+    probe.move(m)
+    const defended = probe.moves({ verbose: true }).some((r) => r.to === m.to)
+    probe.undo()
+    const oppGain = defended ? capturedVal - PIECE_VALUES[m.piece] : capturedVal
     if (oppGain > (worst?.oppGain ?? 0)) {
-      worst = { square, pieceType: info.type, oppGain }
+      worst = { square: m.to, pieceType: m.captured!, oppGain }
     }
   }
 

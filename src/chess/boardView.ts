@@ -127,7 +127,6 @@ export class BoardView {
   private moveGuard = false
   private guardFrom: Square | null = null
   private guardTo: Square | null = null
-  private guardStamp = 0
   /** Tracks flying-piece overlays for O(1) cleanup instead of document-wide queries. */
   private pieceFlyEls: HTMLElement[] = []
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
@@ -309,15 +308,13 @@ export class BoardView {
     if (this.legalTargets.has(sq) && this.selected) {
       const from = this.selected
       if (this.moveGuard) {
-        const now = performance.now()
-        const isSameGuard = this.guardFrom === from && this.guardTo === sq && now - this.guardStamp < 1600
+        const isSameGuard = this.guardFrom === from && this.guardTo === sq
         if (isSameGuard) {
           this.clearGuard()
           this.tryPromoteAndMove(from, sq)
         } else {
           this.guardFrom = from
           this.guardTo = sq
-          this.guardStamp = now
           this.updateHighlights()
         }
       } else {
@@ -574,7 +571,6 @@ export class BoardView {
     this.hintNarrowed = false
     this.guardFrom = null
     this.guardTo = null
-    this.guardStamp = 0
     this.updateHighlights()
   }
 
@@ -727,6 +723,8 @@ export class BoardView {
   showLegalFrom(chess: Chess, from: Square, onlyTo?: Square | null) {
     this.selected = from
     this.hintNarrowed = Boolean(onlyTo)
+    this.guardFrom = null
+    this.guardTo = null
     this.legalTargets.clear()
     this.captureTargets.clear()
     this.castleTargets.clear()
@@ -736,6 +734,7 @@ export class BoardView {
       if (m.captured || m.flags.includes('c') || m.flags.includes('e')) this.captureTargets.add(m.to)
       if (m.flags.includes('k') || m.flags.includes('q')) this.castleTargets.add(m.to)
     }
+    this.applyRovingTabindex(from)
     this.updateHighlights()
     this.cells.get(from)?.focus()
   }
@@ -836,7 +835,6 @@ export class BoardView {
   private clearGuard() {
     this.guardFrom = null
     this.guardTo = null
-    this.guardStamp = 0
     this.updateHighlights()
   }
 

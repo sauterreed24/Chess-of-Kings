@@ -1,4 +1,4 @@
-import { createFocusTrap } from './a11y/focusTrap'
+import { createFocusTrap, listFocusable } from './a11y/focusTrap'
 
 function focusFirstOverlayControl(root: HTMLElement) {
   const sel =
@@ -83,10 +83,19 @@ export function createRewardOverlayController(
     },
 
     replaceInner(html: string, setup?: (root: HTMLDivElement) => void) {
+      const active = document.activeElement
+      const focusId = active instanceof HTMLElement && el.contains(active) ? active.id : ''
       el.innerHTML = html
       setup?.(el)
       trap.activate()
-      queueMicrotask(() => focusFirstOverlayControl(el))
+      queueMicrotask(() => {
+        const cand = focusId ? document.getElementById(focusId) : null
+        if (cand && listFocusable(el).includes(cand) && !cand.closest('.hidden')) {
+          cand.focus({ preventScroll: true })
+        } else {
+          focusFirstOverlayControl(el)
+        }
+      })
     },
 
     reveal() {

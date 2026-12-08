@@ -1120,6 +1120,10 @@ export function mountApp(app: HTMLDivElement) {
     narrativeBody.scrollTop = 0
     clearPhoneLessonMarkers(narrativeBody)
     syncPhonePuzzleLesson(narrativeBody)
+    app.querySelector('.play-crawl')?.classList.remove('hidden')
+    delete btnSkipAhead.dataset.target
+    btnSkipAhead.classList.add('hidden')
+    syncPhoneHitTarget(btnSkipAhead, false)
     chapterRail.classList.add('hidden')
     chapterRail.innerHTML = ''
     manuscriptPanel.classList.remove('manuscript-panel--with-rail')

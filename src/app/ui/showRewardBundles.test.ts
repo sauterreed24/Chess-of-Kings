@@ -257,4 +257,31 @@ describe('showRewardBundles html', () => {
       vi.useRealTimers()
     }
   })
+
+  it('does not show stale Duel Quick Rematch on a Chapter Complete reward overlay', () => {
+    const flow = {
+      ...createRewardFlowWithoutHistory(),
+      isInDuelMode: () => false,
+      getLatestMatchHistoryEntry: () => ({
+        mode: 'duel',
+        outcome: 'win',
+        timestamp: Date.now(),
+        opponentId: 'alexion',
+      }),
+    } as unknown as GameFlow
+    const html = buildRewardOverlayHtml(
+      flow,
+      [
+        {
+          sourceId: 'ch1',
+          sourceLabel: 'Chapter I Complete',
+          rewards: [{ id: 't1', kind: 'title', label: 'Initiate', description: 'Ch I title', titleId: 'init' }],
+        },
+      ],
+      null,
+    )
+    expect(html).toContain('Chapter I Complete')
+    expect(html).not.toContain('btn-reward-rematch')
+    expect(html).not.toContain('Quick Rematch')
+  })
 })

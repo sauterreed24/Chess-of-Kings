@@ -515,6 +515,37 @@ describe('CampaignOrchestrator', () => {
     expect(campaign.progress.chapter1Complete).toBe(false)
     expect(campaign.progress.completedSceneIds).toEqual([])
   })
+
+  it('hydrateFromSave clamps negative, fractional, and NaN indices without throwing', () => {
+    const campaign = CampaignOrchestrator.hydrateFromSave(PLAYABLE_CHAPTERS, {
+      version: 3,
+      chapterIndex: -2,
+      sceneIndex: -1.5,
+      highestUnlockedChapter: Number.NaN,
+      lastScreen: 'chapters',
+      chapter1Complete: false,
+      chapter2Complete: false,
+      completedSceneIds: [],
+      completedPuzzleIds: [],
+      stratarchiaUnlocked: false,
+      duelUnlockedOpponentIds: [],
+      unlockedDuelVariantIds: ['alexion-mentor'],
+      codexUnlocks: [],
+      titleUnlocks: [],
+      chronicleEchoes: [],
+      rankPoints: 0,
+      cosmetics: { unlockedPieceSkins: ['classic-royal'], selectedPieceSkin: 'classic-royal' },
+      tendencies: { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 },
+      matchHistory: [],
+      rivalMemory: {},
+      ladder: { rating: 800, peak: 800, rated: 0 },
+      inProgress: null,
+    })
+    expect(campaign.progress.chapterIndex).toBe(0)
+    expect(campaign.progress.sceneIndex).toBe(0)
+    expect(campaign.progress.highestUnlockedChapter).toBe(0)
+    expect(campaign.currentScene()).toBeTruthy()
+  })
 })
 
 describe('canAdvance helpers', () => {

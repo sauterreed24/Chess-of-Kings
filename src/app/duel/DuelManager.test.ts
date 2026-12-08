@@ -103,18 +103,24 @@ describe('DuelManager session lifecycle', () => {
     expect(mgr.getSession()).toBeNull()
   })
 
-  it('restoreSessionFromSnapshot rebuilds roster + variant', () => {
+  it('restoreSessionFromSnapshot rebuilds roster + variant and preserves rematch params', () => {
     const mgr = new DuelManager()
     const duel = {
       opponentId: 'alexion',
       variantId: 'alexion-mentor',
-      difficulty: 'balanced' as const,
-      playerColor: 'w' as const,
+      difficulty: 'relentless' as const,
+      playerColor: 'b' as const,
       startFen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     }
     const session = mgr.restoreSessionFromSnapshot(duel)
     expect(session?.roster.opponentId).toBe('alexion')
     expect(resolveSnapshotDuelSetup(duel)).not.toBeNull()
+    expect(mgr.getRematchParams()).toEqual({
+      opponentId: 'alexion',
+      variantId: 'alexion-mentor',
+      playerColor: 'b',
+      difficulty: 'relentless',
+    })
   })
 
   it('endSession clears active session', () => {

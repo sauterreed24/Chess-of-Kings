@@ -236,12 +236,21 @@ export function loadSave(): SaveData | null {
       version?: number
       cosmetics?: Partial<CosmeticInventory>
     }
-    if (typeof o.chapterIndex !== 'number' || typeof o.sceneIndex !== 'number') return null
+    if (
+      typeof o.chapterIndex !== 'number' ||
+      !Number.isFinite(o.chapterIndex) ||
+      typeof o.sceneIndex !== 'number' ||
+      !Number.isFinite(o.sceneIndex)
+    ) {
+      return null
+    }
+    const chapterIndex = Math.max(0, Math.floor(o.chapterIndex))
+    const sceneIndex = Math.max(0, Math.floor(o.sceneIndex))
     const base = defaultSave()
     const highest =
-      typeof o.highestUnlockedChapter === 'number'
-        ? o.highestUnlockedChapter
-        : o.chapterIndex ?? 0
+      typeof o.highestUnlockedChapter === 'number' && Number.isFinite(o.highestUnlockedChapter)
+        ? Math.floor(o.highestUnlockedChapter)
+        : chapterIndex
     const selectedSkin = normalizeSkin(o.cosmetics?.selectedPieceSkin)
     const unlockedSkins = Array.isArray(o.cosmetics?.unlockedPieceSkins)
       ? [...new Set(o.cosmetics!.unlockedPieceSkins.map(normalizeSkin))].slice(0, 16)
@@ -251,8 +260,8 @@ export function loadSave(): SaveData | null {
 
     return {
       ...base,
-      chapterIndex: o.chapterIndex,
-      sceneIndex: o.sceneIndex,
+      chapterIndex,
+      sceneIndex,
       highestUnlockedChapter: Math.max(0, Math.min(highest, 99)),
       lastScreen:
         o.lastScreen === 'chapters' || o.lastScreen === 'play' || o.lastScreen === 'title'
