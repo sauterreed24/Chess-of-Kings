@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => {
   Element.prototype.getBoundingClientRect = originalRect
   if (originalAnimate) Element.prototype.animate = originalAnimate
-  document.documentElement.classList.remove('perf-lean')
+  document.documentElement.classList.remove('perf-lean', 'force-reduced-motion')
   document.querySelectorAll('.piece-fly, .promo-panel, .promo-backdrop').forEach((el) => el.remove())
   // @ts-expect-error optional test shim
   delete window.matchMedia
@@ -138,6 +138,22 @@ describe('BoardView piece-movement physics', () => {
 
     expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
     expect(root.querySelector('[data-square="e4"] .piece')!.classList.contains('piece--fly-pending')).toBe(false)
+    root.remove()
+  })
+
+  it('does not animate when the in-app force-reduced-motion class is set (positive control included)', async () => {
+    const { view, root, chess } = mount()
+    /* Positive control: without the class, a flight sprite IS spawned. */
+    const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move
+    view.draw(chess, m1, { mode: 'free' })
+    expect(document.querySelectorAll('.piece-fly')).toHaveLength(1)
+    await flush()
+
+    document.documentElement.classList.add('force-reduced-motion')
+    const m2 = chess.move({ from: 'e7', to: 'e5' }) as Move
+    view.draw(chess, m2, { mode: 'free' })
+    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
+    expect(root.querySelector('[data-square="e5"] .piece')!.classList.contains('piece--fly-pending')).toBe(false)
     root.remove()
   })
 

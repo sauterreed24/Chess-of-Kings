@@ -48,7 +48,7 @@ export function renderEchoBoardFen(fen: string, skin: PieceSkinId): string {
   let html = '<div class="echo-board">'
   for (let r = 7; r >= 0; r--) {
     for (let f = 0; f < 8; f++) {
-      const dark = (r + f) % 2 === 1
+      const dark = (r + f) % 2 === 0
       const square = board[7 - r]?.[f]
       const glyph = square
         ? `<span class="piece piece--${square.color}"${pieceStrokeStyleAttr(skin, square.color)} aria-hidden="true">${glyphForSkin(skin, square.color, square.type)}</span>`

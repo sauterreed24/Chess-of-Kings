@@ -59,7 +59,7 @@ export function applyChessUi(
   const calibration = p.calibration
   const calibrationComplete = !!calibration && calibration.current >= calibration.target
 
-  const sealedQuiet = isGameOver && !p.matchOutcome
+  const sealedQuiet = !p.puzzleSpent && (Boolean(p.puzzleSolved) || (isGameOver && !p.matchOutcome))
   /* GameFlow's status line names a resignation; say so wherever the win shows. */
   const resigned = p.matchOutcome === 'win' && p.status.startsWith('Resigned')
   dom.turnPulseEl.textContent = p.matchOutcome
@@ -70,13 +70,16 @@ export function applyChessUi(
         : 'Draw recorded'
     : p.aiThinking
       ? 'Rival pondering'
+      : p.puzzleSpent
+        ? 'Proof spent'
       : calibrationComplete || sealedQuiet
         ? 'Sealed'
       : `${sideToMove} turn`
-  dom.turnPulseEl.classList.toggle('play-chip--white', !p.aiThinking && !p.matchOutcome && !calibrationComplete && !sealedQuiet && p.chess.turn() === 'w')
-  dom.turnPulseEl.classList.toggle('play-chip--black', !p.aiThinking && !p.matchOutcome && !calibrationComplete && !sealedQuiet && p.chess.turn() === 'b')
+  const doneChip = Boolean(p.matchOutcome) || calibrationComplete || sealedQuiet || p.puzzleSpent
+  dom.turnPulseEl.classList.toggle('play-chip--white', !p.aiThinking && !doneChip && p.chess.turn() === 'w')
+  dom.turnPulseEl.classList.toggle('play-chip--black', !p.aiThinking && !doneChip && p.chess.turn() === 'b')
   dom.turnPulseEl.classList.toggle('play-chip--thinking', p.aiThinking)
-  dom.turnPulseEl.classList.toggle('play-chip--done', Boolean(p.matchOutcome) || calibrationComplete || sealedQuiet)
+  dom.turnPulseEl.classList.toggle('play-chip--done', doneChip)
   dom.moveCounterEl.textContent = calibration
     ? `${Math.min(calibration.current, calibration.target)}/${calibration.target} White moves`
     : `Move ${fullMove} · ${p.sanLog.length} ply`
@@ -130,7 +133,7 @@ export function applyChessUi(
   )
   dom.boardStage.classList.toggle('board-stage--loss', p.matchOutcome === 'loss')
   dom.boardStage.classList.toggle('board-stage--finisher', p.matchOutcome === 'win')
-  const gameActive = !p.matchOutcome && !isGameOver && !calibrationComplete
+  const gameActive = !doneChip && !isGameOver
   dom.boardStage.classList.toggle('board-stage--white-turn', gameActive && p.chess.turn() === 'w')
   dom.boardStage.classList.toggle('board-stage--black-turn', gameActive && p.chess.turn() === 'b')
   const bossProfile = Boolean(p.aiPersona && BOSS_PROFILE_RE.test(p.aiPersona))
@@ -167,8 +170,9 @@ export function applyChessUi(
     window.setTimeout(() => dom.boardStatus.classList.remove('status-pill--recovered'), 1800)
   }
   play.prevSessionRecovered = p.sessionRecovered
-  /* The guide is only aria-describedby on the board; speak the slip once. */
-  if (p.puzzleSlipped && !play.prevPuzzleSlipped) announcer.say(p.boardGuide)
+  /* Fold slip announcement into the single live-region say() below so a
+     simultaneous rival reply cannot overwrite it. */
+  const justSlipped = p.puzzleSlipped && !play.prevPuzzleSlipped
   play.prevPuzzleSlipped = p.puzzleSlipped
   dom.boardGuide.textContent = p.boardGuide
   dom.mobileBoardGuide.textContent = p.boardGuide
@@ -292,11 +296,11 @@ export function applyChessUi(
         dom.evalBarScore.textContent = p.evalScore > 0 ? `+${val}` : `-${val}`
       }
     }
-    const fen = p.fen
-    if (fen !== play.lastCapturedFen) {
-      play.lastCapturedFen = fen
+    const skin = flowRef?.getSelectedPieceSkin() ?? 'classic-royal'
+    const capturedKey = `${skin}|${p.fen}`
+    if (capturedKey !== play.lastCapturedFen) {
+      play.lastCapturedFen = capturedKey
       const { byWhite, byBlack } = getCaptured(p.chess)
-      const skin = flowRef?.getSelectedPieceSkin() ?? 'classic-royal'
       dom.capturedTop.innerHTML = capturedRow(byWhite, 'b', skin)
       dom.capturedBot.innerHTML = capturedRow(byBlack, 'w', skin)
     }
@@ -324,6 +328,13 @@ export function applyChessUi(
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
       spokenMove = ''
     }
+  } else if (p.puzzleSpent) {
+    const key = `spent|${p.ledgerFp}`
+    if (key !== play.announcedOutcomeKey) {
+      play.announcedOutcomeKey = key
+      announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${p.boardGuide}`)
+      spokenMove = ''
+    }
   } else if (sealedQuiet) {
     const key = `sealed|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
@@ -331,8 +342,12 @@ export function applyChessUi(
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${ANNOUNCE_TEMPLATES.proofSealed}`)
       spokenMove = ''
     }
-  } else if (play.announcedOutcomeKey) {
-    play.announcedOutcomeKey = ''
+  } else {
+    if (play.announcedOutcomeKey) play.announcedOutcomeKey = ''
+    if (justSlipped) {
+      announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${p.boardGuide}`)
+      spokenMove = ''
+    }
   }
   if (spokenMove) announcer.say(spokenMove)
 

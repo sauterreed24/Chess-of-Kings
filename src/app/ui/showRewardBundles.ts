@@ -85,6 +85,11 @@ export function buildRewardOverlayHtml(
   const last = flow.getLatestMatchHistoryEntry()
   const canQuickRematch = last?.mode === 'duel' && (last.outcome === 'win' || last.outcome === 'loss' || last.outcome === 'draw')
   const isLossOrDraw = last?.outcome === 'loss' || last?.outcome === 'draw'
+  const canCampaignRetry =
+    bundles.length === 0 &&
+    !canQuickRematch &&
+    !offer &&
+    (latestResolvedForRecap?.canRetry ?? (last?.mode === 'match' && isLossOrDraw))
   const heroHeading = bundles.length
     ? 'Rewards Inscribed'
     : isLossOrDraw
@@ -135,8 +140,9 @@ export function buildRewardOverlayHtml(
         </div>
         <div class="echo-controls reward-actions">
           ${canQuickRematch ? '<button type="button" class="ghost" id="btn-reward-rematch">Quick Rematch</button>' : ''}
+          ${canCampaignRetry ? '<button type="button" class="primary" id="btn-reward-retry" data-autofocus>Run it back</button>' : ''}
           ${offer ? '<button type="button" class="ghost" id="btn-reward-full-strength">Rematch at full strength</button>' : ''}
-          <button type="button" class="primary" id="btn-reward-close"${offer ? ' data-autofocus' : ''}>Advance</button>
+          <button type="button" class="${canCampaignRetry ? 'ghost' : 'primary'}" id="btn-reward-close"${offer ? ' data-autofocus' : ''}>${canCampaignRetry ? 'Inspect board' : 'Advance'}</button>
         </div>
       </div>`
 }
@@ -146,9 +152,10 @@ export function buildRewardOverlayHtml(
  * painted, then show it and mark the same move on the arc.
  */
 export function fillRecapLesson(root: HTMLElement, flow: GameFlow, recap: ChessUiPayload | null): void {
-  const line = flow.getCostliestMomentLine()
   const item = root.querySelector<HTMLElement>('.recap-study')
-  if (!item || !line) return
+  if (!item) return
+  const line = flow.getCostliestMomentLine()
+  if (!line) return
   const text = item.querySelector('.recap-study__line')
   if (text) text.textContent = line
   item.hidden = false
@@ -165,7 +172,7 @@ export function fillRecapLesson(root: HTMLElement, flow: GameFlow, recap: ChessU
 }
 
 export type ShowRewardBundlesCallbacks = {
-  openRewardOverlay: (html: string, setup?: (root: HTMLDivElement) => void) => void
+  openRewardOverlay: (html: string, setup?: (root: HTMLDivElement) => void, cleanup?: () => void) => void
   closeRewardOverlay: () => void
   openLab: () => void
   updateAdvance: (flow: GameFlow) => void
@@ -190,13 +197,27 @@ export function showRewardBundles(
   }
   /* Loss/draw recaps: outcome was already announced in applyChessUi with the rival name. */
   const overlayHtml = buildRewardOverlayHtml(flow, bundles, latestResolvedForRecap)
-  callbacks.openRewardOverlay(overlayHtml, (root) => {
-    if (flow.costliestLessonPending?.()) {
-      window.setTimeout(() => fillRecapLesson(root, flow, latestResolvedForRecap), 60)
-    }
+  let lessonTimer = 0
+  callbacks.openRewardOverlay(
+    overlayHtml,
+    (root) => {
+      if (flow.costliestLessonPending?.()) {
+        lessonTimer = window.setTimeout(() => {
+          lessonTimer = 0
+          fillRecapLesson(root, flow, latestResolvedForRecap)
+        }, 60)
+      }
     root.querySelector<HTMLButtonElement>('#btn-reward-rematch')?.addEventListener('click', () => {
       const ok = flow.rematchLastDuel()
       if (ok) {
+        callbacks.closeRewardOverlay()
+        callbacks.clearLatestRecap()
+        callbacks.openLab()
+        callbacks.updateAdvance(flow)
+      }
+    })
+    root.querySelector<HTMLButtonElement>('#btn-reward-retry')?.addEventListener('click', () => {
+      if (flow.retryCurrentBattle()) {
         callbacks.closeRewardOverlay()
         callbacks.clearLatestRecap()
         callbacks.openLab()
@@ -211,10 +232,17 @@ export function showRewardBundles(
         callbacks.updateAdvance(flow)
       }
     })
-    root.querySelector<HTMLButtonElement>('#btn-reward-close')?.addEventListener('click', () => {
-      callbacks.closeRewardOverlay()
-      callbacks.clearLatestRecap()
-      callbacks.maybeShowPendingChapterPrompt()
-    })
-  })
+      root.querySelector<HTMLButtonElement>('#btn-reward-close')?.addEventListener('click', () => {
+        callbacks.closeRewardOverlay()
+        callbacks.clearLatestRecap()
+        callbacks.maybeShowPendingChapterPrompt()
+      })
+    },
+    () => {
+      if (lessonTimer) {
+        window.clearTimeout(lessonTimer)
+        lessonTimer = 0
+      }
+    },
+  )
 }

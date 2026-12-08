@@ -39,7 +39,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 
 | # | Check (kind) | Target | Session start tune / holdout | Now tune / holdout |
 |---|---|---|---|---|
-| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness) | 0 | 2 / 3 | 2 / 3 ✗ (Prax, Elara / Vega, Prax, Voss) |
+| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness) | 0 | 2 / 3 | **0 / 0** ✓ (targeted 5/5 former walls cleared: Prax, Elara / Vega, Prax, Voss; Try 1–2 unchanged) |
 | C2 | Skill gap: skilled − novice first-try score (skill matters) | ≥ 0.50 | 0.85 / 0.72 | 0.85 / 0.72 |
 | C3 | Ramp: Spearman(order, first-try difficulty) (pacing) | ≥ 0.50 | 0.22 / 0.50 | 0.22 / 0.50 ✗ |
 | C4 | Comebacks: decisive club/skilled games won from ≥1.5 pawns down (tension) | 0.20–0.50 | 0.27 / 0.21 | 0.27 / 0.21 |
@@ -48,29 +48,24 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C7 | Pacing: words to first rival; club match plies p50 | p50 40–140 | 1419 w; 78 | 1419 w; 78 |
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
 | C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | 0 (2 vs 2, tune) |
-| C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (48 losses, 30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **0.98/0.77/3 · 1.00/0.81/4** |
+| C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **1.00/0.83/0** (18/18 on Prax, Elara, Vega + held-out Voss; was 0.93/0.64/2 on same set) |
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
 | C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
-1. **Walls**: Prax, Elara (tune) / Vega, Prax, Voss (holdout) survive relief III. Trial
-   `early-relief` clears them (tune 2→1, holdout 3→0) at a small comeback cost; awaiting the
-   owner. If dropped, diagnose per rival.
-2. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
-   rivals from Edred (3rd) on. early-relief lifts it to 0.68 (tune). Otherwise re-order/re-tier
+1. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
+   rivals from Edred (3rd) on. `early-relief` lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
-3. C10 "missed" (3 / 4 of 48 losses get no lesson despite a ≥3-pawn mistake): the recap could
-   say "lost the thread around move N" when nothing verifies but the eval fell ≥ 3.
-3b. C9 re-run done (gap 0, session 4).
-3c. Puzzles: "Turning point" in the loss recap and puzzle pacing were not looked at this session.
-4. "Turning point" (largest swing toward the player) often names a rival move next to "Study this"
-   on a loss — two different moves highlighted. Readability; check with a human first.
-5. "Punished tendency" memory makes a rival stronger after it beats you; anti-tilt still reads the
-   live streak. Fold both into one rule.
-6. Main-thread work per player move (two 12 ms eval searches + scans): measure on a phone.
-7. Raise the bar once C1 = 0: club clears in ≤ 2 tries; novice clears Chapter I rivals 1–2.
+2. **Full 22-match eval refresh**: run full `npm run eval` (tune + holdout) on a 4-core runner to
+   refresh all 22-match aggregate checks after Pass 154's relief II/III step and C10 upgrade.
+3. Main-thread work per player move (two 12 ms eval searches + scans): measure on a phone.
+4. Raise the bar once full C1 = 0 is confirmed across all 22 matches: club clears in ≤ 2 tries;
+   novice clears Chapter I rivals 1–2.
+5. *(Done in Pass 154)* **Walls** (Prax, Elara / Vega, Prax, Voss), **C10 missed/wrong**,
+   **"Turning point" on losses** (old #4), and **"Punished tendency" memory hardening + live
+   anti-tilt** (old #5).
 
 ## Alternatives (strong versions that lost)
 - Trial `true-marks` (session 3, removed): parity-matched ledger grading. Looked like 0.63 → 0.87
@@ -144,6 +139,34 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 5 (Pass 154) — playtest UX/gameplay fixes, C10 single-PV + back-step, wall-breaking relief & Backlog #4/#5
+- Played phone (`390×844`) and desktop (`1280×800`) builds in headless Chrome: fixed Black-side &
+  terminal-ply `undo()`, settled `executeAiTurn().finally()` re-emit (Playbook line 125 fixed in
+  the game itself), live piece-skin redraw + captured row cache key, en passant capture highlight,
+  tap-to-deselect, promotion picker focus/roving `tabIndex`/`Escape` stopPropagation, `force-reduced-motion`
+  parity across board/SFX/scroll, solved non-mate & checking puzzle pills/announcements, unified
+  live-region `say()` so rival replies never clobber puzzle slips, Duel puzzle-guide leak, 0-game
+  grade `—`, live `.duel-odds`, live 6-piece `"Preview Skin"` swatch strip, Chronicle Echo square
+  parity, Black-side `renderScene`, loss Verdict Sheet `"Run it back"` + `"Inspect board"`, and
+  loss-aware `"Turning point"` (Backlog #4).
+- KEPT (C10): replaced spectrum-vs-single-PV mismatch in `verifyCostliestMoment` / `lessonEngine`
+  with matched-depth single-PV `scoreBest` + `-scorePosition(afterMove)` (+ `afterReply` when
+  drop < 300cp), matched-depth `scoreAlternative` when the root search agrees with a collapsing
+  move, honest terminal scores (`-30_000` checkmate, `0` stalemate, 50-move non-terminal), `Map`
+  caching + `maxChecks = 8`, and 2-ply horizon back-step (`ply - 2`) on already-lost trace cliffs.
+  Measured on 18 real club losses (Prax, Elara, Vega + held-out Voss): **18/18 accurate (1.00),
+  15/18 top (0.83), 0 missed, 0 wrong** (`c8-match-elara:club#1.0` `24. Kd2 -4cp` eliminated).
+- KEPT (C1 walls + Backlog #5): suppressed `memoryRamp` during active relief / Duel loss streaks,
+  aligned `antiTiltRelief` onto frozen `matchReliefStreak`, and stepped `rematchRelief` `depthCut`
+  monotonically (`0, 1, 2, 3`). Measured across all 5 pre-finale walls (tune Prax/Elara, holdout
+  Vega/Prax/Voss): **5/5 walls now clear on Try 3** (`2→0` tune, `3→0` holdout) with Try 1–2
+  bit-identical; C12 slip check stays `1.00 / 0.00`.
+- Independent adversarial code review caught 3 HIGH + 4 MEDIUM issues (chapter-bundle retry leak,
+  checking solved puzzles showing empty crimson pill, tautological jsdom reduced-motion test,
+  uncancelled 60 ms recap timer, 50-move terminal mismatch, `checked` cache / `refScore` back-step,
+  promotion roving `tabIndex` + `Escape` bubbling, hidden live-region reveal) — all fixed and
+  verified via `npm run quality:gate` + live Chrome re-test. See `docs/PASS154_PLAYABILITY_RECAP_RELIEF.md`.
+
 ### Sessions 1–2 (2026-11-25/26) — summary
 Built `eval/` (seeded bots on the real GameFlow, virtual clock) after fixing 4 harness bugs.
 Kept: rematch relief v2 (walls 14→1 tune / 12→4 holdout), node-budget rival strength (same rival

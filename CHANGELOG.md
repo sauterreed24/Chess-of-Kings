@@ -11,6 +11,16 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.146] — 2026-12-07
+
+Pass 154 — playtest UX/gameplay fixes, honest single-PV recap verification, and wall-clearing rematch relief:
+
+- **Board, undo, skins & accessibility fixes** — `undo()` always lands on the player's turn (never stranding Black-side duels or terminal player plies on the rival's turn); `executeAiTurn().finally()` re-emits settled UI state after clearing `aiThinking`; live piece-skin switching refreshes existing board SVGs and captured rows; en passant destinations style and announce as legal capture targets; tapping an already-selected piece deselects (or expands a narrowed Hint); promotion picker dismiss restores focus + roving `tabIndex` and stops `Escape` bubbling; `force-reduced-motion` is honored alongside `prefers-reduced-motion` across piece flights, SFX, and scroll.
+- **Puzzles, Duel dossier & Loss Verdict Sheet** — solved non-mate/checking puzzles show "Sealed", suppress empty check pills and Hint, and announce "Proof sealed"; spent puzzles show "Proof spent" without announcing "Proof sealed"; rival replies fold with slip warnings into one live-region announcement; Duel mode no longer leaks campaign puzzle guides, shows `—` for 0-game rivals, recomputes `.duel-odds` live on Pressure Band changes, and renders a 6-piece carved swatch strip on "Preview Skin"; campaign match loss/draw Verdict Sheets offer direct "Run it back" and "Inspect board" (strictly gated off chapter/victory reward bundles), and loss "Turning point" highlights the player's worst eval drop.
+- **Single-PV + horizon back-step recap lesson (C10)** — replaced the spectrum-vs-single-PV mismatch in `verifyCostliestMoment` / `lessonEngine` with matched-depth single-PV scoring, matched-depth alternative verification, honest hard-terminal scores, and 2-ply horizon back-step (`ply - 2`) on already-lost trace cliffs. Measured on 18 real club losses (Prax, Elara, Vega + held-out Voss): accurate `0.93 → 1.00` (18/18, 0 wrong), top `0.64 → 0.83`, missed `2 → 0`.
+- **Wall-clearing rematch relief & tuning alignment (C1 & Backlog #5)** — suppressed loss-driven `memoryRamp` during active relief / Duel losing streaks, aligned `antiTiltRelief` onto frozen `matchReliefStreak`, and stepped `rematchRelief` `depthCut` monotonically (`0, 1, 2, 3`; Try 1 untouched). All 5 pre-finale walls across tune (`2 → 0`: Prax, Elara) and holdout (`3 → 0`: Vega, Prax, Voss) now clear on Try 3 with Try 1–2 identical.
+- Docs: [`docs/PASS154_PLAYABILITY_RECAP_RELIEF.md`](docs/PASS154_PLAYABILITY_RECAP_RELIEF.md).
+
 ## [0.5.145] — 2026-12-01
 
 Pass 153 — puzzles that tell you when the proof slipped:

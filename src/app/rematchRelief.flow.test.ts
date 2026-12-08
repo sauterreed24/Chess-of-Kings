@@ -257,7 +257,7 @@ describe('rematch relief in the campaign', () => {
   it('the rival searches with the eased depth, below the scene floor', async () => {
     vi.useFakeTimers()
     try {
-      /* Vega: authored aiDepth 4; relief III cuts two depth units. */
+      /* Vega: authored aiDepth 4; relief III cuts three depth units (floored at 2). */
       const { flow } = flowAt('c2-match-vega', ['loss', 'loss', 'loss'])
       const scene = flow.currentScene() as MatchScene
       for (let i = 0; i < 12 && searched.length === 0; i++) {
@@ -286,5 +286,46 @@ describe('rematch relief in the campaign', () => {
     expect(fresh.profile.conversionStrictness).toBeGreaterThanOrEqual(0.95)
     expect(eased.profile.searchDepth).toBeLessThan(fresh.profile.searchDepth)
     expect(eased.profile.conversionStrictness).toBeLessThan(0.95)
+  })
+
+  it('prior losses in rivalMemory never harden a rival while rematch relief is active', () => {
+    const clean = flowAt('c6-match-prax', ['loss'])
+    const punished = flowAt('c6-match-prax', ['loss'])
+    ;(punished.flow as unknown as { rivalMemory: Record<string, unknown> }).rivalMemory['c6-match-prax'] = {
+      games: 1,
+      wins: 0,
+      losses: 1,
+      draws: 0,
+      avgMoves: 60,
+      punishedFlankPushes: 20,
+      punishedEarlyQueen: 20,
+      punishedCheckSpam: 20,
+      calibrationRating: 1100,
+    }
+    const scene = clean.flow.currentScene() as MatchScene
+    const base = AI_PROFILES.prax_precision!
+    const cleanTune = (clean.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
+    const punishedTune = (punished.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
+    expect(punishedTune.thinkTimeMs).toBeLessThanOrEqual(cleanTune.thinkTimeMs)
+    expect(punishedTune.blunderRate).toBeGreaterThanOrEqual(cleanTune.blunderRate)
+    expect(punishedTune.tacticalAlertness).toBeLessThanOrEqual(cleanTune.tacticalAlertness)
+    expect(punishedTune.conversionStrictness).toBeLessThanOrEqual(cleanTune.conversionStrictness)
+  })
+
+  it('keeps antiTiltRelief frozen across draws and mid-game losses until a new attempt starts', () => {
+    const withDraw = flowAt('c6-match-prax', ['loss', 'draw', 'loss'])
+    const pureTwo = flowAt('c6-match-prax', ['loss', 'loss'])
+    const scene = pureTwo.flow.currentScene() as MatchScene
+    const base = AI_PROFILES.prax_precision!
+    const tuneDraw = (withDraw.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
+    const tuneTwo = (pureTwo.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
+    expect(tuneDraw.thinkTimeMs).toBe(tuneTwo.thinkTimeMs)
+    expect(tuneDraw.blunderRate).toBe(tuneTwo.blunderRate)
+
+    /* Mid-game loss pushed onto matchHistory does not change tuning until reset. */
+    const before = tuneTwo.thinkTimeMs
+    pureTwo.history.push(entry('c6-match-prax', 'loss', 99))
+    const midGame = (pureTwo.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
+    expect(midGame.thinkTimeMs).toBe(before)
   })
 })

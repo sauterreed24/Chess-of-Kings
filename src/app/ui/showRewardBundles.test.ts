@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { PLAYABLE_CHAPTERS } from '../../data/chapters'
 import { GameFlow } from '../gameFlow'
 import type { ChessUiPayload } from '../gameFlow'
-import { buildRatingSummaryLine, buildRewardOverlayHtml, fillRecapLesson } from './showRewardBundles'
+import type { Announcer } from '../a11y/announcer'
+import type { SfxController } from '../audio/sfx'
+import { buildRatingSummaryLine, buildRewardOverlayHtml, fillRecapLesson, showRewardBundles } from './showRewardBundles'
 
 function createFlow(): GameFlow {
   return new GameFlow(PLAYABLE_CHAPTERS, {
@@ -161,5 +163,98 @@ describe('showRewardBundles html', () => {
     expect(sealed).not.toContain('btn-reward-full-strength')
     /* Trial off (or an older flow): nothing extra. */
     expect(buildRewardOverlayHtml(base, [], null)).not.toContain('Court seal')
+  })
+
+  it('offers Run it back and honest Inspect board close on campaign match losses', () => {
+    const flow = {
+      ...createRewardFlowWithoutHistory(),
+      getLatestMatchHistoryEntry: () => ({
+        id: 'm1',
+        mode: 'match',
+        outcome: 'loss',
+        timestamp: Date.now(),
+        opponentId: 'c1-match-amara',
+        moves: 24,
+        styleGrade: 'C',
+        turningPointSan: 'Qh5',
+      }),
+      getLastRivalRemark: () => null,
+      getCostliestMomentLine: () => null,
+      getCostliestMomentPly: () => null,
+    } as unknown as GameFlow
+    const html = buildRewardOverlayHtml(flow, [], null)
+    expect(html).toContain('id="btn-reward-retry"')
+    expect(html).toContain('>Run it back</button>')
+    expect(html).toContain('>Inspect board</button>')
+    expect(html).not.toContain('>Advance</button>')
+
+    /* Chapter/victory reward bundles must NEVER show Run it back or Inspect board,
+       even if the player's latest recorded match history entry was a loss. */
+    const chapterHtml = buildRewardOverlayHtml(
+      flow,
+      [{ sourceId: 'ch1', sourceLabel: 'Chapter I', rewards: [{ kind: 'title', id: 't1', label: 'Scholar', description: 'Earned on completion.' }] }],
+      null,
+    )
+    expect(chapterHtml).not.toContain('id="btn-reward-retry"')
+    expect(chapterHtml).toContain('>Advance</button>')
+    expect(chapterHtml).not.toContain('>Inspect board</button>')
+  })
+
+  it('wires #btn-reward-retry to retryCurrentBattle and cancels pending lesson timer on overlay close', () => {
+    vi.useFakeTimers()
+    try {
+      const retryCurrentBattle = vi.fn(() => true)
+      const getCostliestMomentLine = vi.fn(() => '3. Qxf7+ cost about 8.0 pawns — the archive preferred Bc4.')
+      const flow = {
+        ...createRewardFlowWithoutHistory(),
+        getLatestMatchHistoryEntry: () => ({
+          id: 'm1',
+          mode: 'match',
+          outcome: 'loss',
+          timestamp: Date.now(),
+          opponentId: 'c1-match-amara',
+          moves: 24,
+          styleGrade: 'C',
+          turningPointSan: 'Qh5',
+        }),
+        getLastRivalRemark: () => null,
+        getCostliestMomentLine,
+        getCostliestMomentPly: () => 4,
+        costliestLessonPending: () => true,
+        retryCurrentBattle,
+      } as unknown as GameFlow
+      const root = document.createElement('div')
+      let cleanup: (() => void) | undefined
+      const closeRewardOverlay = vi.fn(() => {
+        cleanup?.()
+      })
+      showRewardBundles(
+        [],
+        flow,
+        null,
+        { playEventSfx: vi.fn() } as unknown as SfxController,
+        { say: vi.fn() } as unknown as Announcer,
+        {
+          openRewardOverlay: (html, setup, onCleanup) => {
+            root.innerHTML = html
+            cleanup = onCleanup
+            setup?.(root)
+          },
+          closeRewardOverlay,
+          openLab: vi.fn(),
+          updateAdvance: vi.fn(),
+          maybeShowPendingChapterPrompt: vi.fn(),
+          clearLatestRecap: vi.fn(),
+        },
+      )
+      root.querySelector<HTMLButtonElement>('#btn-reward-retry')!.click()
+      expect(retryCurrentBattle).toHaveBeenCalledTimes(1)
+      expect(closeRewardOverlay).toHaveBeenCalledTimes(1)
+      /* Closing before the 60 ms timer fired must cancel deferred engine work. */
+      vi.advanceTimersByTime(100)
+      expect(getCostliestMomentLine).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

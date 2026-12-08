@@ -59,6 +59,12 @@ describe('chronicleReplay', () => {
     expect(html).toContain('class="piece piece--w"')
     expect(html).toContain('stroke-width="2.4"')
     expect(renderEchoBoardFen(new Chess().fen(), 'alexandrine-ornate')).toContain('--piece-stroke:#6b4e14')
+    /* Standard chess parity: a8 (index 0) is light, h8 (7) dark, a1 (56) dark, h1 (63) light. */
+    const classes = [...html.matchAll(/class="echo-sq (echo-sq--(?:light|dark))"/g)].map((m) => m[1])
+    expect(classes[0]).toBe('echo-sq--light')
+    expect(classes[7]).toBe('echo-sq--dark')
+    expect(classes[56]).toBe('echo-sq--dark')
+    expect(classes[63]).toBe('echo-sq--light')
   })
 
   it('renderEchoBoardFen recovers from invalid FEN', () => {

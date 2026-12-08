@@ -111,7 +111,9 @@ export class BoardView {
   private cells = new Map<Square, HTMLButtonElement>()
   private selected: Square | null = null
   private legalTargets = new Set<Square>()
+  private captureTargets = new Set<Square>()
   private castleTargets = new Set<Square>()
+  private hintNarrowed = false
   private checkSquare: Square | null = null
   private lastMove: Move | null = null
   private pendingChess: Chess | null = null
@@ -147,7 +149,10 @@ export class BoardView {
   }
 
   setSkin(skin: PieceSkinId) {
-    this.skin = skin
+    if (this.skin !== skin) {
+      this.skin = skin
+      this.lastPieceSig.clear()
+    }
     this.root.setAttribute('data-skin', skin)
   }
 
@@ -323,7 +328,11 @@ export class BoardView {
 
     const piece = ch.get(sq)
     if (this.canPickPiece(piece, ch)) {
-      this.showLegalFrom(ch, sq)
+      if (this.selected === sq && !this.hintNarrowed) {
+        this.clearSelection()
+      } else {
+        this.showLegalFrom(ch, sq)
+      }
     } else {
       this.clearSelection()
     }
@@ -345,6 +354,7 @@ export class BoardView {
   private showPromotionPicker(from: Square, to: Square, color: Color) {
     this.dismissPromo()
 
+    const returnFocus = this.cells.get(from) ?? null
     const toBtn = this.cells.get(to)
     const rect = toBtn?.getBoundingClientRect()
 
@@ -353,6 +363,8 @@ export class BoardView {
     backdrop.addEventListener('click', () => {
       this.dismissPromo()
       this.clearSelection()
+      this.applyRovingTabindex(from)
+      returnFocus?.focus()
     })
     document.body.appendChild(backdrop)
     this.promoBackdrop = backdrop
@@ -399,8 +411,11 @@ export class BoardView {
       const idx = choiceButtons.indexOf(document.activeElement as HTMLButtonElement)
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
         this.dismissPromo()
         this.clearSelection()
+        this.applyRovingTabindex(from)
+        returnFocus?.focus()
         return
       }
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
@@ -520,7 +535,8 @@ export class BoardView {
     this.dismissPromo()
 
     const reduceMotion =
-      typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+      (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      (typeof document !== 'undefined' && document.documentElement.classList.contains('force-reduced-motion'))
     const lean =
       typeof document !== 'undefined' && document.documentElement.classList.contains('perf-lean')
     const doFly =
@@ -553,7 +569,9 @@ export class BoardView {
 
     this.selected = null
     this.legalTargets.clear()
+    this.captureTargets.clear()
     this.castleTargets.clear()
+    this.hintNarrowed = false
     this.guardFrom = null
     this.guardTo = null
     this.guardStamp = 0
@@ -708,11 +726,14 @@ export class BoardView {
 
   showLegalFrom(chess: Chess, from: Square, onlyTo?: Square | null) {
     this.selected = from
+    this.hintNarrowed = Boolean(onlyTo)
     this.legalTargets.clear()
+    this.captureTargets.clear()
     this.castleTargets.clear()
     for (const m of chess.moves({ square: from, verbose: true })) {
       if (onlyTo && m.to !== onlyTo) continue
       this.legalTargets.add(m.to)
+      if (m.captured || m.flags.includes('c') || m.flags.includes('e')) this.captureTargets.add(m.to)
       if (m.flags.includes('k') || m.flags.includes('q')) this.castleTargets.add(m.to)
     }
     this.updateHighlights()
@@ -760,7 +781,7 @@ export class BoardView {
         if (this.castleTargets.has(sq)) {
           btn.classList.add('sq-legal-castle')
           labels.push('legal castle destination')
-        } else if (occ) {
+        } else if (occ || this.captureTargets.has(sq)) {
           btn.classList.add('sq-legal-capture')
           labels.push('legal capture target')
         } else {
@@ -784,7 +805,7 @@ export class BoardView {
     let captureCount = 0
     const ch = this.pendingChess
     for (const sq of this.legalTargets) {
-      if (ch?.get(sq)) captureCount++
+      if (ch?.get(sq) || this.captureTargets.has(sq)) captureCount++
     }
     return {
       selected: this.selected,
@@ -821,7 +842,9 @@ export class BoardView {
 
   clearSelection() {
     this.selected = null
+    this.hintNarrowed = false
     this.legalTargets.clear()
+    this.captureTargets.clear()
     this.castleTargets.clear()
     this.clearGuard()
     this.updateHighlights()

@@ -115,4 +115,20 @@ describe('turningPointLine', () => {
   it('returns ... SAN when log is empty', () => {
     expect(turningPointLine({ sanLog: [], sanQuality: [] })).toBe('1. ...')
   })
+
+  it('on a loss, names the decisive swing against the player rather than a rival slip', () => {
+    const sanLog = ['e4', 'e5', 'Qh5', 'Nc6', 'Qxf7+', 'Kxf7']
+    const sanQuality: MoveQuality[] = ['good', null, 'ok', null, 'blunder', null]
+    /* White blunders on ply 4 (+20 -> -450), then Black slips slightly on ply 5 (-450 -> -300). */
+    const evalTrace = [20, 15, 25, 20, -450, -300]
+    expect(
+      turningPointLine({ sanLog, sanQuality, evalTrace, playerColor: 'w', matchOutcome: 'loss' }),
+    ).toBe('3. Qxf7+')
+  })
+
+  it('on a loss without a trace, prefers a blunder over an earlier brilliancy', () => {
+    const sanLog = ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'g6']
+    const sanQuality: MoveQuality[] = ['brilliant', null, 'good', null, 'blunder', null]
+    expect(turningPointLine({ sanLog, sanQuality, matchOutcome: 'loss' })).toBe('3. Qh5')
+  })
 })
