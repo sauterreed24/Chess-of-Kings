@@ -109,9 +109,9 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.147)
+## What's new in this release (v0.5.148)
 
-**Pass 155 — full-codebase bug & regression elimination sweep** — 17 verified fixes across the engine, Duel Archive, keyboard/modal accessibility, session recovery, and coaching: Crown Engine v2 root aspiration fail-high re-searches, immediate Duel Archive rival unlocks across Chapters V–IX, exact AI profile resolution for all 26 Duel variants, confirm-dialog `Escape` isolation and `<summary>`/modal `Enter`/`Space` guards, preserved rematch state on resumed Duel snapshots, locked terminal reloads for solved puzzles/calibration, win-undo anti-farming guard, clean Duel chrome reset, negative/fractional save clamping, Move Guard & Hint roving-focus fixes, legal-recapture hanging-piece detection, Chronicle Echo autoplay focus stability + step-0 highlight fix, promotion tactical motifs, and desktop-resize `.board-tools` cleanup. See [`docs/PASS155_BUG_REGRESSION_SWEEP.md`](docs/PASS155_BUG_REGRESSION_SWEEP.md).
+**Pass 156 — Alexandrine Atelier visual & graphical quality pass** — smooth radial-gradient square facets (with a `perf-lean` flat-fill fast path), honed Parian marble & Alexandrine lapis squares (lifting coordinate WCAG contrast to 5.64:1 / 5.08:1), crisp inlaid legal-move pearls, distinct crimson-terracotta capture reticles, softer sculpted ivory/lapis piece lighting, oiled-bronze board bezel, clean Verdict Sheet sticky footer with zero text overlap, `Cinzel` 600 monumental title typography (eliminating the `H`-`E` collision in "THE"), removal of harsh diagonal overlay streaks across every surface, brushed-gold primary CTAs (5.73:1 bottom-stop contrast), and `-167 B` CSS gzip reduction. See [`docs/PASS156_VISUAL_POLISH.md`](docs/PASS156_VISUAL_POLISH.md).
 
 ## Previous release (v0.5.146)
 

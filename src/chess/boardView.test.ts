@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { Chess } from 'chess.js'
-import { BoardView, squareEdgeLabelHtml } from './boardView'
+import { BoardView, squareEdgeLabelHtml, squareFacetSvg } from './boardView'
 import type { BoardSelectionState } from './boardView'
 
 describe('BoardView keyboard navigation', () => {
@@ -305,6 +305,24 @@ describe('BoardView square facets', () => {
     expect(root.querySelector('[data-square="e2"] .sq-facet')).toBeTruthy()
     expect(root.querySelector('[data-square="e2"] .piece')).toBeNull()
     root.remove()
+  })
+
+  it('uses smooth radial gradients by default and flat fills in lean visual mode', () => {
+    const prev = globalThis.localStorage.getItem('cok-visual-quality')
+    try {
+      globalThis.localStorage.removeItem('cok-visual-quality')
+      expect(squareFacetSvg(true)).toContain('<radialGradient')
+      expect(squareFacetSvg(false)).toContain('<radialGradient')
+      globalThis.localStorage.setItem('cok-visual-quality', 'lean')
+      const leanLight = squareFacetSvg(true)
+      const leanDark = squareFacetSvg(false)
+      expect(leanLight).not.toContain('<radialGradient')
+      expect(leanDark).not.toContain('<radialGradient')
+      expect(leanLight).not.toBe(leanDark)
+    } finally {
+      if (prev === null) globalThis.localStorage.removeItem('cok-visual-quality')
+      else globalThis.localStorage.setItem('cok-visual-quality', prev)
+    }
   })
 })
 

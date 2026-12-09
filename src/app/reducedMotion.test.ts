@@ -124,11 +124,11 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps the static museum-surface polish on repeated play surfaces', () => {
     expect(cssRule('.play-atelier--solo')).toMatch(/max-width:\s*60rem/)
-    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*radial-gradient\(circle at 6% 50%, #e8c97e3f/s)
-    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*#1a3a5c66/s)
+    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*radial-gradient\(circle at 6% 50%, rgba\(232,201,126,0\.16\)/s)
+    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*rgba\(26,58,92,0\.32\)/s)
     expect(CSS).toMatch(/\.narrative-body--dialogue\s+\.line\s*\{[^}]*repeating-linear-gradient/s)
     expect(CSS).toMatch(/\.manuscript-panel\s*\{[^}]*repeating-linear-gradient\(90deg/s)
-    expect(CSS).toMatch(/\.board-brass\s*\{[^}]*rgba\(42,96,148,0\.58\)/s)
+    expect(CSS).toMatch(/\.board-brass\s*\{[^}]*rgba\(42,96,148,0\.24\)/s)
   })
 
   it('keeps the board and spoken-dialogue surfaces graphically engraved', () => {
@@ -146,17 +146,17 @@ describe('Alexandrine Imperial state polish', () => {
   })
 
   it('keeps marble, lapis, and reward surfaces jewel-inlaid', () => {
-    expect(CSS).toMatch(/\.sq-light\s*\{[^}]*radial-gradient\(circle at 18% 12%, #fffffff0/s)
-    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*linear-gradient\(145deg, #3b87bf/s)
-    expect(CSS).toMatch(/\.board-brass\s*\{[^}]*radial-gradient\(circle at 92% 86%, rgba\(42,96,148,0\.58\)/s)
-    expect(CSS).toMatch(/\.reward-sheet\s*\{[^}]*#2a60947a/s)
+    expect(CSS).toMatch(/\.sq-light\s*\{[^}]*linear-gradient\(145deg, #f3ead6/s)
+    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*linear-gradient\(145deg, #2d5f88/s)
+    expect(CSS).toMatch(/\.board-brass\s*\{[^}]*radial-gradient\(circle at 92% 86%, rgba\(42,96,148,0\.24\)/s)
+    expect(CSS).toMatch(/\.reward-sheet\s*\{[^}]*rgba\(42,96,148,0\.24\)/s)
   })
 
   it('keeps the last move legible as an origin-to-destination route cue', () => {
-    expect(CSS).toMatch(/\.sq-last-from\s*\{[^}]*box-shadow:\s*inset 0 0 0 5px #a8d88acc/s)
-    expect(CSS).toMatch(/\.sq-last-from::before\s*\{[^}]*#1a3a5c4d/s)
-    expect(CSS).toMatch(/\.sq-last-to(?:,\s*\.sq-legal-castle)?\s*\{[^}]*inset 0 0 0 5px #f0d28af5/s)
-    expect(CSS).toMatch(/\.sq-legal-capture\s*\{[^}]*inset 0 0 0 5px #e8c97ef5/s)
+    expect(CSS).toMatch(/\.sq-last-from\s*\{[^}]*box-shadow:\s*inset 0 0 0 5px rgba\(164, 206, 138, 0\.56\)/s)
+    expect(CSS).toMatch(/\.sq-last-from::before\s*\{[^}]*#1a3a5c38/s)
+    expect(CSS).toMatch(/\.sq-last-to(?:,\s*\.sq-legal-castle)?\s*\{[^}]*inset 0 0 0 5px rgba\(236, 204, 124, 0\.72\)/s)
+    expect(CSS).toMatch(/\.sq-legal-capture\s*\{[^}]*inset 0 0 0 3\.5px rgba\(226,104,72,0\.92\)/s)
     expect(CSS).toMatch(/\.sq-last-to::before(?:,\s*\.sq-legal-castle::before)?\s*\{[^}]*radial-gradient\(circle at 54% 46%, #e8c97e73/s)
     expect(CSS).toMatch(/\.sq-legal-castle/)
     expect(CSS).not.toMatch(/\.sq-last-from \{[^}]*!important/)
@@ -170,9 +170,8 @@ describe('Alexandrine Imperial state polish', () => {
   it('keeps the shared Long Reign atlas inlay lightweight and perf-aware', () => {
     expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before/)
     expect(CSS).toMatch(/repeating-conic-gradient\(from 45deg/)
-    expect(CSS).toMatch(/linear-gradient\(116deg, #0000 21%, #e8c97e38/)
-    expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.24/s)
-    expect(CSS).toMatch(/html\.perf-lean\s+:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.08/s)
+    expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.12/s)
+    expect(CSS).toMatch(/html\.perf-lean\s+:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.05/s)
   })
 })
 

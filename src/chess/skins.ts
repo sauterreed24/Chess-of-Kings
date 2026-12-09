@@ -320,8 +320,8 @@ const WAIST_CY: Record<PieceSymbol, number> = {
 }
 
 const LAMP = {
-  w: { hi: '#ffffff', lo: '#4a2e10', spec: '#fff6e0', diff: '#ffe4b0' },
-  b: { hi: '#7aa8d4', lo: '#000105', spec: '#f0d28a', diff: '#3d6a96' },
+  w: { hi: '#fffef8', lo: '#8c6a38', spec: '#fff8e8', diff: '#ffebc6' },
+  b: { hi: '#7aa8d4', lo: '#040a14', spec: '#f0d28a', diff: '#3d6a96' },
 } as const
 
 let carveSeq = 0
@@ -358,34 +358,34 @@ export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'):
   const lean = preferLeanGlyphs()
   const gradient =
     `<linearGradient id="${id}g" x1=".12" y1=".03" x2=".9" y2=".97">` +
-    `<stop offset="0" stop-color="${lamp.hi}"/><stop offset=".32" stop-color="var(--piece-fill)"/>` +
+    `<stop offset="0" stop-color="${lamp.hi}"/><stop offset=".38" stop-color="var(--piece-fill)"/>` +
     `<stop offset="1" stop-color="${lamp.lo}"/></linearGradient>`
   const lampFilter = lean
     ? ''
     : `<filter id="${id}f" x="-.18" y="-.18" width="1.36" height="1.36" color-interpolation-filters="sRGB">` +
-      `<feGaussianBlur in="SourceAlpha" stdDeviation=".45" result="b"/>` +
-      `<feDiffuseLighting in="b" surfaceScale="3.2" diffuseConstant=".95" lighting-color="${lamp.diff}" result="d">` +
-      `<fePointLight x="-12" y="-18" z="34"/></feDiffuseLighting>` +
-      `<feComposite in="d" in2="SourceGraphic" operator="arithmetic" k1=".55" k2=".7" k3="0" k4="0" result="sh"/>` +
-      `<feSpecularLighting in="b" surfaceScale="2.8" specularConstant="1.05" specularExponent="14" lighting-color="${lamp.spec}" result="s">` +
-      `<fePointLight x="-8" y="-14" z="30"/></feSpecularLighting>` +
-      `<feSpecularLighting in="b" surfaceScale="1.8" specularConstant=".55" specularExponent="10" lighting-color="${lamp.spec}" result="f">` +
-      `<fePointLight x="46" y="-6" z="22"/></feSpecularLighting>` +
-      `<feComposite in="s" in2="f" operator="arithmetic" k1="0" k2="1" k3=".62" k4="0" result="gl"/>` +
-      `<feComposite in="sh" in2="gl" operator="arithmetic" k1="0" k2="1" k3="1.12" k4="0" result="o"/>` +
+      `<feGaussianBlur in="SourceAlpha" stdDeviation=".5" result="b"/>` +
+      `<feDiffuseLighting in="b" surfaceScale="2.4" diffuseConstant=".92" lighting-color="${lamp.diff}" result="d">` +
+      `<fePointLight x="-12" y="-18" z="36"/></feDiffuseLighting>` +
+      `<feComposite in="d" in2="SourceGraphic" operator="arithmetic" k1=".48" k2=".76" k3="0" k4="0" result="sh"/>` +
+      `<feSpecularLighting in="b" surfaceScale="2.2" specularConstant=".76" specularExponent="16" lighting-color="${lamp.spec}" result="s">` +
+      `<fePointLight x="-8" y="-14" z="32"/></feSpecularLighting>` +
+      `<feSpecularLighting in="b" surfaceScale="1.4" specularConstant=".4" specularExponent="12" lighting-color="${lamp.spec}" result="f">` +
+      `<fePointLight x="46" y="-6" z="24"/></feSpecularLighting>` +
+      `<feComposite in="s" in2="f" operator="arithmetic" k1="0" k2="1" k3=".55" k4="0" result="gl"/>` +
+      `<feComposite in="sh" in2="gl" operator="arithmetic" k1="0" k2="1" k3=".95" k4="0" result="o"/>` +
       /* Lighting maps are opaque across the whole filter region; clip the lit
          result to the piece so it is not drawn on a rectangular plate. */
       `<feComposite in="o" in2="SourceAlpha" operator="in"/>` +
       `</filter>`
   const filterAttr = lean ? '' : ` filter="url(#${id}f)"`
   const defs = `<defs>${gradient}${lampFilter}</defs>`
-  const ground = `<ellipse class="piece-ground" cx="22.5" cy="42.15" rx="${(rx + 2.3).toFixed(1)}" ry="2.6" fill="rgba(0,0,0,0.28)"/>`
-  const foot = `<ellipse class="piece-foot" cx="22.5" cy="41.3" rx="${rx}" ry="1.65" fill="rgba(0,0,0,0.55)"/>`
+  const ground = `<ellipse class="piece-ground" cx="22.5" cy="42.15" rx="${(rx + 2.3).toFixed(1)}" ry="2.6" fill="rgba(0,0,0,0.22)"/>`
+  const foot = `<ellipse class="piece-foot" cx="22.5" cy="41.3" rx="${rx}" ry="1.65" fill="rgba(0,0,0,0.44)"/>`
   const highlight = `<path class="piece-carve" d="${SHEEN_PATH[piece]}" fill="${sheen}"/>`
-  const ringFill = color === 'w' ? 'rgba(160,110,40,0.4)' : 'rgba(6,16,28,0.6)'
-  const ringStroke = color === 'w' ? 'rgba(255,255,255,0.46)' : 'rgba(232,201,126,0.4)'
+  const ringFill = color === 'w' ? 'rgba(148,104,42,0.22)' : 'rgba(6,16,28,0.48)'
+  const ringStroke = color === 'w' ? 'rgba(255,252,244,0.38)' : 'rgba(232,201,126,0.34)'
   const plinth = latheRing('piece-plinth', PLINTH_CY[piece] ?? 38.4, rx * 0.92, 1.35, ringFill, ringStroke)
-  const ferruleFill = color === 'w' ? 'rgba(232,201,126,0.78)' : 'rgba(140,186,220,0.45)'
+  const ferruleFill = color === 'w' ? 'rgba(224,190,112,0.52)' : 'rgba(140,186,220,0.36)'
   const ferrule = latheRing(
     'piece-ferrule',
     (PLINTH_CY[piece] ?? 38.4) + FERRULE_CY_OFFSET,
@@ -394,7 +394,7 @@ export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'):
     ferruleFill,
     ringStroke,
   )
-  const rimFill = color === 'w' ? 'rgba(255,248,232,0.52)' : 'rgba(232,201,126,0.3)'
+  const rimFill = color === 'w' ? 'rgba(255,250,238,0.4)' : 'rgba(232,201,126,0.24)'
   const rim = latheRing(
     'piece-rim',
     (PLINTH_CY[piece] ?? 38.4) - 0.2,
@@ -410,30 +410,30 @@ export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'):
       ? ''
       : latheRing('piece-neck', NECK_CY[piece] ?? 20, rx * 0.48, 1.05, ringFill, ringStroke)
   const fluteSpec = FLUTE[piece] ?? FLUTE.p
-  const fluteFill = color === 'w' ? 'rgba(255,255,255,0.28)' : 'rgba(232,201,126,0.22)'
+  const fluteFill = color === 'w' ? 'rgba(255,255,255,0.22)' : 'rgba(232,201,126,0.18)'
   const flute =
     `<ellipse class="piece-flute" cx="${fluteSpec.cx}" cy="${fluteSpec.cy}" ` +
     `rx="${fluteSpec.rx}" ry="${fluteSpec.ry}" fill="${fluteFill}"/>`
-  const umbraFill = color === 'w' ? 'rgba(42,22,8,0.32)' : 'rgba(0,2,10,0.42)'
+  const umbraFill = color === 'w' ? 'rgba(56,34,12,0.16)' : 'rgba(0,2,10,0.34)'
   const umbra =
     `<ellipse class="piece-umbra" cx="${(45 - fluteSpec.cx).toFixed(1)}" cy="${fluteSpec.cy}" ` +
     `rx="${(fluteSpec.rx * 0.92).toFixed(2)}" ry="${fluteSpec.ry}" fill="${umbraFill}"/>`
   const cupSpec = CUP[piece]
-  const cupFill = color === 'w' ? 'rgba(36,18,6,0.34)' : 'rgba(0,2,8,0.48)'
-  const cupStroke = color === 'w' ? 'rgba(255,248,232,0.28)' : 'rgba(232,201,126,0.22)'
+  const cupFill = color === 'w' ? 'rgba(52,28,10,0.18)' : 'rgba(0,2,8,0.38)'
+  const cupStroke = color === 'w' ? 'rgba(255,248,232,0.24)' : 'rgba(232,201,126,0.2)'
   const cup = cupSpec
     ? `<ellipse class="piece-cup" cx="22.5" cy="${cupSpec.cy}" rx="${cupSpec.rx}" ry="${cupSpec.ry}" ` +
       `fill="${cupFill}" stroke="${cupStroke}" stroke-width="0.45"/>`
     : ''
-  const maneFill = color === 'w' ? 'rgba(62,32,10,0.3)' : 'rgba(0,4,12,0.42)'
+  const maneFill = color === 'w' ? 'rgba(68,38,14,0.2)' : 'rgba(0,4,12,0.34)'
   const mane =
     piece === 'n' ? `<path class="piece-mane" d="${MANE_PATH}" fill="${maneFill}"/>` : ''
-  const eyeFill = color === 'w' ? 'rgba(36,18,6,0.72)' : 'rgba(0,2,8,0.78)'
+  const eyeFill = color === 'w' ? 'rgba(42,24,8,0.64)' : 'rgba(0,2,8,0.72)'
   const eye =
     piece === 'n'
       ? `<circle class="piece-eye" cx="${KNIGHT_EYE.cx}" cy="${KNIGHT_EYE.cy}" r="${KNIGHT_EYE.r}" fill="${eyeFill}"/>`
       : ''
-  const pearlFill = color === 'w' ? 'rgba(255,255,255,0.55)' : 'rgba(232,201,126,0.42)'
+  const pearlFill = color === 'w' ? 'rgba(255,253,246,0.36)' : 'rgba(232,201,126,0.34)'
   const pearls =
     piece === 'q'
       ? QUEEN_PEARLS.map(
@@ -445,12 +445,12 @@ export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'):
     piece === 'p'
       ? `<circle class="piece-orb" cx="${PAWN_ORB.cx}" cy="${PAWN_ORB.cy}" r="${PAWN_ORB.r}" fill="${pearlFill}"/>`
       : ''
-  const sparkFill = color === 'w' ? 'rgba(255,255,255,0.9)' : 'rgba(255,248,220,0.78)'
+  const sparkFill = color === 'w' ? 'rgba(255,253,245,0.66)' : 'rgba(255,248,220,0.62)'
   const spark =
     piece === 'p'
       ? `<circle class="piece-spark" cx="${PAWN_SPARK.cx}" cy="${PAWN_SPARK.cy}" r="${PAWN_SPARK.r}" fill="${sparkFill}"/>`
       : ''
-  const merlonFill = color === 'w' ? 'rgba(36,18,6,0.5)' : 'rgba(0,2,8,0.6)'
+  const merlonFill = color === 'w' ? 'rgba(48,28,10,0.36)' : 'rgba(0,2,8,0.52)'
   const merlons =
     piece === 'r'
       ? ROOK_MERLONS.map(
@@ -466,7 +466,7 @@ export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'):
             `<rect class="piece-cleft" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="0.45" fill="${cleftFill}"/>`,
         ).join('')
       : ''
-  const crossFill = color === 'w' ? 'rgba(232,201,126,0.82)' : 'rgba(232,201,126,0.62)'
+  const crossFill = color === 'w' ? 'rgba(226,192,114,0.72)' : 'rgba(232,201,126,0.56)'
   const cross =
     piece === 'k'
       ? KING_CROSS.map(
