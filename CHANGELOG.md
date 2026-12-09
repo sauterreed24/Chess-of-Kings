@@ -11,6 +11,14 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.148] — 2026-12-09
+
+Pass 156 — Alexandrine Atelier visual & graphical quality pass:
+
+- **Chessboard craft, piece sculpting & tactical highlights** — upgraded `squareFacetSvg()` (`src/chess/boardView.ts`) from flat elliptical spots to smooth per-square `<radialGradient>` corner lighting with a low-cost flat-fill fast path in `cok-visual-quality === 'lean'` mode; honed Parian marble (`.sq-light`) and Alexandrine lapis (`.sq-dark`) surfaces (`src/style.css`), lifting square coordinate WCAG contrast to 5.64:1 (light) and 5.08:1 (dark); refined legal-move quiet targets (`SQ_AIM_STYLE`) into crisp inlaid ivory-gold pearls while eliminating double-dot stacking and preserving the `20px–28px` E2E box; differentiated capture targets (`.sq-legal-capture`) as crimson-terracotta rings distinct from gold `.sq-selected` frames; softened carved ivory/lapis piece lighting, lathe rings, umbra, cup, and pawn catch-lights (`src/chess/skins.ts`) while keeping all SVG geometry and E2E contracts intact; refined `.board-brass` to an oiled bronze bezel and bordered `.eval-bar`.
+- **Verdict overlay, Title typography & surface cohesion** — fixed sticky `.reward-actions` slicing over Verdict text with a solid-backed divided footer (preserving `3rem` safe-area shadow) and tightened `.reward-sheet` spacing so recaps fit cleanly above the fold; switched `.display-title` to `Cinzel` 600 to eliminate the `H`-`E` glyph collision in "THE"; removed harsh diagonal razor streaks across `.ambient__grid`, `.title-hero__plate`, `.manuscript-panel`, `.move-ledger`, `.reward-sheet`, and shared atlas inlays; harmonized `.narrative-body--dialogue .line`, `.chapter-btn`, `.duel-panel`, `.dossier-quote`, `.status-pill`, and brushed-gold `.primary` buttons (improving bottom-stop contrast to 5.73:1) while reducing CSS gzip by ~167 B (`18,231 B` vs `18,400 B` budget).
+- Docs: [`docs/PASS156_VISUAL_POLISH.md`](docs/PASS156_VISUAL_POLISH.md).
+
 ## [0.5.147] — 2026-12-08
 
 Pass 155 — full-codebase bug & regression elimination sweep:

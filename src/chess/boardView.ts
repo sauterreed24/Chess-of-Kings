@@ -22,9 +22,9 @@ const PROMO_NAMES: Record<PieceSymbol, string> = {
 const SQ_FACET_STYLE =
   'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0'
 
-/** Quiet-move pearl sits above the 36%/22px ::after so phone squares still read. */
+/** Quiet-move pearl sits above ::after; inner gradient renders a crisp inlaid pip inside the 20-28px hit envelope. */
 const SQ_AIM_STYLE =
-  'position:absolute;left:50%;top:50%;width:58%;min-width:20px;max-width:28px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,#fff6e0 0 40%,#e8c97ed9 58%,transparent 72%);box-shadow:0 0 0 2px #08070599,0 0 16px #e8c97e99'
+  'position:absolute;left:50%;top:50%;width:58%;min-width:20px;max-width:28px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,#fff9ea 0 24%,#dfb86a 36%,#140f0888 43%,transparent 48%)'
 
 const SQ_AIM_HTML = `<span class="sq-aim" aria-hidden="true" style="${SQ_AIM_STYLE}"></span>`
 
@@ -56,13 +56,40 @@ function syncLegalAim(btn: HTMLButtonElement, on: boolean): void {
   mark.hidden = false
 }
 
+let facetSeq = 0
+
+function preferLeanFacets(): boolean {
+  try {
+    return globalThis.localStorage?.getItem('cok-visual-quality') === 'lean'
+  } catch {
+    return false
+  }
+}
+
 export function squareFacetSvg(light: boolean): string {
-  const lamp = light ? 'rgba(255,252,244,0.32)' : 'rgba(196,226,255,0.2)'
-  const shade = light ? 'rgba(42,22,8,0.2)' : 'rgba(0,4,16,0.3)'
+  if (preferLeanFacets()) {
+    const lamp = light ? 'rgba(255,252,244,0.14)' : 'rgba(198,226,255,0.09)'
+    const shade = light ? 'rgba(56,32,8,0.08)' : 'rgba(2,8,20,0.15)'
+    return (
+      `<svg class="sq-facet" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="${SQ_FACET_STYLE}">` +
+      `<ellipse class="sq-facet-lamp" cx="9" cy="7.5" rx="18" ry="14" fill="${lamp}"/>` +
+      `<ellipse class="sq-facet-shade" cx="32" cy="33.5" rx="18" ry="14" fill="${shade}"/>` +
+      `</svg>`
+    )
+  }
+  const id = `sf${light ? 'l' : 'd'}${(facetSeq += 1)}`
+  const lampColor = light ? '#fffcf4' : '#c6e2ff'
+  const lampOp = light ? '0.2' : '0.13'
+  const shadeColor = light ? '#382008' : '#020814'
+  const shadeOp = light ? '0.11' : '0.22'
   return (
     `<svg class="sq-facet" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="${SQ_FACET_STYLE}">` +
-    `<ellipse class="sq-facet-lamp" cx="8.4" cy="7" rx="13.2" ry="9.8" fill="${lamp}"/>` +
-    `<ellipse class="sq-facet-shade" cx="31.6" cy="33.2" rx="14" ry="10.6" fill="${shade}"/>` +
+    `<defs>` +
+    `<radialGradient id="${id}a"><stop offset="0" stop-color="${lampColor}" stop-opacity="${lampOp}"/><stop offset="1" stop-color="${lampColor}" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="${id}b"><stop offset="0" stop-color="${shadeColor}" stop-opacity="${shadeOp}"/><stop offset="1" stop-color="${shadeColor}" stop-opacity="0"/></radialGradient>` +
+    `</defs>` +
+    `<ellipse class="sq-facet-lamp" cx="9" cy="7.5" rx="22" ry="18" fill="url(#${id}a)"/>` +
+    `<ellipse class="sq-facet-shade" cx="32" cy="33.5" rx="22" ry="18" fill="url(#${id}b)"/>` +
     `</svg>`
   )
 }
