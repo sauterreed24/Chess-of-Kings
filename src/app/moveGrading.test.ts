@@ -28,6 +28,7 @@ describe('gradeMoveByEval', () => {
   it('no brilliancy in an already lost position (playtest: Kd1!! a move before mate)', () => {
     expect(gradeMoveByEval({ povBefore: -1200, povAfter: -1205, offeredGain: 330 })).toBe('good')
     expect(gradeMoveByEval({ povBefore: -300, povAfter: -900, offeredGain: 330 })).not.toBe('brilliant')
+    expect(gradeMoveByEval({ povBefore: -700, povAfter: -450, offeredGain: 330 })).toBe('good')
   })
 
   it('a forced escape from check is never brilliant (review: fork with check)', () => {
