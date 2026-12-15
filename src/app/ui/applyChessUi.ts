@@ -31,7 +31,8 @@ function syncIdleInstrumentHeader(rtDom: MountRuntime['dom']): void {
     isDomHidden(rtDom.aiFlavorEl) &&
     isDomHidden(rtDom.tacticalPulseEl) &&
     isDomHidden(rtDom.recoveryControls)
-  header.classList.toggle('hidden', idle)
+  const steady = header.classList.contains('instrument-header--steady')
+  header.classList.toggle('hidden', idle && !steady)
 }
 
 export function applyChessUi(
@@ -122,6 +123,13 @@ export function applyChessUi(
     dom.boardStatus.textContent = calibrationComplete ? 'Proof sealed.' : p.status
     dom.boardStatus.classList.toggle('status-pill--check', p.inCheck)
     dom.boardStatus.classList.remove('status-pill--thinking', 'status-pill--win', 'status-pill--loss', 'status-pill--draw')
+  }
+  /* Live rival game: the header keeps its rows laid out (hidden ones only go
+     invisible), so the board stops jumping ~40px on every move as the
+     Thinking pill, dossier and pulse lines come and go (playtest, phone). */
+  const header = dom.boardStatus.closest('.instrument-header')
+  if (header instanceof HTMLElement) {
+    header.classList.toggle('instrument-header--steady', Boolean(p.aiPersona) && !p.matchOutcome)
   }
   dom.boardStatus.classList.toggle('hidden', hideRoutinePill)
   dom.boardStatus.parentElement?.classList.toggle('hidden', hideRoutinePill)
