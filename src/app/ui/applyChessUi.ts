@@ -264,7 +264,9 @@ export function applyChessUi(
 
   /* Check square highlight */
   const b = flowRef?.board
-  if (b && p.inCheck && !p.aiThinking) {
+  /* The mated king keeps its crimson ring on the final board, so the player
+     can see what ended the game (inCheck is off once the scene is terminal). */
+  if (b && ((p.inCheck && !p.aiThinking) || p.chess.isCheckmate())) {
     const k = p.chess.findPiece({ type: 'k', color: p.chess.turn() })
     b.setCheckSquare(k[0] ?? null)
   } else {

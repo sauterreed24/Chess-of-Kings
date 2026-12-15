@@ -23,10 +23,23 @@ describe('lossRecoveryMentorLine', () => {
       sceneTendencies: baseTendencies,
       blunderCount: 2,
       mistakeCount: 0,
-      moveCount: 30,
+      moveCount: 90,
     })
-    expect(s).toContain('endgame frayed after 30 ply')
+    expect(s).toContain('endgame frayed after 45 moves')
     expect(s).toContain('Choose one proof')
+  })
+
+  it('never calls a short loss an endgame (playtest: 19-move miniature)', () => {
+    const s = lossRecoveryMentorLine({
+      lossStreakVsOpponent: 0,
+      sceneTendencies: baseTendencies,
+      blunderCount: 2,
+      mistakeCount: 0,
+      moveCount: 38,
+    })
+    expect(s).not.toContain('endgame')
+    expect(s).not.toContain('ply')
+    expect(s).toContain('by move 19')
   })
 
   it('responds to flank-heavy games', () => {

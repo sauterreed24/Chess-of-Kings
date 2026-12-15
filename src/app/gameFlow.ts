@@ -2046,6 +2046,19 @@ export class GameFlow {
       this.chess.isGameOver() ||
       (this.mode === 'puzzle' && this.puzzleSolved())
     ) {
+      /* Only a win advances a match scene: after a loss or draw there is no
+         Advance to wait for (playtest: novices waited for one). */
+      const outcome = this.computeMatchOutcome()
+      if (outcome === 'loss') {
+        return this.mode === 'duel'
+          ? 'Duel lost. Run it back or pick a rival from the verdict sheet.'
+          : 'Match lost — only a win advances. Run it back from the verdict sheet.'
+      }
+      if (outcome === 'draw') {
+        return this.mode === 'duel'
+          ? 'Duel drawn. Run it back from the verdict sheet.'
+          : 'Drawn — only a win advances. Run it back from the verdict sheet.'
+      }
       return 'Proof sealed. Continue when Advance appears.'
     }
     if (this.aiThinking) {

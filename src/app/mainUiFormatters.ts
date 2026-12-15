@@ -335,10 +335,17 @@ export function performanceDeltaLines(history: MatchHistoryEntry[], latest: Matc
 
   const avgPrevMoves = prev.reduce((a, h) => a + h.moves, 0) / prev.length
   const moveDelta = latest.moves - avgPrevMoves
-  if (moveDelta <= -3) {
-    lines.push(`Converted faster: ${Math.abs(moveDelta).toFixed(1)} fewer ply than your rival baseline.`)
+  /* Speed only means "converted" after a win; a quicker loss is not progress. */
+  const won = latest.outcome === 'win'
+  const fullMoves = (ply: number) => (Math.abs(ply) / 2).toFixed(1)
+  if (moveDelta <= -3 && won) {
+    lines.push(`Converted faster: ${fullMoves(moveDelta)} fewer moves than your earlier games with this rival.`)
+  } else if (moveDelta <= -3) {
+    lines.push(`Fell faster: ${fullMoves(moveDelta)} fewer moves than before. Slow down after each rival reply.`)
+  } else if (moveDelta >= 3 && won) {
+    lines.push(`Fight ran long: ${fullMoves(moveDelta)} extra moves. Seek earlier trades or a cleaner file.`)
   } else if (moveDelta >= 3) {
-    lines.push(`Fight ran long: ${moveDelta.toFixed(1)} extra ply. Seek earlier trades or a cleaner file.`)
+    lines.push(`Held out longer: ${fullMoves(moveDelta)} more moves than before.`)
   } else {
     lines.push('Tempo held steady against this rival.')
   }

@@ -18,8 +18,14 @@ export function lossRecoveryMentorLine(input: LossTipInput): string {
   if (blunderCount >= 4) {
     return `Mentor Insight: ${blunderCount} blunders decided the file. Before moving, name checks, captures, and the loose defender.`
   }
-  if (blunderCount >= 2 && moveCount > 22) {
-    return `Mentor Insight: the endgame frayed after ${moveCount} ply. Choose one proof: king march, active piece, or passed pawn.`
+  /* moveCount is in plies; only a game that truly reached the endgame zone
+     (40+ moves each) gets endgame advice (playtest: a 19-move loss was told
+     its "endgame frayed"). */
+  if (blunderCount >= 2 && moveCount >= 80) {
+    return `Mentor Insight: the endgame frayed after ${Math.ceil(moveCount / 2)} moves. Choose one proof: king march, active piece, or passed pawn.`
+  }
+  if (blunderCount >= 2) {
+    return `Mentor Insight: ${blunderCount} blunders by move ${Math.ceil(moveCount / 2)} decided it. Before each move, ask what the rival can capture next.`
   }
   if (sceneTendencies.flankPawnPushes >= 5) {
     return 'Mentor Insight: the wings outran the center. Claim d/e control or open a file before another edge pawn.'
