@@ -43,6 +43,11 @@ export type SfxEvent =
   | 'castle'
   | 'promotion'
   | 'unlock'
+  /* Outcome stings (session 7 playtest: wins, losses and solved proofs were silent). */
+  | 'victory'
+  | 'defeat'
+  | 'solved'
+  | 'slip'
 
 export interface SfxController {
   /** True when SFX are user-enabled. */
@@ -167,20 +172,33 @@ export function createSfxController(opts: SfxControllerOptions): SfxController {
         castle: { freq: 240, dur: 0.09, type: 'square' },
         promotion: { freq: 540, dur: 0.11, type: 'triangle' },
         unlock: { freq: 600, dur: 0.16, type: 'triangle' },
+        victory: { freq: 392, dur: 0.16, type: 'triangle' },
+        defeat: { freq: 330, dur: 0.2, type: 'sine' },
+        solved: { freq: 523, dur: 0.12, type: 'triangle' },
+        slip: { freq: 196, dur: 0.12, type: 'sine' },
+      }
+      /* Short phrases: notes after the first, as [Hz, start offset s, duration s]. */
+      const tails: Partial<Record<SfxEvent, Array<[number, number, number]>>> = {
+        victory: [[494, 0.13, 0.14], [587, 0.26, 0.3]],
+        defeat: [[262, 0.2, 0.34]],
+        solved: [[659, 0.1, 0.2]],
       }
       const cue = cues[event]
+      const notes: Array<[number, number, number]> = [[cue.freq, 0, cue.dur], ...(tails[event] ?? [])]
       const now = c.currentTime
-      const osc = c.createOscillator()
-      const gain = c.createGain()
-      osc.type = cue.type
-      osc.frequency.setValueAtTime(cue.freq, now)
-      gain.gain.setValueAtTime(0.0001, now)
-      gain.gain.exponentialRampToValueAtTime(peak, now + 0.008)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + cue.dur)
-      osc.connect(gain)
-      gain.connect(c.destination)
-      osc.start(now)
-      osc.stop(now + cue.dur + 0.015)
+      for (const [freq, at, dur] of notes) {
+        const osc = c.createOscillator()
+        const gain = c.createGain()
+        osc.type = cue.type
+        osc.frequency.setValueAtTime(freq, now + at)
+        gain.gain.setValueAtTime(0.0001, now + at)
+        gain.gain.exponentialRampToValueAtTime(peak, now + at + 0.008)
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + at + dur)
+        osc.connect(gain)
+        gain.connect(c.destination)
+        osc.start(now + at)
+        osc.stop(now + at + dur + 0.015)
+      }
     },
   }
 }

@@ -335,6 +335,7 @@ export function applyChessUi(
             : ANNOUNCE_TEMPLATES.matchDraw
       /* One message: a second say() in the same render replaces the first. */
       const why = resigned ? 'The rival resigns. ' : ''
+      sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
       spokenMove = ''
     }
@@ -349,12 +350,14 @@ export function applyChessUi(
     const key = `sealed|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
       play.announcedOutcomeKey = key
+      sfx.playEventSfx('solved')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${ANNOUNCE_TEMPLATES.proofSealed}`)
       spokenMove = ''
     }
   } else {
     if (play.announcedOutcomeKey) play.announcedOutcomeKey = ''
     if (justSlipped) {
+      sfx.playEventSfx('slip')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${p.boardGuide}`)
       spokenMove = ''
     }
