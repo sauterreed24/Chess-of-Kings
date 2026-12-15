@@ -4046,69 +4046,26 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
 }
 .confirm-dialog__actions :is(.primary,.ghost) { min-height: 2.75rem; }
 
-/* Live rival game (applyChessUi): rows keep their space while hidden, and
-   variable text is held to a fixed number of lines, so the board below
-   never moves between plies. */
-/* The Thinking/Check pill leaves the layout (it stays a live region for
-   screen readers): the dossier line already says "… is reading the board",
-   and check is ringed on the board and spelled out in the guide. */
-.instrument-header--steady .status-pill-wrap,
-.instrument-header--steady .status-pill-wrap.hidden {
-  display: block !important;
-  position: absolute !important;
-  width: 1px; height: 1px; min-height: 0;
-  overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
-  white-space: nowrap; margin: -1px; padding: 0; border: 0;
-}
-.instrument-header--steady #board-status.hidden { display: inline !important; }
-.instrument-header--steady .ai-persona,
-.instrument-header--steady .ai-persona.hidden {
-  display: block !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.instrument-header--steady .ai-persona.hidden,
-.instrument-header--steady .tactical-pulse.hidden,
-.instrument-header--steady .ai-flavor.hidden {
-  visibility: hidden;
-}
-.instrument-header--steady .tactical-pulse,
-.instrument-header--steady .tactical-pulse.hidden,
-.instrument-header--steady .ai-flavor,
-.instrument-header--steady .ai-flavor.hidden {
+/* Live rival game (applyChessUi): rows keep their space while hidden and text
+   keeps a fixed number of lines, so the board never moves between plies. The
+   Thinking/Check pill becomes .sr-only there (still a live region): the dossier
+   says "is reading the board", check is ringed on the board and in the guide. */
+.instrument-header--steady :is(.ai-persona, .ai-flavor, .tactical-pulse) {
   display: -webkit-box !important;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-clamp: 2;
   overflow: hidden;
-  box-sizing: border-box;
 }
-.instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; line-clamp: 3; }
-.instrument-header--steady .tactical-pulse { min-height: calc(2 * 1.35 * 0.72rem + 0.68rem); line-height: 1.35; }
-.instrument-header--steady .ai-flavor { min-height: calc(2 * 1.35 * 0.78rem); }
-/* The guide line alternates between one and two lines ("Opponent calculating…"
-   vs "Select piece…"): keep two lines' room during a live rival game. */
-.instrument-header--steady ~ .board-guide { min-height: calc(2em * 1.4); }
-/* Captured pieces stay on one line (a second line pushed the board down
-   mid-game); long rows overlap a little instead of wrapping. */
-.captured-row { flex-wrap: nowrap; overflow: hidden; min-height: calc(2rem + 0.3rem); box-sizing: border-box; }
-.captured-row:has(> .cap-piece:nth-child(9)) > .cap-piece + .cap-piece { margin-left: -0.32rem; }
-.captured-row:has(> .cap-piece:nth-child(12)) > .cap-piece + .cap-piece { margin-left: -0.9rem; }
+.instrument-header--steady :is(.ai-persona, .ai-flavor, .tactical-pulse).hidden { visibility: hidden; }
+.instrument-header--steady .ai-persona { -webkit-line-clamp: 1; }
+.instrument-header--steady .ai-flavor { min-height: 2.1rem; }
+.instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; min-height: 2.6rem; line-height: 1.35; }
+.instrument-header--steady ~ .board-guide { min-height: 2.8em; }
+/* Captured pieces stay on one line, overlapping when many. */
+.captured-row { flex-wrap: nowrap; overflow: hidden; min-height: 2.3rem; }
+.captured-row:has(> :nth-child(9)) > * + * { margin-left: -0.32rem; }
+.captured-row:has(> :nth-child(12)) > * + * { margin-left: -0.9rem; }
 /* Verdict sheet says who won at a glance. */
-.reward-hero--win .section-heading,
-.reward-hero--loss .section-heading,
-.reward-hero--draw .section-heading {
-  font-size: 1.02rem;
-  letter-spacing: 0.14em;
-  margin-bottom: 0.35rem;
-}
+.reward-hero[class*='--'] .section-heading { font-size: 1.02rem; letter-spacing: 0.14em; }
 .reward-hero--win .section-heading { color: var(--gold-bright); }
 .reward-hero--loss .section-heading { color: #e6a598; }
-.reward-hero--loss .reward-hero__sigil {
-  color: #e6a598;
-  border-color: rgba(200, 110, 96, 0.55);
-  background: radial-gradient(circle, rgba(170, 70, 58, 0.3), rgba(0, 0, 0, 0.26));
-  box-shadow: 0 0 30px rgba(170, 70, 58, 0.22);
-}
-.reward-hero--draw .section-heading { color: var(--ivory); }

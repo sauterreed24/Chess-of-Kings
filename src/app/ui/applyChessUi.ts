@@ -126,10 +126,13 @@ export function applyChessUi(
   }
   /* Live rival game: the header keeps its rows laid out (hidden ones only go
      invisible), so the board stops jumping ~40px on every move as the
-     Thinking pill, dossier and pulse lines come and go (playtest, phone). */
+     Thinking pill, dossier and pulse lines come and go (playtest, phone).
+     The pill turns screen-reader-only there; it stays a live region. */
   const header = dom.boardStatus.closest('.instrument-header')
   if (header instanceof HTMLElement) {
-    header.classList.toggle('instrument-header--steady', Boolean(p.aiPersona) && !p.matchOutcome)
+    const steady = Boolean(p.aiPersona) && !p.matchOutcome
+    header.classList.toggle('instrument-header--steady', steady)
+    dom.boardStatus.parentElement?.classList.toggle('sr-only', steady)
   }
   dom.boardStatus.classList.toggle('hidden', hideRoutinePill)
   dom.boardStatus.parentElement?.classList.toggle('hidden', hideRoutinePill)
