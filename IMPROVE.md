@@ -53,7 +53,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
 | C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
-| C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 95 (tune; pre-review code) — HOLDOUT_C13 |
+| C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122 (deep judge: 1 of 13 / 1 of 21 sampled already lost, 0 / 2 cost ≥ 1 pawn) |
 | C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390) | 0 px | 62 px | **0 / 0 / 0 px** |
 
 Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
@@ -63,6 +63,9 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 ## Backlog (top first)
 0. **Kallistos wall** (C1 = 1 on tune since Pass 155's engine fix): check holdout, then a relief
    step or profile trim as a trial.
+0c. **Holdout unfinished 8/297** (6 skilled vs Iota hit 300 plies): replay `eval/out/s7-final-holdout`
+   records; likely Pass 155's search change (tune play is identical with and without session 7's
+   code). Fix in resignation/draw handling, not by raising the cap.
 0b. Playtest leftovers (verified real, not yet fixed, session 7): story text clipped in a nested
    scroll box and Advance skips the unread part; disabled "Prove" looks like the primary button;
    "Recovered Session / Restore Stable" strip on any reload (jargon, one-tap wipe, no confirm);
@@ -158,13 +161,15 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 | Trial | Switch | What changes | Measured off → on (corrected clock, tune) |
 |---|---|---|---|
 | full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator numbers identical on and off (s4-fullstrength-tune). Compare: does the seal make you want to replay a beaten rival? |
-| rival-voice | `?try=rival-voice` | The rival speaks mid-game in their own lines when, across your move and their reply, material swings a minor piece+ (or you blunder); ≤ 1 line per 6 plies, no repeats. Text only. | TRIAL_NUMBERS Compare: does the rival feel alive, or is it noise? |
+| rival-voice | `?try=rival-voice` | The rival speaks mid-game in their own lines when, across your move and their reply, material swings a minor piece+ (or you blunder); ≤ 1 line per 6 plies, no repeats. Text only. | Off → on, quick tune (`s7-quick-off-tune` vs `s7-rivalvoice-tune`): every check identical (text only). Compare: does the rival feel alive, or is it noise? |
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
 - None open.
 
 ## Checks for me (need a human or a real device)
+- Session 7: do the victory/defeat/solved/slip sound cues feel right (volume, length)? Does the
+  steady board header look right on your phone (reserved space above the board)?
 - Recap: does the "Study this" line feel right after a loss? Does the lesson appearing a moment
   after the sheet opens look fine on your phone?
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
@@ -189,7 +194,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   (v0.5.147 had 2 B of headroom).
 - Review (fresh agents, code + live UI + harness): 11 real findings, all fixed (see commit
   "independent-review findings") incl. C13 now also judged by the deep engine and C14 verifying
-  every move. Game checks after all changes: FINAL_GAME_CHECKS.
+  every move. Game checks after all changes: tune identical to baseline on every
+  check (bot play unchanged); holdout walls 0, skill gap 0.72, ramp 0.50, comebacks 0.21, C10
+  0.98/0.91/1, C11 0.97/0.82, 0.72, 0.02, **unfinished 8/297** (6 = skilled vs Iota at the 300-ply
+  cap; last holdout, session 4 before Pass 155's engine fix, had 2). No old-code holdout this
+  session, so the cause is unconfirmed (see Backlog 0c).
 - Process: (1) first eval chain was killed by my own pkill pattern and the restarted chain died
   with its shell — launch long evals with the tool's background mode, not `&`. (2) Bundle budget
   was found only at quality:gate — run `node scripts/report-bundle-gzip.mjs` after the first UI

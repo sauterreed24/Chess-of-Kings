@@ -47,7 +47,7 @@
     "target": "median club match 40-140 plies"
    },
    "praise": {
-    "brilliant": 95,
+    "brilliant": 92,
     "perHundredMoves": 0.9,
     "inLostPositions": 0,
     "lostExamples": [],
@@ -57,7 +57,7 @@
     "aiWaitP50": 436,
     "aiWaitP95": 1537,
     "aiWaitMax": 2277,
-    "inputLatencyRealP95": 44.2,
+    "inputLatencyRealP95": 28.9,
     "target": "aiWait p95 <= 2000 virtual ms"
    },
    "recapTruth": {
@@ -74,7 +74,7 @@
     "mistakePrecision": 0.84,
     "recall": 0.87,
     "falseAlarm": 0.01,
-    "brilliantCostly": 0.14,
+    "brilliantCostly": 0,
     "counts": {
      "blunder": 74,
      "blunderTrue": 68,
@@ -84,8 +84,9 @@
      "bigMarked": 54,
      "quiet": 515,
      "quietMarked": 7,
-     "brilliant": 7,
-     "brilliantCostly": 1
+     "brilliant": 13,
+     "brilliantCostly": 0,
+     "brilliantLostDeep": 1
     },
     "target": "precision >= 0.80, recall >= 0.55, false alarms <= 0.03"
    },
