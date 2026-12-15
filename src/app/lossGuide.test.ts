@@ -34,7 +34,7 @@ describe('board guide at the end of a match', () => {
     const flow = matchFlow()
     expect(flow.playerColor).toBe('w')
     flow.chess.load('rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3')
-    expect(guide(flow)).toMatch(/Match lost — only a win advances/)
+    expect(guide(flow)).toMatch(/Match lost — only a win advances\. Run it back/)
     expect(guide(flow)).not.toMatch(/Advance appears/)
   })
   it('after a win, still says Advance appears', () => {

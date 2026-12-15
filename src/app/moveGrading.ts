@@ -30,6 +30,9 @@ export interface MoveGradeInput {
    * material the move itself offers counts toward 'brilliant'.
    */
   offeredBefore?: number
+  /** The mover was in check: a forced escape is never a sacrifice (a fork with
+      check leaves the forked piece hanging after any king move). */
+  inCheckBefore?: boolean
 }
 
 /** Still clearly winning after the move: soften harsh labels. */
@@ -62,6 +65,7 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
      move before mate). */
   if (
     quality === 'good' &&
+    !input.inCheckBefore &&
     input.offeredGain - (input.offeredBefore ?? 0) >= SACRIFICE_GAIN_CP &&
     input.povBefore < BRILLIANT_CEILING_CP &&
     input.povBefore > -BRILLIANT_CEILING_CP &&

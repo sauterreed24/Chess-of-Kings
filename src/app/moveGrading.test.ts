@@ -30,6 +30,10 @@ describe('gradeMoveByEval', () => {
     expect(gradeMoveByEval({ povBefore: -300, povAfter: -900, offeredGain: 330 })).not.toBe('brilliant')
   })
 
+  it('a forced escape from check is never brilliant (review: fork with check)', () => {
+    expect(gradeMoveByEval({ povBefore: 70, povAfter: 80, offeredGain: 500, inCheckBefore: true })).toBe('good')
+  })
+
   it('material that was already hanging is not a sacrifice', () => {
     expect(gradeMoveByEval({ povBefore: 40, povAfter: 35, offeredGain: 330, offeredBefore: 330 })).toBe('good')
     expect(gradeMoveByEval({ povBefore: 40, povAfter: 35, offeredGain: 400, offeredBefore: 330 })).toBe('good')

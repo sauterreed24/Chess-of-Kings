@@ -4061,10 +4061,12 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
 .instrument-header--steady .ai-flavor { min-height: 2.1rem; }
 .instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; min-height: 2.6rem; line-height: 1.35; }
 .instrument-header--steady ~ .board-guide { min-height: 2.8em; }
-/* Captured pieces stay on one line, overlapping when many. */
-.captured-row { flex-wrap: nowrap; overflow: hidden; min-height: 2.3rem; }
-.captured-row:has(> :nth-child(9)) > * + * { margin-left: -0.32rem; }
-.captured-row:has(> :nth-child(12)) > * + * { margin-left: -0.9rem; }
+@media (max-width: 380px) { .instrument-header--steady ~ .board-guide { min-height: 4.2em; } }
+/* Captured pieces stay on one line in a live game; glyphs shrink only when the
+   row is actually full. */
+.captured-row { flex-wrap: nowrap; overflow: hidden; }
+.captured-row > .cap-piece { flex-shrink: 1; min-width: 0; }
+.instrument-header--steady ~ .board-stage .captured-row { min-height: 2.3rem; }
 /* Verdict sheet says who won at a glance. */
 .reward-hero[class*='--'] .section-heading { font-size: 1.02rem; letter-spacing: 0.14em; }
 .reward-hero--win .section-heading { color: var(--gold-bright); }

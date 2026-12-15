@@ -86,10 +86,11 @@ describe('findHangingPiece', () => {
 describe('hangingBeforeMove', () => {
   it('measures material already en prise with the mover to play', () => {
     /* White to move; the white knight on e5 is attacked by the d6 pawn and undefended. */
-    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1')).toBeGreaterThanOrEqual(160)
-    expect(hangingBeforeMove('4k3/8/8/8/8/8/8/4K3 w - - 0 1')).toBe(0)
+    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1')?.oppGain).toBeGreaterThanOrEqual(160)
+    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1')?.square).toBe('e5')
+    expect(hangingBeforeMove('4k3/8/8/8/8/8/8/4K3 w - - 0 1')).toBeNull()
   })
-  it('is 0 when the mover is in check (no pass exists)', () => {
-    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/r3K3 w - - 0 1')).toBe(0)
+  it('is null when the mover is in check (no pass exists)', () => {
+    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/r3K3 w - - 0 1')).toBeNull()
   })
 })

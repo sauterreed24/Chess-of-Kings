@@ -242,6 +242,8 @@ describe('mainUiFormatters', () => {
     const lines = performanceDeltaLines([prev, latest], latest)
     expect(lines.join(' ')).not.toContain('Converted')
     expect(lines[0]).toContain('Fell faster: 20.0 fewer moves')
+    const draw = performanceDeltaLines([prev, { ...latest, outcome: 'draw' }], { ...latest, outcome: 'draw' })
+    expect(draw[0]).toBe('Tempo held steady against this rival.')
   })
 
   it('keeps threat and goal visible and folds the deeper brief', () => {
