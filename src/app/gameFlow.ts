@@ -17,6 +17,7 @@ import {
   reliefLossStreak,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
+import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
@@ -1967,7 +1968,8 @@ export class GameFlow {
       this.isBareKingLockmate() ||
       this.isDominanceSealedStalemate() ||
       this.chess.isStalemate() ||
-      this.chess.isInsufficientMaterial()
+      this.chess.isInsufficientMaterial() ||
+      isDeadDrawFen(this.chess.fen())
     )
   }
 
@@ -1991,6 +1993,7 @@ export class GameFlow {
       return this.chess.turn() !== this.playerColor ? 'win' : 'loss'
     }
     if (this.chess.isInsufficientMaterial() || this.chess.isStalemate()) return 'draw'
+    if (isDeadDrawFen(this.chess.fen())) return 'draw'
     return null
   }
 
@@ -2005,6 +2008,7 @@ export class GameFlow {
     if (this.mode === 'match' || this.mode === 'duel') {
       if (this.chess.isInsufficientMaterial()) return 'Stalemate — insufficient force to mate.'
       if (this.chess.isStalemate()) return 'Stalemate — a dead lock.'
+      if (isDeadDrawFen(this.chess.fen())) return 'Dead draw — ten quiet moves, and neither side has the force to win.'
       if (this.chess.isDraw()) return 'No move cap — continue until mate, resignation, or dead draw.'
     }
     if (this.mode === 'puzzle' || this.mode === 'calibration') {
@@ -2170,6 +2174,8 @@ export class GameFlow {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (this.aiThinking) return
+    /* A finished match is closed even when legal moves remain (a dead draw). */
+    if ((this.mode === 'match' || this.mode === 'duel') && this.isTerminalMatchPosition()) return
 
     const piece = this.chess.get(from)
     if (!piece) return
