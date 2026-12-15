@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Chess } from 'chess.js'
-import { findHangingPiece, hangingCoachTip } from './hangingInsight'
+import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
 
 describe('findHangingPiece', () => {
   it('flags an undefended minor piece left en prise', () => {
@@ -80,5 +80,16 @@ describe('findHangingPiece', () => {
     expect(t!.square).toBe('d4')
     expect(t!.pieceType).toBe('b')
     expect(t!.oppGain).toBeGreaterThanOrEqual(300)
+  })
+})
+
+describe('hangingBeforeMove', () => {
+  it('measures material already en prise with the mover to play', () => {
+    /* White to move; the white knight on e5 is attacked by the d6 pawn and undefended. */
+    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1')).toBeGreaterThanOrEqual(160)
+    expect(hangingBeforeMove('4k3/8/8/8/8/8/8/4K3 w - - 0 1')).toBe(0)
+  })
+  it('is 0 when the mover is in check (no pass exists)', () => {
+    expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/r3K3 w - - 0 1')).toBe(0)
   })
 })

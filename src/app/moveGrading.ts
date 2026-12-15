@@ -24,6 +24,12 @@ export interface MoveGradeInput {
    * sacrifice → 'brilliant' upgrade.
    */
   offeredGain: number
+  /**
+   * Material that was already en prise before the move (same measure,
+   * as if the opponent were to move in the starting position). Only the
+   * material the move itself offers counts toward 'brilliant'.
+   */
+  offeredBefore?: number
 }
 
 /** Still clearly winning after the move: soften harsh labels. */
@@ -50,10 +56,16 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
 
   /* Sound sacrifice: near-best by the engine while offering real
      material — the move static grading used to punish hardest. */
+  /* Never praise a move in a position that is already lost: there every
+     move "loses nothing" against an engine that has given up, and a piece
+     that was hanging already is not a sacrifice (playtest: "Kd1!!" one
+     move before mate). */
   if (
     quality === 'good' &&
-    input.offeredGain >= SACRIFICE_GAIN_CP &&
-    input.povBefore < BRILLIANT_CEILING_CP
+    input.offeredGain - (input.offeredBefore ?? 0) >= SACRIFICE_GAIN_CP &&
+    input.povBefore < BRILLIANT_CEILING_CP &&
+    input.povBefore > -BRILLIANT_CEILING_CP &&
+    input.povAfter > -BRILLIANT_CEILING_CP
   ) {
     quality = 'brilliant'
   }

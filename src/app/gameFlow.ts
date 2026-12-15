@@ -101,7 +101,7 @@ import {
   updateRivalCalibrationRating,
 } from './duel/rivalCalibration'
 import { moveInsightFor, type MoveInsightMode } from './moveInsight'
-import { findHangingPiece, hangingCoachTip } from './hangingInsight'
+import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
 import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, type SnapshotRecoveryState } from './persistence/snapshotReplay'
 import {
   SnapshotManager,
@@ -2179,6 +2179,7 @@ export class GameFlow {
        cache hit from the last UI emit). */
     const gradedMode = this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'duel'
     const whiteEvalBefore = gradedMode ? this.evalScoreForUi(this.chess.fen()) : 0
+    const offeredBefore = gradedMode ? hangingBeforeMove(this.chess.fen()) : 0
 
     const last = this.chess.move({ from, to, promotion: promotion ?? match.promotion })
     if (!last) {
@@ -2222,6 +2223,7 @@ export class GameFlow {
         povBefore: sign * whiteEvalBefore,
         povAfter: sign * whiteEvalAfter,
         offeredGain: threat?.oppGain ?? 0,
+        offeredBefore,
       })
       this.sanQuality.push(quality)
       playerQuality = quality
