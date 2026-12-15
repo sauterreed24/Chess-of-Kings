@@ -76,13 +76,14 @@ describe('a dead draw ends the match', () => {
     expect(flow.chess.history().length).toBe(4) /* the board is closed */
   })
 
-  it('a lone king against a rook plays on: that mate is the player to finish', async () => {
+  it('a lone king against a rook is never a dead draw: the rival resigns instead', async () => {
     const { flow, last } = setup('8/k7/8/4K3/8/1R6/8/8 w - - 60 120')
     for (const [from, to] of QUIET) {
+      if (last().matchOutcome) break
       flow.tryPlayerMove(from as never, to as never)
       await vi.advanceTimersByTimeAsync(3000)
     }
-    expect(last().matchOutcome).toBeNull()
-    expect(flow.chess.history().length).toBe(6)
+    expect(last().matchOutcome).toBe('win')
+    expect(last().status).toMatch(/^Resigned/)
   })
 })

@@ -5,6 +5,7 @@ import type { ProfileMoveOptions } from '../chess/ai'
 import { resetAiGameContext } from '../chess/aiAsync'
 import {
   RESIGN_CONFIRM_NODES,
+  loneKingFacingMajor,
   materialBalanceFromFen,
   piecesFromFen,
   rivalShouldResign,
@@ -1950,8 +1951,9 @@ export class GameFlow {
     const fen = this.chess.fen()
     const positions = [...this.history.slice(0, -1), fen].filter((f) => f.split(' ')[1] === rival)
     const rivalToMoveMaterial = positions.map((f) => materialBalanceFromFen(f, rival))
+    const rivalLoneKingVsMajor = positions.map((f) => loneKingFacingMajor(f, rival))
     const piecesExcludingKings = piecesFromFen(fen)
-    const cheap = { rivalToMoveMaterial, piecesExcludingKings, confirmEvalCp: -Infinity }
+    const cheap = { rivalToMoveMaterial, rivalLoneKingVsMajor, piecesExcludingKings, confirmEvalCp: -Infinity }
     if (!rivalShouldResign(cheap)) return false
     const confirm = searchFen(fen, { targetNodes: RESIGN_CONFIRM_NODES, maxTimeMs: 60_000 })
     if (!rivalShouldResign({ ...cheap, confirmEvalCp: confirm.score })) return false
