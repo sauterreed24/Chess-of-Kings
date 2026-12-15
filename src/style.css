@@ -4084,6 +4084,7 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
   overflow: hidden;
   box-sizing: border-box;
 }
+.instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; line-clamp: 3; }
 .instrument-header--steady .tactical-pulse { min-height: calc(2 * 1.35 * 0.72rem + 0.68rem); line-height: 1.35; }
 .instrument-header--steady .ai-flavor { min-height: calc(2 * 1.35 * 0.78rem); }
 /* The guide line alternates between one and two lines ("Opponent calculating…"

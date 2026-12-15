@@ -88,6 +88,7 @@ import {
 import type { LadderRating } from '../types'
 import { lossRecoveryMentorLine } from '../game/trainingTips'
 import { getRivalProfile, inferRivalIdFromSceneId, postGameTalkLine, selectTalkLine } from '../data/rivals'
+import { rivalVoiceLine } from './rivalVoice'
 import {
   DEFAULT_MATCH_AIM,
   MATCH_AIM_PLY_LIMIT,
@@ -2311,6 +2312,7 @@ export class GameFlow {
     this.lastAiMoveKey = moveKey(result)
     this.board?.draw(this.chess, result, drawPick)
     this.lastTacticalPulse = `${this.duelSession?.roster.opponentName ?? this.matchScene?.opponentName ?? 'Archive'} reply: ${result.san}`
+    if (this.trials.has('rival-voice')) this.speakRivalVoice(result)
     /* A "your knight on d8 can be won" threat warning is about the rival's
        immediate reply; once they have moved (often capturing the very piece
        it named) it is stale, so clear it. General move insight is kept — the
@@ -2321,6 +2323,40 @@ export class GameFlow {
       this.lastCoachTipIsThreat = false
     }
     return result
+  }
+
+  /** Trial rival-voice: a line in the rival's own voice replaces the bare reply pulse. */
+  private rivalVoiceUsed = new Set<string>()
+  private rivalVoiceLastPly = -Infinity
+  private speakRivalVoice(reply: Move): void {
+    if (this.mode !== 'match' && this.mode !== 'duel') return
+    const ply = this.sanLog.length
+    /* A new game, retry, reset or take back starts the voice afresh. */
+    if (ply < this.rivalVoiceLastPly) {
+      this.rivalVoiceUsed.clear()
+      this.rivalVoiceLastPly = -Infinity
+    }
+    const rivalId =
+      this.mode === 'duel'
+        ? (this.duelSession?.roster.opponentId ?? '')
+        : (inferRivalIdFromSceneId(this.matchScene?.id ?? '') ?? '')
+    const profile = getRivalProfile(rivalId)
+    if (!profile) return
+    const verbose = this.chess.history({ verbose: true })
+    const line = rivalVoiceLine({
+      profile,
+      rivalMove: reply,
+      playerMove: verbose.length >= 2 ? verbose[verbose.length - 2]! : null,
+      playerQuality: this.sanQuality[ply - 2] ?? null,
+      ply,
+      lastSpokenPly: this.rivalVoiceLastPly,
+      used: this.rivalVoiceUsed,
+    })
+    if (!line) return
+    this.rivalVoiceUsed.add(line)
+    this.rivalVoiceLastPly = ply
+    const name = this.duelSession?.roster.opponentName ?? this.matchScene?.opponentName ?? 'Archive'
+    this.lastTacticalPulse = `${name} (${reply.san}): “${line}”`
   }
 
   private profileMoveOpts(profile?: { id: string }): ProfileMoveOptions {
