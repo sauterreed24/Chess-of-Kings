@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.147)
+## What's new in this release (v0.5.148)
+
+**Pass 156 — honest feedback and a steady board** — no more `!!` for moves in lost positions, plain text after a loss ("only a win advances — Run it back"), a board that no longer jumps on every move on phones, a verdict sheet that says who won and whose Advance button advances, short sound cues for wins, losses and puzzles, and an off-by-default trial where rivals speak mid-game (`?try=rival-voice`). See [`docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md`](docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md).
+
+## Previous release (v0.5.147)
 
 **Pass 155 — full-codebase bug & regression elimination sweep** — 17 verified fixes across the engine, Duel Archive, keyboard/modal accessibility, session recovery, and coaching: Crown Engine v2 root aspiration fail-high re-searches, immediate Duel Archive rival unlocks across Chapters V–IX, exact AI profile resolution for all 26 Duel variants, confirm-dialog `Escape` isolation and `<summary>`/modal `Enter`/`Space` guards, preserved rematch state on resumed Duel snapshots, locked terminal reloads for solved puzzles/calibration, win-undo anti-farming guard, clean Duel chrome reset, negative/fractional save clamping, Move Guard & Hint roving-focus fixes, legal-recapture hanging-piece detection, Chronicle Echo autoplay focus stability + step-0 highlight fix, promotion tactical motifs, and desktop-resize `.board-tools` cleanup. See [`docs/PASS155_BUG_REGRESSION_SWEEP.md`](docs/PASS155_BUG_REGRESSION_SWEEP.md).
 

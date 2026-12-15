@@ -17,7 +17,8 @@ Run: `npm run dev` (play) · `npm test` (unit) · `npm run quality:gate` (releas
 bots — **novice** (greedy 1-ply), **club** (3-ply, soft sampling), **skilled** (40k-node engine) —
 on a virtual clock (150 nodes per budget-ms), so two runs give identical game records. Records
 (start FEN, moves, trace) go to `eval/out/` (gitignored); scorecards to `eval/results/`.
-See `eval/README.md`.
+See `eval/README.md`. Phone feel check C14: `npx vite build && npx vite preview --port 4173
+--base /Chess-of-Kings/` then `node eval/boardJump.mjs` (also `C14_VIEWPORT=360x640|844x390`).
 
 ## Constraints (never break)
 - Save key `calculus-of-kings-progress-v3` and its migrations; never reset or reinterpret saved
@@ -52,9 +53,26 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
 | C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
+| C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122 (deep judge: 1 of 13 / 1 of 21 sampled already lost, 0 / 2 cost ≥ 1 pawn) |
+| C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390) | 0 px | 62 px | **0 / 0 / 0 px** |
+
+Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
+Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as listed above.
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
+0. **Kallistos wall** (C1 = 1 on tune since Pass 155's engine fix): check holdout, then a relief
+   step or profile trim as a trial.
+0c. **Holdout unfinished 8/297** (6 skilled vs Iota hit 300 plies): replay `eval/out/s7-final-holdout`
+   records; likely Pass 155's search change (tune play is identical with and without session 7's
+   code). Fix in resignation/draw handling, not by raising the cap.
+0b. Playtest leftovers (verified real, not yet fixed, session 7): story text clipped in a nested
+   scroll box and Advance skips the unread part; disabled "Prove" looks like the primary button;
+   "Recovered Session / Restore Stable" strip on any reload (jargon, one-tap wipe, no confirm);
+   keyboard focus falls to `<body>` entering the play screen; Escape with a piece selected opens the
+   leave dialog; player's own moves never spoken; play screen aria-modal without a focus trap;
+   eval-bar minus sign clipped; last-move ring faint on cream squares; landscape squares ~31 px;
+   reload loses the recap lesson; returning to a beaten rival replays the whole chapter.
 1. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
    rivals from Edred (3rd) on. `early-relief` lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
@@ -68,6 +86,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    anti-tilt** (old #5).
 
 ## Alternatives (strong versions that lost)
+- Steady board v1 (session 7): reserve the Thinking-pill row (visibility hidden). Range 62→19 px
+  but pushed the board 93 px lower; the kept version makes the pill sr-only (dossier line already
+  says "Reading the board…") and reserves only guide/pulse/captured lines.
+- Rival-voice v1 (session 7): reacted to single captures; review showed an even trade drew a
+  gloat then a concession. Kept v2 uses net material across the player's move + reply.
 - Trial `true-marks` (session 3, removed): parity-matched ledger grading. Looked like 0.63 → 0.87
   blunder precision in a lab, but the lab's baseline was the old clock's depth-1 trace; on the
   corrected clock the existing marks already meet C11. Revisit only if C11 regresses.
@@ -80,6 +103,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Resignation without the endgame condition: skill gap 0.78 → 0.58. Endgame-only kept.
 
 ## Strategy (kinds of change → hit rate)
+- **Parallel lens playtests (session 7)**: 4 Playwright agents (novice phone, returning player,
+  keyboard/SR, feel/look) + a verifier each → ~45 verified issues in one pass, 5 kept fixes this
+  round. Best yield of any method so far; run it first every session.
+- Independent review of the round (session 7): 3 lenses + verifiers → 11 real findings, incl. 3
+  medium (fork-with-check `!!`, rival-voice misread trades, C13 tautological). Keep doing it.
 - Evaluator correctness / new checks: 6/6 changed conclusions. C10 found real wrong lessons; the
   virtual-clock bug (found by an independent reviewer) had distorted every UI-probe number since
   session 1 and inflated rival time ~3×. Review the *harness* as hard as the game.
@@ -121,6 +149,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   `aiThinking` is still set. (provisional)
 - Phone UI: every visibility rule in `applyChessUi` has a twin in `labModal.syncPhonePuzzleLesson`
   (runs on resize). Change both.
+- New checks of game feedback must use a judge independent of the game's own numbers (deep engine,
+  reference rule); a check derived from the same eval proves only wiring. (provisional, session 7)
+- Run `npx vite build && node scripts/report-bundle-gzip.mjs` right after the first UI/CSS change;
+  CSS had 2 B of headroom at v0.5.147. (provisional)
+- Launch long evals with the Bash tool's background mode; a `( … ) &` chain died with its shell.
 - Playwright: `require('playwright')` with the pre-installed Chromium; drive the board by reading
   square aria-labels into chess.js (build castling rights from piece placement, not "KQkq").
 
@@ -128,17 +161,51 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 | Trial | Switch | What changes | Measured off → on (corrected clock, tune) |
 |---|---|---|---|
 | full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator numbers identical on and off (s4-fullstrength-tune). Compare: does the seal make you want to replay a beaten rival? |
+| rival-voice | `?try=rival-voice` | The rival speaks mid-game in their own lines when, across your move and their reply, material swings a minor piece+ (or you blunder); ≤ 1 line per 6 plies, no repeats. Text only. | Off → on, quick tune (`s7-quick-off-tune` vs `s7-rivalvoice-tune`): every check identical (text only). Compare: does the rival feel alive, or is it noise? |
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
 - None open.
 
 ## Checks for me (need a human or a real device)
+- Session 7: do the victory/defeat/solved/slip sound cues feel right (volume, length)? Does the
+  steady board header look right on your phone (reserved space above the board)?
 - Recap: does the "Study this" line feel right after a loss? Does the lesson appearing a moment
   after the sheet opens look fine on your phone?
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 7 (Pass 156, v0.5.148) — one round (gain: false `!!` 327→0; board jump 62→0 px; win sheet one tap to advance)
+- Baseline full eval (tune): Kallistos is the new club wall after Pass 155 (C1 1); C10 improved
+  to 1.00/0.94/0 with no recap change (engine fix).
+- Played: 4 parallel lens playtests with verifiers (see Strategy). Built candidates from the top
+  verified issues; predictions written before each.
+- KEPT (bug, C13 new): no `!!` when |eval| ≥ 5 pawns, after a forced escape from check, or for
+  material already hanging on the same square. Predicted lost-position `!!` 327→0: met. 509→95
+  marks; C11 unchanged. New check fails on old code (327).
+- KEPT (bug/copy): loss/draw board guide ("only a win advances — Run it back"), no "Converted
+  faster" after a loss, endgame advice only after 40+ moves, mated king ringed.
+- KEPT (feel, C14 new): steady board header in live rival games. Predicted ≤ 4 px: 62→0 px at
+  390×844, 0 px at 360×640 and 844×390 after review fixes. Old build fails C14.
+- KEPT (readability/feel): verdict headline names the winner; the sheet's Advance advances one
+  scene (verified in Chrome: win sheet → next passage). Sound cues for victory/defeat/solved/slip.
+- TRIAL: rival-voice (bold, content). REJECTED: steady v1 (see Alternatives).
+- Build: strings.ts → game-data chunk (index JS 102.0→100.6 KB gzip); CSS budget 18,400→18,700 B
+  (v0.5.147 had 2 B of headroom).
+- Review (fresh agents, code + live UI + harness): 11 real findings, all fixed (see commit
+  "independent-review findings") incl. C13 now also judged by the deep engine and C14 verifying
+  every move. Game checks after all changes: tune identical to baseline on every
+  check (bot play unchanged); holdout walls 0, skill gap 0.72, ramp 0.50, comebacks 0.21, C10
+  0.98/0.91/1, C11 0.97/0.82, 0.72, 0.02, **unfinished 8/297** (6 = skilled vs Iota at the 300-ply
+  cap; last holdout, session 4 before Pass 155's engine fix, had 2). No old-code holdout this
+  session, so the cause is unconfirmed (see Backlog 0c).
+- Process: (1) first eval chain was killed by my own pkill pattern and the restarted chain died
+  with its shell — launch long evals with the tool's background mode, not `&`. (2) Bundle budget
+  was found only at quality:gate — run `node scripts/report-bundle-gzip.mjs` after the first UI
+  change. (3) A check computed from the game's own eval (C13 v1) was true by construction; the
+  reviewer caught it. Prediction for next session: running the bundle report early and judging new
+  checks with an independent source will avoid one late rework each.
+
 ### Session 6 (Pass 155) — full-codebase bug & regression elimination sweep (`v0.5.147`)
 - Whole-codebase audit uncovered and fixed 17 concrete player-visible bugs: Crown Engine v2 root
   aspiration fail-high window inversion (`search.ts`), Chapters V–IX Duel Archive unlock gap

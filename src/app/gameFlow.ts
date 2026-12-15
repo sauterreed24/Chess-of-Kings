@@ -88,6 +88,7 @@ import {
 import type { LadderRating } from '../types'
 import { lossRecoveryMentorLine } from '../game/trainingTips'
 import { getRivalProfile, inferRivalIdFromSceneId, postGameTalkLine, selectTalkLine } from '../data/rivals'
+import { materialBalance, rivalVoiceLine } from './rivalVoice'
 import {
   DEFAULT_MATCH_AIM,
   MATCH_AIM_PLY_LIMIT,
@@ -101,7 +102,7 @@ import {
   updateRivalCalibrationRating,
 } from './duel/rivalCalibration'
 import { moveInsightFor, type MoveInsightMode } from './moveInsight'
-import { findHangingPiece, hangingCoachTip } from './hangingInsight'
+import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
 import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, type SnapshotRecoveryState } from './persistence/snapshotReplay'
 import {
   SnapshotManager,
@@ -2046,6 +2047,16 @@ export class GameFlow {
       this.chess.isGameOver() ||
       (this.mode === 'puzzle' && this.puzzleSolved())
     ) {
+      /* Only a win advances a match scene: after a loss or draw there is no
+         Advance to wait for (playtest: novices waited for one). */
+      const outcome = this.computeMatchOutcome()
+      if (outcome === 'loss' || outcome === 'draw') {
+        const what = outcome === 'loss' ? 'lost' : 'drawn'
+        if (this.mode === 'duel') return `Duel ${what}. Run it back to play again.`
+        /* Trial full-strength: an earlier win on this scene still advances. */
+        if (this.canAdvance()) return `Match ${what} — your earlier win stands. Advance, or Run it back.`
+        return `Match ${what} — only a win advances. Run it back to try again.`
+      }
       return 'Proof sealed. Continue when Advance appears.'
     }
     if (this.aiThinking) {
@@ -2179,6 +2190,10 @@ export class GameFlow {
        cache hit from the last UI emit). */
     const gradedMode = this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'duel'
     const whiteEvalBefore = gradedMode ? this.evalScoreForUi(this.chess.fen()) : 0
+    /* What already hung before the move, and whether the mover was in check:
+       only material the move itself offers can make it a sacrifice. */
+    const hungBefore = gradedMode ? hangingBeforeMove(this.chess.fen()) : null
+    const inCheckBefore = gradedMode && this.chess.inCheck()
 
     const last = this.chess.move({ from, to, promotion: promotion ?? match.promotion })
     if (!last) {
@@ -2222,6 +2237,10 @@ export class GameFlow {
         povBefore: sign * whiteEvalBefore,
         povAfter: sign * whiteEvalAfter,
         offeredGain: threat?.oppGain ?? 0,
+        /* Counted only when the same square still hangs: a move that saves a
+           hanging rook while offering a knight elsewhere offers the knight. */
+        offeredBefore: hungBefore && threat && hungBefore.square === threat.square ? hungBefore.oppGain : 0,
+        inCheckBefore,
       })
       this.sanQuality.push(quality)
       playerQuality = quality
@@ -2296,6 +2315,7 @@ export class GameFlow {
     this.lastAiMoveKey = moveKey(result)
     this.board?.draw(this.chess, result, drawPick)
     this.lastTacticalPulse = `${this.duelSession?.roster.opponentName ?? this.matchScene?.opponentName ?? 'Archive'} reply: ${result.san}`
+    if (this.trials.has('rival-voice')) this.speakRivalVoice(result)
     /* A "your knight on d8 can be won" threat warning is about the rival's
        immediate reply; once they have moved (often capturing the very piece
        it named) it is stale, so clear it. General move insight is kept — the
@@ -2306,6 +2326,42 @@ export class GameFlow {
       this.lastCoachTipIsThreat = false
     }
     return result
+  }
+
+  /** Trial rival-voice: a line in the rival's own voice replaces the bare reply pulse. */
+  private rivalVoiceUsed = new Set<string>()
+  private rivalVoiceLastPly = -Infinity
+  private speakRivalVoice(reply: Move): void {
+    if (this.mode !== 'match' && this.mode !== 'duel') return
+    const ply = this.sanLog.length
+    /* A new game, retry, reset or take back starts the voice afresh (a take
+       back returns to the same ply count, hence <=). */
+    if (ply <= this.rivalVoiceLastPly) {
+      this.rivalVoiceUsed.clear()
+      this.rivalVoiceLastPly = -Infinity
+    }
+    const rivalId =
+      this.mode === 'duel'
+        ? (this.duelSession?.roster.opponentId ?? '')
+        : (inferRivalIdFromSceneId(this.matchScene?.id ?? '') ?? '')
+    const profile = getRivalProfile(rivalId)
+    if (!profile) return
+    /* history holds a FEN per ply; the one before the player's last move is 3 back. */
+    const beforeFen = this.history[this.history.length - 3] ?? this.history[0] ?? this.chess.fen()
+    const line = rivalVoiceLine({
+      profile,
+      materialBefore: materialBalance(beforeFen, this.playerColor),
+      materialAfter: materialBalance(this.chess.fen(), this.playerColor),
+      playerQuality: this.sanQuality[ply - 2] ?? null,
+      ply,
+      lastSpokenPly: this.rivalVoiceLastPly,
+      used: this.rivalVoiceUsed,
+    })
+    if (!line) return
+    this.rivalVoiceUsed.add(line)
+    this.rivalVoiceLastPly = ply
+    const name = this.duelSession?.roster.opponentName ?? this.matchScene?.opponentName ?? 'Archive'
+    this.lastTacticalPulse = `${name} (${reply.san}): “${line}”`
   }
 
   private profileMoveOpts(profile?: { id: string }): ProfileMoveOptions {

@@ -31,7 +31,8 @@ function syncIdleInstrumentHeader(rtDom: MountRuntime['dom']): void {
     isDomHidden(rtDom.aiFlavorEl) &&
     isDomHidden(rtDom.tacticalPulseEl) &&
     isDomHidden(rtDom.recoveryControls)
-  header.classList.toggle('hidden', idle)
+  const steady = header.classList.contains('instrument-header--steady')
+  header.classList.toggle('hidden', idle && !steady)
 }
 
 export function applyChessUi(
@@ -123,6 +124,16 @@ export function applyChessUi(
     dom.boardStatus.classList.toggle('status-pill--check', p.inCheck)
     dom.boardStatus.classList.remove('status-pill--thinking', 'status-pill--win', 'status-pill--loss', 'status-pill--draw')
   }
+  /* Live rival game: the header keeps its rows laid out (hidden ones only go
+     invisible), so the board stops jumping ~40px on every move as the
+     Thinking pill, dossier and pulse lines come and go (playtest, phone).
+     The pill turns screen-reader-only there; it stays a live region. */
+  const header = dom.boardStatus.closest('.instrument-header')
+  if (header instanceof HTMLElement) {
+    const steady = Boolean(p.aiPersona) && !p.matchOutcome
+    header.classList.toggle('instrument-header--steady', steady)
+    dom.boardStatus.parentElement?.classList.toggle('sr-only', steady)
+  }
   dom.boardStatus.classList.toggle('hidden', hideRoutinePill)
   dom.boardStatus.parentElement?.classList.toggle('hidden', hideRoutinePill)
 
@@ -147,7 +158,7 @@ export function applyChessUi(
     dom.aiPersonaEl.textContent = `Court dossier — ${p.aiPersona}`
     dom.aiPersonaEl.classList.remove('hidden')
   } else if (p.aiThinking && p.aiPersona) {
-    dom.aiPersonaEl.textContent = `${p.aiPersona} is reading the board…`
+    dom.aiPersonaEl.textContent = `Reading the board… — ${p.aiPersona}`
     dom.aiPersonaEl.classList.remove('hidden')
   } else {
     dom.aiPersonaEl.classList.add('hidden')
@@ -264,7 +275,9 @@ export function applyChessUi(
 
   /* Check square highlight */
   const b = flowRef?.board
-  if (b && p.inCheck && !p.aiThinking) {
+  /* The mated king keeps its crimson ring on the final board, so the player
+     can see what ended the game (inCheck is off once the scene is terminal). */
+  if (b && ((p.inCheck && !p.aiThinking) || p.chess.isCheckmate())) {
     const k = p.chess.findPiece({ type: 'k', color: p.chess.turn() })
     b.setCheckSquare(k[0] ?? null)
   } else {
@@ -325,6 +338,7 @@ export function applyChessUi(
             : ANNOUNCE_TEMPLATES.matchDraw
       /* One message: a second say() in the same render replaces the first. */
       const why = resigned ? 'The rival resigns. ' : ''
+      sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
       spokenMove = ''
     }
@@ -339,12 +353,14 @@ export function applyChessUi(
     const key = `sealed|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
       play.announcedOutcomeKey = key
+      sfx.playEventSfx('solved')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${ANNOUNCE_TEMPLATES.proofSealed}`)
       spokenMove = ''
     }
   } else {
     if (play.announcedOutcomeKey) play.announcedOutcomeKey = ''
     if (justSlipped) {
+      sfx.playEventSfx('slip')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${p.boardGuide}`)
       spokenMove = ''
     }

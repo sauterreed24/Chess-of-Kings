@@ -229,10 +229,21 @@ describe('mainUiFormatters', () => {
 
     const lines = performanceDeltaLines([...history, latest], latest)
     expect(lines).toEqual([
-      'Converted faster: 9.0 fewer ply than your rival baseline.',
+      'Converted faster: 4.5 fewer moves than your earlier games with this rival.',
       'Quality rose: calculation and conversion are carrying more weight.',
       'Rival trend: the file is yours. Raise pressure for a sharper archive.',
     ])
+  })
+
+  it('never praises speed after a loss (playtest: "Converted faster" on a defeat)', () => {
+    const base = { timestamp: 1, mode: 'match' as const, sourceId: 's', opponentId: 'amara', opponentLabel: 'Amara', styleGrade: 'C' as const, turningPointSan: 'f3' }
+    const prev: MatchHistoryEntry = { ...base, id: 'a', outcome: 'loss', moves: 80 }
+    const latest: MatchHistoryEntry = { ...base, id: 'b', outcome: 'loss', moves: 40 }
+    const lines = performanceDeltaLines([prev, latest], latest)
+    expect(lines.join(' ')).not.toContain('Converted')
+    expect(lines[0]).toContain('Fell faster: 20.0 fewer moves')
+    const draw = performanceDeltaLines([prev, { ...latest, outcome: 'draw' }], { ...latest, outcome: 'draw' })
+    expect(draw[0]).toBe('Tempo held steady against this rival.')
   })
 
   it('keeps threat and goal visible and folds the deeper brief', () => {

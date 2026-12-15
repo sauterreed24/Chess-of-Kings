@@ -304,6 +304,44 @@ describe('applyChessUi', () => {
     expect(dom.boardStatus.classList.contains('hidden')).toBe(false)
   })
 
+  it('holds the header steady during a live rival game (board must not jump between plies)', () => {
+    const chess = new Chess()
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const header = dom.boardStatus.closest('.instrument-header')!
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', status: 'White to move.' }, rt, cbs)
+    expect(header.classList.contains('instrument-header--steady')).toBe(true)
+    expect(header.classList.contains('hidden')).toBe(false)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', aiThinking: true }, rt, cbs)
+    expect(header.classList.contains('instrument-header--steady')).toBe(true)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', matchOutcome: 'win' }, rt, cbs)
+    expect(header.classList.contains('instrument-header--steady')).toBe(false)
+  })
+
+  it('keeps the mated king ringed on the final board', () => {
+    const chess = new Chess()
+    for (const m of ['f3', 'e5', 'g4', 'Qh4#']) chess.move(m)
+    const dom = refs()
+    const setCheckSquare = vi.fn()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => ({ board: { setCheckSquare }, getSelectedPieceSkin: () => 'classic-royal', consumePendingRewards: () => [] }) as never,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi({ ...payload(chess), calibration: undefined, inCheck: false }, rt, cbs)
+    expect(setCheckSquare).toHaveBeenLastCalledWith('e1')
+  })
+
   it('files a court dossier for living rivals, not teaching puzzles', () => {
     const chess = new Chess()
     const dom = refs()

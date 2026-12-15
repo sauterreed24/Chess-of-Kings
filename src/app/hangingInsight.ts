@@ -64,3 +64,22 @@ export function hangingCoachTip(threat: HangingThreat): string {
   const name = PIECE_NAMES[threat.pieceType]
   return `Careful - the archive sees your ${name} on ${threat.square} can be won. Defend it, move it, or answer with a stronger threat before the reply becomes law.`
 }
+
+/**
+ * What was already en prise before a move: the same estimate as
+ * findHangingPiece, taken from `fen` (mover to play) as if the mover passed.
+ * null when nothing hangs or the mover is in check (no legal pass). Lets move
+ * grading credit only material a move itself offers.
+ */
+export function hangingBeforeMove(fen: string): HangingThreat | null {
+  const parts = fen.split(' ')
+  const mover = parts[1] as Color
+  parts[1] = mover === 'w' ? 'b' : 'w'
+  parts[3] = '-'
+  try {
+    if (new Chess(fen).isCheck()) return null
+    return findHangingPiece(new Chess(parts.join(' ')), mover)
+  } catch {
+    return null
+  }
+}

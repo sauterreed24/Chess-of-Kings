@@ -4045,3 +4045,29 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
   flex-wrap: wrap;
 }
 .confirm-dialog__actions :is(.primary,.ghost) { min-height: 2.75rem; }
+
+/* Live rival game (applyChessUi): rows keep their space while hidden and text
+   keeps a fixed number of lines, so the board never moves between plies. The
+   Thinking/Check pill becomes .sr-only there (still a live region): the dossier
+   says "is reading the board", check is ringed on the board and in the guide. */
+.instrument-header--steady :is(.ai-persona, .ai-flavor, .tactical-pulse) {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.instrument-header--steady :is(.ai-persona, .ai-flavor, .tactical-pulse).hidden { visibility: hidden; }
+.instrument-header--steady .ai-persona { -webkit-line-clamp: 1; }
+.instrument-header--steady .ai-flavor { min-height: 2.1rem; }
+.instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; min-height: 2.6rem; line-height: 1.35; }
+.instrument-header--steady ~ .board-guide { min-height: 2.8em; }
+@media (max-width: 380px) { .instrument-header--steady ~ .board-guide { min-height: 4.2em; } }
+/* Captured pieces stay on one line in a live game; glyphs shrink only when the
+   row is actually full. */
+.captured-row { flex-wrap: nowrap; overflow: hidden; }
+.captured-row > .cap-piece { flex-shrink: 1; min-width: 0; }
+.instrument-header--steady ~ .board-stage .captured-row { min-height: 2.3rem; }
+/* Verdict sheet says who won at a glance. */
+.reward-hero[class*='--'] .section-heading { font-size: 1.02rem; letter-spacing: 0.14em; }
+.reward-hero--win .section-heading { color: var(--gold-bright); }
+.reward-hero--loss .section-heading { color: #e6a598; }

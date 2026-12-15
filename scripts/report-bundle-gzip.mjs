@@ -9,7 +9,7 @@ import zlib from 'node:zlib'
  *  cap; `game-data` (~18 KiB gzip) and the AI worker also sit well under it.
  *  CSS measured ~16 KiB gzip on v0.2.14+ builds. */
 const JS_GZIP_MAX = 101376 // 99 KiB (per file)
-const CSS_GZIP_MAX = 18400 // ~18.0 KiB — Ch IV theme + doctrine atlas
+const CSS_GZIP_MAX = 18700 // ~18.3 KiB — Ch IV theme + doctrine atlas; +300 B (session 7): steady board header (no per-move jump) + verdict headline. v0.5.147 sat at 18,398.
 
 const dir = path.join(process.cwd(), 'dist', 'assets')
 let failed = false
