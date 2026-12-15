@@ -46,6 +46,19 @@
     "clubP90Plies": 126,
     "target": "median club match 40-140 plies"
    },
+   "praise": {
+    "brilliant": 509,
+    "perHundredMoves": 4.8,
+    "inLostPositions": 327,
+    "lostExamples": [
+     "c1-match-amara:novice Qc4 at -914",
+     "c1-match-amara:novice Kc2 at -1200",
+     "c1-match-amara:novice Kd1 at -890",
+     "c1-match-lukas:novice Kd1 at -1035",
+     "c1-match-lukas:novice e4 at -1200"
+    ],
+    "target": "no !! when already lost (0)"
+   },
    "responsiveness": {
     "aiWaitP50": 436,
     "aiWaitP95": 1537,
@@ -67,6 +80,7 @@
     "mistakePrecision": 0.84,
     "recall": 0.87,
     "falseAlarm": 0.01,
+    "brilliantCostly": 0.01,
     "counts": {
      "blunder": 74,
      "blunderTrue": 68,
@@ -75,7 +89,9 @@
      "big": 62,
      "bigMarked": 54,
      "quiet": 515,
-     "quietMarked": 7
+     "quietMarked": 7,
+     "brilliant": 137,
+     "brilliantCostly": 2
     },
     "target": "precision >= 0.80, recall >= 0.55, false alarms <= 0.03"
    },

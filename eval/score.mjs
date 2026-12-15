@@ -111,6 +111,29 @@ export function scoreRun(records) {
   const waits = allGames.flatMap((g) => g.aiWaitVirtualMs)
   const latency = allGames.flatMap((g) => g.inputLatencyRealMs)
 
+  /* C13 honest praise: '!!' (brilliant) ledger marks the player saw, and how many of
+     them came when the game's own eval already had the player lost (<= -5 pawns
+     before the move). The deep-engine half (marks that truly cost >= 1 pawn) is in
+     scoreLedger. trace[i] is the player-POV eval after ply i. */
+  let brilliant = 0
+  let brilliantLost = 0
+  let playerMoves = 0
+  const lostExamples = []
+  for (const g of allGames) {
+    const marks = g.marks ?? []
+    for (let i = 0; i < marks.length; i++) {
+      if (marks[i] === null || marks[i] === undefined) continue
+      playerMoves++
+      if (marks[i] !== 'brilliant') continue
+      brilliant++
+      const before = i > 0 ? g.trace[i - 1] : 0
+      if (before <= -500) {
+        brilliantLost++
+        if (lostExamples.length < 5) lostExamples.push(`${g.id}:${g.bot} ${g.sans[i]} at ${before}`)
+      }
+    }
+  }
+
   return {
     checks: {
       walls: { value: walls.length, target: '0', list: walls },
@@ -131,6 +154,13 @@ export function scoreRun(records) {
         clubMedianPlies: pct(clubPlies, 50),
         clubP90Plies: pct(clubPlies, 90),
         target: 'median club match 40-140 plies',
+      },
+      praise: {
+        brilliant,
+        perHundredMoves: round((100 * brilliant) / Math.max(1, playerMoves), 1),
+        inLostPositions: brilliantLost,
+        lostExamples,
+        target: 'no !! when already lost (0)',
       },
       responsiveness: {
         aiWaitP50: round(pct(waits, 50), 0),
@@ -169,7 +199,7 @@ export function scoreRecap(rows) {
    blunder marks that truly cost >= 1.5 pawns, mistake marks that cost >= 0.6,
    >= 3-pawn moves marked mistake/blunder (recall), and quiet moves (<= 0.2) so marked. */
 export function scoreLedger(rows) {
-  const t = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0 }
+  const t = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0, brilliant: 0, brilliantCostly: 0 }
   for (const r of rows) for (const k of Object.keys(t)) t[k] += r.ledger?.[k] ?? 0
   const ratio = (a, b) => round(a / Math.max(1, b))
   return {
@@ -177,6 +207,8 @@ export function scoreLedger(rows) {
     mistakePrecision: ratio(t.mistakeTrue, t.mistake),
     recall: ratio(t.bigMarked, t.big),
     falseAlarm: ratio(t.quietMarked, t.quiet),
+    /* C13 deep half: '!!' marks on moves that truly cost >= 1 pawn (any position). */
+    brilliantCostly: ratio(t.brilliantCostly, t.brilliant),
     counts: t,
     target: 'precision >= 0.80, recall >= 0.55, false alarms <= 0.03',
   }
@@ -217,6 +249,11 @@ export function formatScorecard(sc) {
   if (c.ledger && c.ledger.counts.blunder + c.ledger.counts.mistake > 0) {
     const l = c.ledger
     lines.push(`  C11 ledger marks blunder/mistake precision, recall, false alarms: ${l.blunderPrecision} / ${l.mistakePrecision}, ${l.recall}, ${l.falseAlarm}  (${l.counts.blunder} blunder, ${l.counts.mistake} mistake marks)  [${l.target}]`)
+  }
+  if (c.praise) {
+    const p = c.praise
+    const deep = c.ledger ? `; deep judge: ${c.ledger.counts.brilliantCostly ?? '-'} of ${c.ledger.counts.brilliant ?? '-'} sampled !! truly cost >= 1 pawn` : ''
+    lines.push(`  C13 !! marks: ${p.brilliant} (${p.perHundredMoves} per 100 moves), ${p.inLostPositions} when already lost${deep}  [${p.target}]`)
   }
   if (c.slip) {
     lines.push(`  C12 puzzle slip told (recall / false alarms): ${c.slip.recall} / ${c.slip.falseAlarm}  (${c.slip.lost} losing slips, ${c.slip.fine} fine moves)  [${c.slip.target}]`)

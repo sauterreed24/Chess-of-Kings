@@ -80,9 +80,11 @@ describe('recap truth', () => {
         drops.push({ ply: i, drop: evals[i]! - -evals[i + 1]! })
       }
       /* C11: the ledger marks on the same plies (positions not already decided). */
-      const ledger = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0 }
+      const ledger = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0, brilliant: 0, brilliantCostly: 0 }
       if (game.marks && game.marks.length === game.sans.length) {
         for (const d of drops) {
+          /* C13: '!!' anywhere, decided positions included (that is where false praise lived). */
+          if (game.marks[d.ply] === 'brilliant') { ledger.brilliant++; if (d.drop >= 100) ledger.brilliantCostly++ }
           if (Math.abs(evals[d.ply]!) >= 900) continue
           const mark = game.marks[d.ply]
           const flagged = mark === 'blunder' || mark === 'mistake'
