@@ -82,6 +82,70 @@ describe('showRewardBundles html', () => {
     expect(html).toContain('Quick Rematch')
   })
 
+  it('names the winner in the headline (playtest: win and loss sheets looked alike)', () => {
+    const mk = (outcome: 'win' | 'loss' | 'draw') =>
+      ({
+        ...createRewardFlowWithoutHistory(),
+        getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome, timestamp: 1, opponentId: 'c1-match-amara', opponentLabel: 'Amara' }),
+        getLastRivalRemark: () => null,
+        getCostliestMomentLine: () => null,
+        getCostliestMomentPly: () => null,
+        isInDuelMode: () => false,
+      }) as unknown as GameFlow
+    const recap = (o: 'win' | 'loss' | 'draw') =>
+      ({ sanLog: [], evalTrace: [], playerColor: 'w', sanQuality: [], status: 'Checkmate.', matchOutcome: o, canRetry: o !== 'win' }) as unknown as ChessUiPayload
+    const win = buildRewardOverlayHtml(mk('win'), [], recap('win'))
+    expect(win).toContain('Victory over Amara')
+    expect(win).toContain('reward-hero--win')
+    expect(win).toContain('data-advance="1"')
+    const loss = buildRewardOverlayHtml(mk('loss'), [], recap('loss'))
+    expect(loss).toContain('Defeat — Amara wins')
+    expect(loss).not.toContain('data-advance="1"')
+    expect(buildRewardOverlayHtml(mk('draw'), [], recap('draw'))).toContain('Drawn with Amara')
+  })
+
+  it("the win sheet's Advance button advances the scene; Inspect board only closes", () => {
+    const flow = {
+      ...createRewardFlowWithoutHistory(),
+      getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome: 'win', timestamp: 1, opponentId: 'x', opponentLabel: 'Amara' }),
+      getLastRivalRemark: () => null,
+      getCostliestMomentLine: () => null,
+      getCostliestMomentPly: () => null,
+      isInDuelMode: () => false,
+      consumePendingRewards: () => [],
+    } as unknown as GameFlow
+    const recap = { sanLog: [], evalTrace: [], playerColor: 'w', sanQuality: [], status: 'Checkmate.', matchOutcome: 'win', canRetry: false } as unknown as ChessUiPayload
+    const root = document.createElement('div')
+    const advanceScene = vi.fn()
+    const cbs = {
+      openRewardOverlay: (html: string, setup?: (r: HTMLDivElement) => void) => {
+        root.innerHTML = html
+        setup?.(root as HTMLDivElement)
+      },
+      closeRewardOverlay: vi.fn(),
+      openLab: vi.fn(),
+      updateAdvance: vi.fn(),
+      maybeShowPendingChapterPrompt: vi.fn(),
+      clearLatestRecap: vi.fn(),
+      advanceScene,
+    }
+    const sfx = { playEventSfx: vi.fn() } as unknown as SfxController
+    const announcer = { say: vi.fn() } as unknown as Announcer
+    showRewardBundles([], flow, recap, sfx, announcer, cbs)
+    root.querySelector<HTMLButtonElement>('#btn-reward-close')!.click()
+    expect(cbs.closeRewardOverlay).toHaveBeenCalled()
+    expect(advanceScene).toHaveBeenCalledTimes(1)
+
+    const lossRecap = { ...recap, matchOutcome: 'loss', canRetry: true } as unknown as ChessUiPayload
+    const lossFlow = { ...flow, getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome: 'loss', timestamp: 1, opponentId: 'x', opponentLabel: 'Amara' }) } as unknown as GameFlow
+    advanceScene.mockClear()
+    showRewardBundles([], lossFlow, lossRecap, sfx, announcer, cbs)
+    const btn = root.querySelector<HTMLButtonElement>('#btn-reward-close')!
+    expect(btn.textContent).toBe('Inspect board')
+    btn.click()
+    expect(advanceScene).not.toHaveBeenCalled()
+  })
+
   it('shows the next rank seal as a concrete RP target', () => {
     const flow = createRewardFlowWithoutHistory()
     const html = buildRewardOverlayHtml(flow, [], null)

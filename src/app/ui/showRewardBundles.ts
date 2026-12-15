@@ -96,11 +96,24 @@ export function buildRewardOverlayHtml(
     last?.mode !== 'duel' &&
     !offer &&
     (latestResolvedForRecap?.canRetry ?? (last?.mode === 'match' && isLossOrDraw))
-  const heroHeading = bundles.length
-    ? 'Rewards Inscribed'
-    : isLossOrDraw
-      ? 'Result Inscribed'
-      : 'Verdict Inscribed'
+  /* Say who won in the headline (playtest: a win and a loss sheet looked the same). */
+  const outcome = latestResolvedForRecap?.matchOutcome ?? null
+  const rivalName =
+    (last && last.outcome === outcome ? last.opponentLabel : null) ??
+    latestResolvedForRecap?.aiPersona?.replace(/\s*[(·].*$/, '').trim() ??
+    'the rival'
+  const outcomeHeading =
+    outcome === 'win'
+      ? `Victory over ${rivalName}`
+      : outcome === 'loss'
+        ? `Defeat — ${rivalName} wins`
+        : outcome === 'draw'
+          ? `Drawn with ${rivalName}`
+          : null
+  const heroHeading =
+    outcomeHeading ??
+    (bundles.length ? 'Rewards Inscribed' : isLossOrDraw ? 'Result Inscribed' : 'Verdict Inscribed')
+  const heroTone = outcome ? ` reward-hero--${outcome}` : ''
   const heroCopy = bundles.length
     ? 'New files, the hinge of the match, and the next seal.'
     : isLossOrDraw
@@ -120,10 +133,10 @@ export function buildRewardOverlayHtml(
     .join('')
   return `
       <div class="reward-sheet reward-sheet--inscribed">
-        <div class="reward-hero">
+        <div class="reward-hero${heroTone}">
           <span class="reward-hero__sigil" aria-hidden="true">✦</span>
           <div>
-            <p class="section-heading">${heroHeading}</p>
+            <p class="section-heading">${escapeHtml(heroHeading)}</p>
             <p class="reward-hero__copy">${heroCopy}</p>
           </div>
         </div>
@@ -148,7 +161,7 @@ export function buildRewardOverlayHtml(
           ${canQuickRematch ? '<button type="button" class="ghost" id="btn-reward-rematch">Quick Rematch</button>' : ''}
           ${canCampaignRetry ? '<button type="button" class="primary" id="btn-reward-retry" data-autofocus>Run it back</button>' : ''}
           ${offer ? '<button type="button" class="ghost" id="btn-reward-full-strength">Rematch at full strength</button>' : ''}
-          <button type="button" class="${canCampaignRetry ? 'ghost' : 'primary'}" id="btn-reward-close"${offer ? ' data-autofocus' : ''}>${canCampaignRetry ? 'Inspect board' : 'Advance'}</button>
+          <button type="button" class="${canCampaignRetry ? 'ghost' : 'primary'}" id="btn-reward-close"${offer ? ' data-autofocus' : ''}${!canCampaignRetry && !isDuelOverlay ? ' data-advance="1"' : ''}>${canCampaignRetry ? 'Inspect board' : 'Advance'}</button>
         </div>
       </div>`
 }
@@ -184,6 +197,8 @@ export type ShowRewardBundlesCallbacks = {
   updateAdvance: (flow: GameFlow) => void
   maybeShowPendingChapterPrompt: () => void
   clearLatestRecap: () => void
+  /** Advance the campaign scene when it can be advanced (no chapter prompt pending). */
+  advanceScene?: () => void
 }
 
 export function showRewardBundles(
@@ -238,10 +253,16 @@ export function showRewardBundles(
         callbacks.updateAdvance(flow)
       }
     })
-      root.querySelector<HTMLButtonElement>('#btn-reward-close')?.addEventListener('click', () => {
+      const closeBtn = root.querySelector<HTMLButtonElement>('#btn-reward-close')
+      closeBtn?.addEventListener('click', () => {
+        /* The sheet's "Advance" button advances (playtest: it only closed the
+           sheet, and the real Advance sat ~1300px down the page). "Inspect
+           board" (after a loss) still just closes. */
+        const advance = closeBtn.dataset.advance === '1'
         callbacks.closeRewardOverlay()
         callbacks.clearLatestRecap()
         callbacks.maybeShowPendingChapterPrompt()
+        if (advance) callbacks.advanceScene?.()
       })
     },
     () => {

@@ -997,6 +997,11 @@ export function mountApp(app: HTMLDivElement) {
       clearLatestRecap: () => {
         play.latestResolvedForRecap = null
       },
+      advanceScene: () => {
+        if (pendingChapterPrompt || rewardOverlayCtl.isOpen()) return
+        if (flow.isInDuelMode?.() || !flow.canAdvance()) return
+        advanceOrReveal()
+      },
     })
   }
 
