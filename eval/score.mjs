@@ -199,7 +199,7 @@ export function scoreRecap(rows) {
    blunder marks that truly cost >= 1.5 pawns, mistake marks that cost >= 0.6,
    >= 3-pawn moves marked mistake/blunder (recall), and quiet moves (<= 0.2) so marked. */
 export function scoreLedger(rows) {
-  const t = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0, brilliant: 0, brilliantCostly: 0 }
+  const t = { blunder: 0, blunderTrue: 0, mistake: 0, mistakeTrue: 0, big: 0, bigMarked: 0, quiet: 0, quietMarked: 0, brilliant: 0, brilliantCostly: 0, brilliantLostDeep: 0 }
   for (const r of rows) for (const k of Object.keys(t)) t[k] += r.ledger?.[k] ?? 0
   const ratio = (a, b) => round(a / Math.max(1, b))
   return {
@@ -252,7 +252,8 @@ export function formatScorecard(sc) {
   }
   if (c.praise) {
     const p = c.praise
-    const deep = c.ledger ? `; deep judge: ${c.ledger.counts.brilliantCostly ?? '-'} of ${c.ledger.counts.brilliant ?? '-'} sampled !! truly cost >= 1 pawn` : ''
+    const k = c.ledger?.counts
+    const deep = k ? `; deep judge on ${k.brilliant ?? '-'} sampled !!: ${k.brilliantLostDeep ?? '-'} already lost, ${k.brilliantCostly ?? '-'} cost >= 1 pawn` : ''
     lines.push(`  C13 !! marks: ${p.brilliant} (${p.perHundredMoves} per 100 moves), ${p.inLostPositions} when already lost${deep}  [${p.target}]`)
   }
   if (c.slip) {
