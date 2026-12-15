@@ -1017,7 +1017,7 @@ export class GameFlow {
       this.hasUndoablePlayerMove() &&
       this.mode !== 'calibration' &&
       !this.aiThinking &&
-      matchOutcome !== 'win'
+      !this.isFinalOverTheBoard()
     const calibration =
       this.mode === 'calibration' && this.calibrationScene
         ? { current: this.calibrationMoves, target: this.calibrationScene.minMovesByPlayer }
@@ -1935,6 +1935,16 @@ export class GameFlow {
     return atkMat - defMat >= 800
   }
 
+  /**
+   * A win, or a dead draw: no take-back. After a dead draw the quiet-move
+   * count stays at the limit, so a take-back would end (and record) the same
+   * draw again on the next quiet move — a rating farm (review, Pass 157).
+   */
+  private isFinalOverTheBoard(): boolean {
+    if (this.mode !== 'match' && this.mode !== 'duel') return false
+    return this.computeMatchOutcome() === 'win' || isDeadDrawFen(this.chess.fen())
+  }
+
   private rivalHasResigned(): boolean {
     return this.rivalResignedFen !== null && this.rivalResignedFen === this.chess.fen()
   }
@@ -2057,7 +2067,12 @@ export class GameFlow {
          Advance to wait for (playtest: novices waited for one). */
       const outcome = this.computeMatchOutcome()
       if (outcome === 'loss' || outcome === 'draw') {
-        const what = outcome === 'loss' ? 'lost' : 'drawn'
+        const what =
+          outcome === 'loss'
+            ? 'lost'
+            : isDeadDrawFen(this.chess.fen())
+              ? 'drawn (a dead draw: neither side can force a win)'
+              : 'drawn'
         if (this.mode === 'duel') return `Duel ${what}. Run it back to play again.`
         /* Trial full-strength: an earlier win on this scene still advances. */
         if (this.canAdvance()) return `Match ${what} — your earlier win stands. Advance, or Run it back.`
@@ -2687,9 +2702,9 @@ export class GameFlow {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (!this.hasUndoablePlayerMove()) return
-    /* A won game (resignation, checkmate, or lockmate) is final over the board
-       so victories cannot be undone to replay rating/rank grants. */
-    if (this.computeMatchOutcome() === 'win') return
+    /* A won game (resignation, checkmate, or lockmate) or a dead draw is final
+       over the board, so results cannot be undone to replay rating/rank grants. */
+    if (this.isFinalOverTheBoard()) return
 
     /* Always step back to the player's most recent decision so undoing as Black
        (after the rival's opening move) or after a game-ending player ply never

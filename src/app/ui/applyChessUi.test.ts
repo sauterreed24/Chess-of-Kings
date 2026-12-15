@@ -278,6 +278,30 @@ describe('applyChessUi', () => {
     expect(announcer.say.mock.calls[0]![0]).toMatch(/The rival resigns\. .*Amara\.$/)
   })
 
+  it('names a dead draw on the status pill and in the announcement (legal moves remain)', () => {
+    const chess = new Chess('8/k2b4/8/4K3/8/1R6/8/8 w - - 20 122')
+    const dom = refs()
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    const play = createMountPlayState()
+    play.prevSanLen = 1
+    applyChessUi(
+      {
+        ...payload(chess),
+        playerColor: 'w',
+        calibration: undefined,
+        sanLog: ['Bd7'],
+        status: 'Dead draw — ten quiet moves, and neither side has the force to win.',
+        matchOutcome: 'draw',
+        aiPersona: 'Iota',
+      },
+      { dom, play, getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    expect(dom.boardStatus.textContent).toBe('Dead draw')
+    expect(announcer.say).toHaveBeenCalledTimes(1)
+    expect(announcer.say.mock.calls[0]![0]).toMatch(/Dead draw: neither side can force a win\. .*Iota\.$/)
+  })
+
   it('keeps check and thinking on the status pill', () => {
     const chess = new Chess()
     const dom = refs()

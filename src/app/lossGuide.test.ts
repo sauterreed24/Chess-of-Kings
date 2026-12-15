@@ -37,6 +37,13 @@ describe('board guide at the end of a match', () => {
     expect(guide(flow)).toMatch(/Match lost — only a win advances\. Run it back/)
     expect(guide(flow)).not.toMatch(/Advance appears/)
   })
+  it('after a dead draw, says why the game ended (the board still has legal moves)', () => {
+    const flow = matchFlow()
+    flow.chess.load('8/k2b4/8/4K3/8/1R6/8/8 w - - 20 122')
+    expect(guide(flow)).toBe(
+      'Match drawn (a dead draw: neither side can force a win) — only a win advances. Run it back to try again.',
+    )
+  })
   it('after a win, still says Advance appears', () => {
     const flow = matchFlow()
     flow.chess.load('rnbqkbnr/ppppp2p/5p2/6pQ/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 3')

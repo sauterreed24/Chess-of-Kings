@@ -71,9 +71,16 @@ describe('a dead draw ends the match', () => {
     expect(flow.chess.history().length).toBe(4) /* 2 player moves, 2 replies: clock 16 → 20 */
     expect(flow.canAdvance()).toBe(false)
     const history = (flow as unknown as { matchHistory: Array<{ outcome: string }> }).matchHistory
-    expect(history.at(-1)?.outcome).toBe('draw')
+    expect(history.map((h) => h.outcome)).toEqual(['draw'])
     flow.tryPlayerMove('e5' as never, 'e4' as never)
     expect(flow.chess.history().length).toBe(4) /* the board is closed */
+    /* Final over the board: a take-back would end and record the same draw again. */
+    expect(last().canUndo).toBe(false)
+    flow.undo()
+    expect(flow.chess.history().length).toBe(4)
+    expect(history).toHaveLength(1)
+    flow.resetChessScene()
+    expect(last().matchOutcome).toBeNull()
   })
 
   it('a lone king against a rook is never a dead draw: the rival resigns instead', async () => {
