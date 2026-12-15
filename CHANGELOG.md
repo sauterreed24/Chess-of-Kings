@@ -11,6 +11,19 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.148] — 2026-12-15
+
+Pass 156 — honest feedback and a steady board (session 7 playtest):
+
+- **Honest marks and loss text** — no `!!` in already-lost positions, for a forced escape from check, or for material that already hung (509 → 95 marks in the evaluator's games, 327 → 0 when already lost); the board guide after a lost/drawn match points to Run it back instead of a missing Advance; no "Converted faster" after a loss; endgame advice only after 40+ moves; the mated king stays ringed.
+- **A steady board** — during a live rival game the header keeps its rows laid out, so the board no longer jumps ~40 px on every move (new check C14: 62 → 0 px at 390×844, 0 px at 360×640 and 844×390).
+- **Verdict sheet** — the headline names the winner ("Victory over Amara" / "Defeat — Amara wins" / "Drawn with Amara"), and its Advance button advances the campaign in one tap.
+- **Sound** — short cues for victory, defeat, a solved proof and a slipped proof.
+- **Trial** — `?try=rival-voice`: the rival speaks mid-game when material changes hands (off by default).
+- **Evaluator** — C13 honest praise, C14 board stability (`eval/boardJump.mjs`).
+- **Build** — UI copy joins the `game-data` chunk (index JS 100.6 KB gzip); CSS budget 18,400 → 18,700 B.
+- Docs: [`docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md`](docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md).
+
 ## [0.5.147] — 2026-12-08
 
 Pass 155 — full-codebase bug & regression elimination sweep:
