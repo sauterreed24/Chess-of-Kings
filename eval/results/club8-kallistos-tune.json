@@ -1,0 +1,113 @@
+{
+ "seedset": "tune",
+ "series": "8",
+ "attempts": "3",
+ "trials": "",
+ "scorecard": {
+  "checks": {
+   "walls": {
+    "value": 0,
+    "target": "0",
+    "list": []
+   },
+   "skillGap": {
+    "value": null,
+    "min": null,
+    "target": ">= 0.50"
+   },
+   "ramp": {
+    "value": null,
+    "target": ">= 0.50"
+   },
+   "comebackRate": {
+    "value": 0.11,
+    "n": 19,
+    "target": "0.20-0.50"
+   },
+   "unfinishedRate": {
+    "value": 0,
+    "n": 0,
+    "of": 20,
+    "target": "0"
+   },
+   "puzzles": {
+    "skilledClear": null,
+    "clubClear": null,
+    "noviceClear": null,
+    "broken": [],
+    "target": "skilled 1.00, club >= 0.80"
+   },
+   "pacing": {
+    "pressesToFirstRival": 16,
+    "wordsBeforeFirstRival": 1419,
+    "clubMedianPlies": 91,
+    "clubP90Plies": 177,
+    "target": "median club match 40-140 plies"
+   },
+   "praise": {
+    "brilliant": 8,
+    "perHundredMoves": 0.9,
+    "inLostPositions": 0,
+    "lostExamples": [],
+    "target": "no !! when already lost (0)"
+   },
+   "responsiveness": {
+    "aiWaitP50": 609,
+    "aiWaitP95": 1396,
+    "aiWaitMax": 1477,
+    "inputLatencyRealP95": 24.8,
+    "target": "aiWait p95 <= 2000 virtual ms"
+   },
+   "recapTruth": {
+    "accurate": 1,
+    "top": 0.86,
+    "shown": 14,
+    "missed": 0,
+    "n": 14,
+    "wrong": [],
+    "target": "accurate >= 0.90, top >= 0.70, missed 0"
+   },
+   "ledger": {
+    "blunderPrecision": 0.73,
+    "mistakePrecision": 0.71,
+    "recall": 0.75,
+    "falseAlarm": 0.04,
+    "brilliantCostly": 0,
+    "counts": {
+     "blunder": 15,
+     "blunderTrue": 11,
+     "mistake": 41,
+     "mistakeTrue": 29,
+     "big": 16,
+     "bigMarked": 12,
+     "quiet": 176,
+     "quietMarked": 7,
+     "brilliant": 4,
+     "brilliantCostly": 0,
+     "brilliantLostDeep": 0
+    },
+    "target": "precision >= 0.80, recall >= 0.55, false alarms <= 0.03"
+   },
+   "slip": {
+    "recall": 1,
+    "falseAlarm": 0,
+    "lost": 140,
+    "fine": 44,
+    "missed": [],
+    "target": "recall >= 0.90, false alarms <= 0.05"
+   }
+  },
+  "perMatch": [
+   {
+    "id": "c3-match-kallistos",
+    "order": 308,
+    "club": {
+     "first": 0.13,
+     "clear": 0.63,
+     "tries": 2.9
+    }
+   }
+  ],
+  "perPuzzle": []
+ }
+}
