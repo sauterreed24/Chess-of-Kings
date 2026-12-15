@@ -302,6 +302,20 @@ describe('applyChessUi', () => {
     expect(announcer.say.mock.calls[0]![0]).toMatch(/Dead draw: neither side can force a win\. .*Iota\.$/)
   })
 
+  it('a live match past 100 quiet plies is not "sealed" (GameFlow rules, not the 50-move rule)', () => {
+    const chess = new Chess('8/1k6/8/8/8/8/1K6/3Q4 w - - 100 120')
+    expect(chess.isGameOver()).toBe(true)
+    const dom = refs()
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    applyChessUi(
+      { ...payload(chess), playerColor: 'w', calibration: undefined, matchOutcome: null, boardOver: false, aiPersona: 'Amara' },
+      { dom, play: createMountPlayState(), getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    expect(dom.turnPulseEl.textContent).not.toMatch(/Sealed/)
+    expect(announcer.say.mock.calls.flat().join(' ')).not.toMatch(/sealed/i)
+  })
+
   it('keeps check and thinking on the status pill', () => {
     const chess = new Chess()
     const dom = refs()

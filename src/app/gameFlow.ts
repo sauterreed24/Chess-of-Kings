@@ -172,6 +172,8 @@ export type ChessUiPayload = {
   puzzleSlipped: boolean
   /** Short hint tied to turn / mode — shown as `aria-describedby` for the board. */
   boardGuide: string
+  /** The scene's board is finished by this mode's own rules (matches ignore the 50-move and repetition rules). */
+  boardOver?: boolean
 }
 
 const recapLessonEngine = createLessonEngine()
@@ -1070,6 +1072,7 @@ export class GameFlow {
       puzzleSpent: this.isPuzzleSpent(),
       puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
+      boardOver: chessy && this.boardIsOver(),
     })
   }
 
@@ -1708,7 +1711,7 @@ export class GameFlow {
    * off the hot path. No effect when it is not the player's turn.
    */
   requestHint(): void {
-    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return
+    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.boardIsOver()) return
     if (this.mode === 'calibration' && this.calibrationSolved()) return
     if (this.mode === 'puzzle' && this.puzzleSolved()) return
     const sc = this.currentScene()
@@ -1973,6 +1976,17 @@ export class GameFlow {
     return true
   }
 
+  /**
+   * No more moves on this board. A match or duel ends only by its own rules:
+   * chess.isGameOver() also applies the 50-move and repetition rules, which
+   * matches leave out, and once read "Proof sealed" with a dead Hint button
+   * past 100 quiet plies (review, Pass 157). Other modes keep chess.js's ruling.
+   */
+  private boardIsOver(): boolean {
+    if (this.mode === 'match' || this.mode === 'duel') return this.isTerminalMatchPosition()
+    return this.chess.isGameOver()
+  }
+
   private isTerminalMatchPosition(): boolean {
     return (
       this.rivalHasResigned() ||
@@ -2058,11 +2072,7 @@ export class GameFlow {
     if (this.isPuzzleProofLost()) {
       return 'That move let the proof slip — Take back to try again.'
     }
-    if (
-      this.isSceneTerminalForCurrentMode() ||
-      this.chess.isGameOver() ||
-      (this.mode === 'puzzle' && this.puzzleSolved())
-    ) {
+    if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
       /* Only a win advances a match scene: after a loss or draw there is no
          Advance to wait for (playtest: novices waited for one). */
       const outcome = this.computeMatchOutcome()

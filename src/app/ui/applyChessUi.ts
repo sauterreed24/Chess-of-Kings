@@ -54,7 +54,8 @@ export function applyChessUi(
   }
   play.prevSanLen = p.sanLog.length
 
-  const isGameOver = p.chess.isGameOver()
+  /* GameFlow's mode-aware ruling; chess.js alone would end a match at the 50-move rule. */
+  const isGameOver = p.boardOver ?? p.chess.isGameOver()
   const sideToMove = p.chess.turn() === 'w' ? 'White' : 'Black'
   const fullMove = Math.max(1, Math.floor(p.sanLog.length / 2) + 1)
   const calibration = p.calibration
