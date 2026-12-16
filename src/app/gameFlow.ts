@@ -114,7 +114,7 @@ import {
 } from './duel/rivalCalibration'
 import { moveInsightFor, type MoveInsightMode } from './moveInsight'
 import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
-import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, type SnapshotRecoveryState } from './persistence/snapshotReplay'
+import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, SAVED_RELIEF_STREAK_CAP, type SnapshotRecoveryState } from './persistence/snapshotReplay'
 import {
   SnapshotManager,
   type BuildSavePayload,
@@ -569,7 +569,12 @@ export class GameFlow {
     this.sceneTendencies = { ...snap.sceneTendencies }
     this.lastCoachTip = 'Restored'
     this.sessionRecoveredNotice = true
-    this.restoreScoredOutcome(snap.mode === 'match' && typeof snap.reliefStreak === 'number' && sc.type === 'match' && this.reliefStreakFor(sc.id) > snap.reliefStreak)
+    this.restoreScoredOutcome(
+      snap.mode === 'match' &&
+        typeof snap.reliefStreak === 'number' &&
+        sc.type === 'match' &&
+        Math.min(SAVED_RELIEF_STREAK_CAP, this.reliefStreakFor(sc.id)) > Math.min(SAVED_RELIEF_STREAK_CAP, snap.reliefStreak),
+    )
     return true
   }
 

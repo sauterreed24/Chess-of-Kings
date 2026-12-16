@@ -12,7 +12,7 @@ import type {
 } from '../types'
 import { defaultLadderRating, clampRating } from '../game/rating'
 import { Chess } from 'chess.js'
-import { IN_PROGRESS_PLY_LIMIT } from './persistence/snapshotReplay'
+import { IN_PROGRESS_PLY_LIMIT, SAVED_RELIEF_STREAK_CAP } from './persistence/snapshotReplay'
 import { backfillDuelUnlocksFromScenes } from './duel/DuelManager'
 
 const KEY = 'calculus-of-kings-progress-v3'
@@ -220,7 +220,7 @@ function sanitizeInProgress(v: unknown): InProgressSnapshot | null {
     calibrationMoves: typeof x.calibrationMoves === 'number' ? Math.max(0, Math.floor(x.calibrationMoves)) : 0,
     ...(x.rivalResigned === true && (x.mode === 'match' || x.mode === 'duel') ? { rivalResigned: true as const } : {}),
     ...(x.mode === 'match' && typeof x.reliefStreak === 'number' && Number.isFinite(x.reliefStreak)
-      ? { reliefStreak: Math.max(0, Math.min(50, Math.floor(x.reliefStreak))) }
+      ? { reliefStreak: Math.max(0, Math.min(SAVED_RELIEF_STREAK_CAP, Math.floor(x.reliefStreak))) }
       : {}),
     scriptedMoveIndex: typeof x.scriptedMoveIndex === 'number' ? Math.max(0, Math.floor(x.scriptedMoveIndex)) : 0,
     sceneTendencies,

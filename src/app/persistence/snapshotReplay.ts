@@ -2,6 +2,8 @@ import { Chess } from 'chess.js'
 import type { InProgressSnapshot } from '../../types'
 
 export const IN_PROGRESS_PLY_LIMIT = 512
+/** A saved game's relief streak is stored clamped to this; compare like with like. */
+export const SAVED_RELIEF_STREAK_CAP = 50
 
 export type SnapshotRecoveryState = {
   history: string[]
