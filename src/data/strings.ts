@@ -228,5 +228,14 @@ export const FALLBACK_LESSON =
 /** Board guide once the calibration moves are in, after "All N" (playtest NP5: it read "Black to move"). */
 export const CALIBRATION_DONE_GUIDE = 'moves recorded — tap Advance to continue.'
 
+/** Pre-game mentor lines (shown before the player's first move; then the
+ *  per-move coach tips and Hint explanations own the coach slot). */
+export const MENTOR_PREGAME = {
+  stability: 'Mentor Insight: after a hard run, play it steady. Castle early, trade when ahead, and deny tactical chaos.',
+  flank: 'Mentor Insight: you push wing pawns often before center control. Stabilize d/e files first, then expand.',
+  queen: 'Mentor Insight: early queen development is drawing tempo losses. Let minor pieces build your threats first.',
+  checks: 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.',
+} as const
+
 export type StatusLabel = (typeof STATUS_LABELS)[keyof typeof STATUS_LABELS]
 export type AnnounceKey = keyof typeof ANNOUNCE_TEMPLATES

@@ -81,7 +81,7 @@ function flowAt(sceneId: string, outcomes: Outcome[], trials: TrialId[] = []) {
     expect(updates.length).toBeGreaterThan(0)
     return updates.at(-1)!.aiPersona ?? ''
   }
-  return { flow, history, persona }
+  return { flow, history, persona, last: () => updates.at(-1)! }
 }
 
 type Tune = (base: AiProfile, match: MatchScene) => AiProfile
@@ -337,5 +337,51 @@ describe('rematch relief in the campaign', () => {
     pureTwo.history.push(entry('c6-match-prax', 'loss', 99))
     const midGame = (pureTwo.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
     expect(midGame.thinkTimeMs).toBe(before)
+  })
+})
+
+describe('coach slot after a losing run (playtest NP2)', () => {
+  it('the steady-start mentor line shows only before the first move; a Hint explanation then wins', () => {
+    const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+    expect(last().mentorInsight).toMatch(/^Mentor Insight: /)
+    expect(last().mentorInsight).not.toMatch(/five moves/)
+    flow.requestHint()
+    expect(last().coachTip).toMatch(/^Hint — /)
+    expect(last().mentorInsight).toBeNull()
+  })
+
+  it('per-move coach tips win after the first move', () => {
+    const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+    flow.tryPlayerMove('e2', 'e4')
+    expect(last().coachTip).toBeTruthy()
+    expect(last().mentorInsight).toBeNull()
+  })
+
+  it('playing Black, the rival\'s opening move does not count as the player\'s first move', async () => {
+    vi.useFakeTimers()
+    try {
+      const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+      flow.highestUnlockedChapter = 2
+      ;(flow as unknown as { unlockedDuelVariantIds: string[] }).unlockedDuelVariantIds.push('rowan-gambit')
+      expect(flow.startDuel('rowan', 'rowan-gambit', 'b')).toBe(true)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(last().sanLog.length).toBe(1)
+      expect(last().mentorInsight).toMatch(/^Mentor Insight: /)
+      const mv = flow.chess.moves({ verbose: true })[0]!
+      flow.tryPlayerMove(mv.from, mv.to, mv.promotion)
+      expect(last().mentorInsight).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a lifetime tendency is named before the first move, then gives way to coach tips', () => {
+    const { flow, last } = flowAt('c1-match-amara', [])
+    ;(flow as unknown as { tendencies: { flankPawnPushes: number } }).tendencies.flankPawnPushes = 12
+    flow.resetChessScene()
+    expect(last().mentorInsight).toMatch(/wing pawns/)
+    flow.tryPlayerMove('d2', 'd4')
+    expect(last().mentorInsight).toBeNull()
+    expect(last().coachTip).toBeTruthy()
   })
 })

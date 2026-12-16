@@ -44,7 +44,7 @@ import type {
   RivalMemoryEntry,
 } from '../types'
 import { ledgerContentFingerprint } from './ledgerFingerprint'
-import { CALIBRATION_DONE_GUIDE } from '../data/strings'
+import { CALIBRATION_DONE_GUIDE, MENTOR_PREGAME } from '../data/strings'
 import { loadSave, type LastScreen } from './storage'
 import { devWarn } from './devLog'
 import {
@@ -1563,21 +1563,20 @@ export class GameFlow {
         })
       }
     }
-    const tilt = this.recentLossStreak()
-    if (tilt >= 3) {
-      return 'Mentor Insight: stability protocol engaged. Simplify exchanges, castle early, and deny tactical chaos for five moves.'
-    }
-    if (this.sanLog.length < 8) return null
-    if (this.tendencies.flankPawnPushes >= 8) {
-      return 'Mentor Insight: you push wing pawns often before center control. Stabilize d/e files first, then expand.'
-    }
-    if (this.tendencies.earlyQueenMoves >= 4) {
-      return 'Mentor Insight: early queen development is drawing tempo losses. Let minor pieces build your threats first.'
-    }
-    if (this.tendencies.repeatedChecksWithoutGain >= 3) {
-      return 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.'
-    }
+    /* Pre-game only (playtest NP2): once the player has moved or asked for a
+       Hint, the Hint explanation and per-move coach tips own the coach slot. */
+    if (this.playerHasMoved() || this.lastCoachTip?.startsWith('Hint — ')) return null
+    if (this.recentLossStreak() >= 3) return MENTOR_PREGAME.stability
+    if (this.tendencies.flankPawnPushes >= 8) return MENTOR_PREGAME.flank
+    if (this.tendencies.earlyQueenMoves >= 4) return MENTOR_PREGAME.queen
+    if (this.tendencies.repeatedChecksWithoutGain >= 3) return MENTOR_PREGAME.checks
     return null
+  }
+
+  /** True once the player has made a move in this game. */
+  private playerHasMoved(): boolean {
+    const firstToMove = this.history[0]?.split(' ')[1] ?? 'w'
+    return this.sanLog.length > (firstToMove === this.playerColor ? 0 : 1)
   }
 
   private replaySliceFromLog(turningPointIdx: number): { sans: string[]; startFen: string } {
