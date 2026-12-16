@@ -574,16 +574,37 @@ export class GameFlow {
   }
 
   /**
-   * One game is scored once across a reload, from fields the save already has:
-   * a saved finished board was recorded before it was saved; a saved match whose
-   * loss streak has grown since it began (only a recorded loss grows it) is a
-   * take-back of that loss. Not inferable without a new field: a take-back from
-   * a recorded draw, or from a duel loss, reloads as an unscored game.
+   * One game is scored once across a reload, from fields the save already has.
+   * A saved finished board is this game's record when the latest history entry
+   * for this rival has the board's result and length (every result is recorded
+   * before the save). Any other finished board is a study line of that entry:
+   * still scored as it was, no Advance. A saved unfinished match whose loss
+   * streak has grown since it began (only a recorded loss grows it) is a
+   * take-back of that loss. Not inferable without a new field: an unfinished
+   * take-back from a recorded draw, or from a duel loss, reloads as unscored.
    */
   private restoreScoredOutcome(lossSinceStart = false) {
     const board = this.boardMatchOutcome()
+    const last = board ? this.latestRecordForThisGame() : null
+    if (board && last && (last.outcome !== board || last.moves !== this.sanLog.length) && last.outcome !== 'win') {
+      this.scoredOutcome = last.outcome
+      this.studying = true
+      return
+    }
     this.scoredOutcome = lossSinceStart ? 'loss' : board
     this.studying = lossSinceStart && board !== 'loss'
+  }
+
+  /** Latest history entry for the rival on this board (match scene, or duel variant and opponent). */
+  private latestRecordForThisGame(): MatchHistoryEntry | null {
+    const duel = this.mode === 'duel' ? this.duelSession : null
+    const sourceId = duel ? duel.variant.id : this.matchScene?.id
+    const opponentId = duel ? duel.roster.opponentId : sourceId
+    for (let i = this.matchHistory.length - 1; i >= 0; i--) {
+      const h = this.matchHistory[i]!
+      if (h.mode === this.mode && h.sourceId === sourceId && h.opponentId === opponentId) return h
+    }
+    return null
   }
 
   currentChapter(): Chapter {

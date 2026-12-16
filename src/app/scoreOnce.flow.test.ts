@@ -309,3 +309,118 @@ describe('one game is scored once (playtest RP2, BI-3)', () => {
     expect(again.f.matchHistory).toHaveLength(1)
   })
 })
+
+/** Reload a saved Amara game. The harness sets lines up from a position, so the
+    scene starts there for the replay (a real game reaching it is the case under test). */
+function reloadAmara(snap: { history: string[] }, history: MatchHistoryEntry[]) {
+  const amara = PLAYABLE_CHAPTERS.flatMap((c) => c.scenes).find((sc) => sc.id === 'c1-match-amara') as { fen?: string }
+  const oldFen = amara.fen
+  amara.fen = snap.history[0]
+  try {
+    const again = atAmara(JSON.parse(JSON.stringify(history)))
+    again.f.snapshots.setPendingSnapshot(JSON.parse(JSON.stringify(snap)))
+    again.f.refreshScene()
+    return again
+  } finally {
+    amara.fen = oldFen
+  }
+}
+
+const saved = (f: Internals) => JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+
+describe('a reload of a finished board keeps its score (review state-1, compat-1)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('match: draw recorded, take back, a study-line mate, reload: still a draw, no Advance', () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, STALEMATE_FEN)
+    flow.tryPlayerMove('f6', 'f7')
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['draw'])
+    flow.undo()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(flow.chess.isCheckmate()).toBe(true)
+    expect(last().studyLine).toBe(true)
+    const again = reloadAmara(saved(f), f.matchHistory)
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('draw')
+    expect(again.last().studyLine).toBe(true)
+    expect(again.last().boardGuide).toBe(STUDY_LINE_GUIDE.draw)
+    expect(again.last().canRetry).toBe(true)
+    expect(again.flow.canAdvance()).toBe(false)
+    expect(again.flow.consumePendingRewards()).toEqual([])
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['draw'])
+  })
+
+  it('duel: loss recorded, take back, a study-line mate, reload: still the loss', async () => {
+    const { flow, f, last } = makeFlow()
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    flow.undo()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(last().matchOutcome).toBe('loss')
+    const snap = saved(f)
+    snap.duel.startFen = snap.history[0] /* harness: the line was set up from WIN_FEN */
+    const again = makeFlow(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    expect(again.flow.isInDuelMode()).toBe(true)
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('loss')
+    expect(again.last().studyLine).toBe(true)
+    expect(again.last().canRetry).toBe(true)
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+  })
+
+  it('an ordinary finished win reloads as that recorded win: verdict, Advance, recorded once', () => {
+    const { flow, f } = atAmara()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['win'])
+    expect(flow.canAdvance()).toBe(true)
+    const again = reloadAmara(saved(f), f.matchHistory)
+    expect(again.last().matchOutcome).toBe('win')
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().sessionRecovered).toBe(true)
+    expect(again.flow.canAdvance()).toBe(true)
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['win'])
+    expect(again.flow.getLadderRating().rated).toBe(0)
+  })
+
+  it('an ordinary finished loss reloads as that recorded loss', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    const again = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(saved(f))
+    again.f.refreshScene()
+    expect(again.last().matchOutcome).toBe('loss')
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+    expect(again.f.matchHistory).toHaveLength(1)
+  })
+
+  it('an older save (no relief streak, no grades, no accuracy; or no history at all) keeps a finished win', () => {
+    const { flow, f } = atAmara()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    const snap = saved(f)
+    delete snap.reliefStreak
+    delete snap.sanQuality
+    const history = JSON.parse(JSON.stringify(f.matchHistory)) as MatchHistoryEntry[]
+    delete history[0]!.accuracy
+    for (const h of [history, []]) {
+      const again = reloadAmara(snap, h)
+      expect(again.last().matchOutcome).toBe('win')
+      expect(again.last().studyLine).toBe(false)
+      expect(again.flow.canAdvance()).toBe(true)
+    }
+  })
+})
