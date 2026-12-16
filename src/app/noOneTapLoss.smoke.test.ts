@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONFIRM_COPY } from '../data/strings'
 import { mountApp } from './mountApp'
+import { PLAYABLE_CHAPTERS } from '../data/chapters'
 
 const SAVE_KEY = 'calculus-of-kings-progress-v3'
 /* Chapter I, Amara's match, four plies in (1.e4 e5 2.Nf3 Nc6), White to move. */
@@ -123,6 +124,44 @@ describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
     wait(500)
     next.click()
     expect(progress.textContent).toContain('Passage 3')
+  })
+
+  it('a double tap on the last passage leaves the chapter-complete sheet open', async () => {
+    const ids = PLAYABLE_CHAPTERS[0]!.scenes.map((s) => s.id)
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        version: 3,
+        chapterIndex: 0,
+        sceneIndex: ids.length - 1,
+        highestUnlockedChapter: 0,
+        lastScreen: 'play',
+        completedSceneIds: ids.slice(0, -1),
+        unlockedDuelVariantIds: [],
+        cosmetics: { unlockedPieceSkins: ['classic-royal'], selectedPieceSkin: 'classic-royal' },
+      }),
+    )
+    const app = document.createElement('div')
+    document.body.appendChild(app)
+    mountApp(app)
+    const next = q<HTMLButtonElement>(app, '#btn-next')
+    const sheet = q<HTMLElement>(app, '#reward-overlay')
+    expect(q(app, '#scene-progress').textContent).toContain(`Passage ${ids.length}`)
+    next.click() /* reveal */
+    wait(500)
+    next.click() /* first tap: the chapter is sealed, its sheet opens */
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sheet.classList.contains('hidden')).toBe(false)
+    expect(sheet.textContent).toContain('Chapter Threshold Crossed')
+    const primary = q<HTMLButtonElement>(app, '#btn-chapter-advance')
+    expect(document.activeElement).toBe(primary)
+    wait(150)
+    primary.click() /* second tap lands on the sheet's primary button */
+    expect(sheet.classList.contains('hidden')).toBe(false)
+    wait(400)
+    primary.click() /* a deliberate press still works */
+    expect(sheet.classList.contains('hidden')).toBe(true)
+    expect(q(app, '#scene-progress').textContent).toContain('Passage 1')
   })
 
   it('ignores a second press right after a scene change, keeps focus on Advance', () => {

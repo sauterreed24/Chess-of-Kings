@@ -1033,13 +1033,19 @@ export function mountApp(app: HTMLDivElement) {
          ${body}
        </div>`,
       (root) => {
+        /* The primary button opens under the finger that tapped Advance: the
+           second half of a double tap must not close the sheet unseen (BI-2). */
+        const openedAt = performance.now()
+        const early = () => performance.now() - openedAt < 400
         root.querySelector<HTMLButtonElement>('#btn-chapter-advance')?.addEventListener('click', () => {
+          if (early()) return
           pendingChapterPrompt = null
           closeRewardOverlay()
           openLab()
           updateAdvance(flow)
         })
         root.querySelector<HTMLButtonElement>('#btn-chapter-menu')?.addEventListener('click', () => {
+          if (early()) return
           pendingChapterPrompt = null
           closeRewardOverlay()
           closeLab()
