@@ -56,7 +56,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn). Second line (session 9): `!`/`!!` on moves from lost positions, and `?`/`??` there | ≤ 1.5 / 0; lost `!` 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122. Lost-position `!`: **529 → 0** (quick tune), 0 / 0 full; `?`/`??` there 347 / 346, of which a 60k-node re-search confirms 0.82 / 0.75 of the `??` |
 | C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390, 667×375). Session 9: also fails if the rival dossier opens under the lab bar | 0 px; dossier ≥ 0 | 62 px | **0 / 0 / 0 / 0 px**, trial coach-up on and off; dossier +117 / +12 / +6 / +8 px |
 
-Session 9 (Pass 158) start = `s8-default-*` (quick: `s9-quick-base`), now = `s9-final2-*` (every C1–C12 value identical to `s8-default-*`; `s9-final-*` = before the recall fix).
+Session 9 (Pass 158) start = `s8-default-*` (quick: `s9-quick-base`), now = `s9-final2-*` (every C1–C12 value identical to `s8-default-*`; `s9-final-*` = before the recall fix; `s9-final3-*` = the final code, identical to `s9-final2-*`).
 Session 8 (Pass 157) start = `s7-final-*`, now = `s8-default-*` (third-try relief on; `s8-final-*` = same code with it off). C10–C14 within noise of session 7.
 Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
 Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as listed above.
