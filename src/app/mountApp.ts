@@ -48,7 +48,7 @@ import { syncTitleActionGroups } from './titleActions'
 import { createMountPlayState, type MountDomRefs, type MountRuntime } from './mountContext'
 import { applyChessUi as applyChessUiImpl, landedBeatMs } from './ui/applyChessUi'
 import { renderScene as renderSceneUi } from './ui/renderScene'
-import { showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
+import { openedJustNow, showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
 import { renderDuelUi as renderDuelUiUi } from './ui/renderDuelUi'
 import { COMPACT_MEDIA_QUERY, createMobileBoardFitController, revealBoardIn } from './mobileBoardFit'
 import {
@@ -1031,10 +1031,7 @@ export function mountApp(app: HTMLDivElement) {
          ${body}
        </div>`,
       (root) => {
-        /* The primary button opens under the finger that tapped Advance: the
-           second half of a double tap must not close the sheet unseen (BI-2). */
-        const openedAt = performance.now()
-        const early = () => performance.now() - openedAt < 400
+        const early = openedJustNow()
         root.querySelector<HTMLButtonElement>('#btn-chapter-advance')?.addEventListener('click', () => {
           if (early()) return
           pendingChapterPrompt = null

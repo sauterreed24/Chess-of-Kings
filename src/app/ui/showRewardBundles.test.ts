@@ -105,6 +105,7 @@ describe('showRewardBundles html', () => {
   })
 
   it("the win sheet's Advance button advances the scene; Inspect board only closes", () => {
+    vi.useFakeTimers()
     const flow = {
       ...createRewardFlowWithoutHistory(),
       getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome: 'win', timestamp: 1, opponentId: 'x', opponentLabel: 'Amara' }),
@@ -131,19 +132,30 @@ describe('showRewardBundles html', () => {
     }
     const sfx = { playEventSfx: vi.fn() } as unknown as SfxController
     const announcer = { say: vi.fn() } as unknown as Announcer
-    showRewardBundles([], flow, recap, sfx, announcer, cbs)
-    root.querySelector<HTMLButtonElement>('#btn-reward-close')!.click()
-    expect(cbs.closeRewardOverlay).toHaveBeenCalled()
-    expect(advanceScene).toHaveBeenCalledTimes(1)
+    try {
+      showRewardBundles([], flow, recap, sfx, announcer, cbs)
+      /* The second half of a double tap (or Enter) lands on the sheet's Advance: ignored (UI-1). */
+      vi.advanceTimersByTime(120)
+      root.querySelector<HTMLButtonElement>('#btn-reward-close')!.click()
+      expect(cbs.closeRewardOverlay).not.toHaveBeenCalled()
+      expect(advanceScene).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      root.querySelector<HTMLButtonElement>('#btn-reward-close')!.click()
+      expect(cbs.closeRewardOverlay).toHaveBeenCalled()
+      expect(advanceScene).toHaveBeenCalledTimes(1)
 
-    const lossRecap = { ...recap, matchOutcome: 'loss', canRetry: true } as unknown as ChessUiPayload
-    const lossFlow = { ...flow, getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome: 'loss', timestamp: 1, opponentId: 'x', opponentLabel: 'Amara' }) } as unknown as GameFlow
-    advanceScene.mockClear()
-    showRewardBundles([], lossFlow, lossRecap, sfx, announcer, cbs)
-    const btn = root.querySelector<HTMLButtonElement>('#btn-reward-close')!
-    expect(btn.textContent).toBe('Inspect board')
-    btn.click()
-    expect(advanceScene).not.toHaveBeenCalled()
+      const lossRecap = { ...recap, matchOutcome: 'loss', canRetry: true } as unknown as ChessUiPayload
+      const lossFlow = { ...flow, getLatestMatchHistoryEntry: () => ({ mode: 'match', outcome: 'loss', timestamp: 1, opponentId: 'x', opponentLabel: 'Amara' }) } as unknown as GameFlow
+      advanceScene.mockClear()
+      showRewardBundles([], lossFlow, lossRecap, sfx, announcer, cbs)
+      const btn = root.querySelector<HTMLButtonElement>('#btn-reward-close')!
+      expect(btn.textContent).toBe('Inspect board')
+      vi.advanceTimersByTime(400)
+      btn.click()
+      expect(advanceScene).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('shows the next rank seal as a concrete RP target', () => {
@@ -311,12 +323,37 @@ describe('showRewardBundles html', () => {
           clearLatestRecap: vi.fn(),
         },
       )
+      /* Closing (Esc) before the 60 ms timer fired must cancel deferred engine work. */
+      closeRewardOverlay()
+      vi.advanceTimersByTime(100)
+      expect(getCostliestMomentLine).not.toHaveBeenCalled()
+      /* Reopened: Run it back right after the sheet opens is the double tap (ignored); a deliberate press retries. */
+      showRewardBundles(
+        [],
+        flow,
+        null,
+        { playEventSfx: vi.fn() } as unknown as SfxController,
+        { say: vi.fn() } as unknown as Announcer,
+        {
+          openRewardOverlay: (html, setup, onCleanup) => {
+            root.innerHTML = html
+            cleanup = onCleanup
+            setup?.(root)
+          },
+          closeRewardOverlay,
+          openLab: vi.fn(),
+          updateAdvance: vi.fn(),
+          maybeShowPendingChapterPrompt: vi.fn(),
+          clearLatestRecap: vi.fn(),
+        },
+      )
+      closeRewardOverlay.mockClear()
+      root.querySelector<HTMLButtonElement>('#btn-reward-retry')!.click()
+      expect(retryCurrentBattle).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(400)
       root.querySelector<HTMLButtonElement>('#btn-reward-retry')!.click()
       expect(retryCurrentBattle).toHaveBeenCalledTimes(1)
       expect(closeRewardOverlay).toHaveBeenCalledTimes(1)
-      /* Closing before the 60 ms timer fired must cancel deferred engine work. */
-      vi.advanceTimersByTime(100)
-      expect(getCostliestMomentLine).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }

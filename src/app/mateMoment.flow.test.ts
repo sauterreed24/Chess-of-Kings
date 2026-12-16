@@ -210,6 +210,28 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
   })
 
+  it('a double tap on Advance during the beat opens the sheet and leaves it open (UI-1)', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    await vi.advanceTimersByTimeAsync(300)
+    const next = app.querySelector<HTMLButtonElement>('#btn-next')!
+    const progress = app.querySelector<HTMLElement>('#scene-progress')!.textContent
+    next.click()
+    expect(sheetOpen()).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
+    const advance = overlay.querySelector<HTMLButtonElement>('#btn-reward-close')!
+    expect(advance.dataset.advance).toBe('1')
+    expect(document.activeElement).toBe(advance)
+    await vi.advanceTimersByTimeAsync(120)
+    advance.click() /* the second tap (or Enter) lands on the sheet's own Advance */
+    expect(sheetOpen()).toBe(true)
+    expect(app.querySelector<HTMLElement>('#scene-progress')!.textContent).toBe(progress)
+    await vi.advanceTimersByTimeAsync(400)
+    advance.click() /* a deliberate press closes it and advances */
+    expect(sheetOpen()).toBe(false)
+    expect(app.querySelector<HTMLElement>('#scene-progress')!.textContent).not.toBe(progress)
+  })
+
   it('Reset during the beat cancels the delayed scroll to Advance', async () => {
     const { app, mate } = bootAtMate()
     const next = app.querySelector<HTMLButtonElement>('#btn-next')!

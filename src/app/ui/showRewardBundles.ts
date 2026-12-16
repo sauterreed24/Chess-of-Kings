@@ -193,6 +193,16 @@ export function fillRecapLesson(root: HTMLElement, flow: GameFlow, recap: ChessU
   }
 }
 
+/**
+ * A sheet's buttons open under the finger (or the Enter key) that opened it:
+ * the second half of a double tap must not close it unseen (BI-2, UI-1).
+ * True for 400 ms after the call.
+ */
+export function openedJustNow(): () => boolean {
+  const openedAt = performance.now()
+  return () => performance.now() - openedAt < 400
+}
+
 export type ShowRewardBundlesCallbacks = {
   openRewardOverlay: (html: string, setup?: (root: HTMLDivElement) => void, cleanup?: () => void) => void
   closeRewardOverlay: () => void
@@ -225,6 +235,7 @@ export function showRewardBundles(
   callbacks.openRewardOverlay(
     overlayHtml,
     (root) => {
+      const early = openedJustNow()
       if (flow.costliestLessonPending?.()) {
         lessonTimer = window.setTimeout(() => {
           lessonTimer = 0
@@ -232,6 +243,7 @@ export function showRewardBundles(
         }, 60)
       }
     root.querySelector<HTMLButtonElement>('#btn-reward-rematch')?.addEventListener('click', () => {
+      if (early()) return
       const ok = flow.rematchLastDuel()
       if (ok) {
         callbacks.closeRewardOverlay()
@@ -241,6 +253,7 @@ export function showRewardBundles(
       }
     })
     root.querySelector<HTMLButtonElement>('#btn-reward-retry')?.addEventListener('click', () => {
+      if (early()) return
       if (flow.retryCurrentBattle()) {
         callbacks.closeRewardOverlay()
         callbacks.clearLatestRecap()
@@ -249,6 +262,7 @@ export function showRewardBundles(
       }
     })
     root.querySelector<HTMLButtonElement>('#btn-reward-full-strength')?.addEventListener('click', () => {
+      if (early()) return
       if (flow.rematchAtFullStrength()) {
         callbacks.closeRewardOverlay()
         callbacks.clearLatestRecap()
@@ -258,6 +272,7 @@ export function showRewardBundles(
     })
       const closeBtn = root.querySelector<HTMLButtonElement>('#btn-reward-close')
       closeBtn?.addEventListener('click', () => {
+        if (early()) return
         /* The sheet's "Advance" button advances (playtest: it only closed the
            sheet, and the real Advance sat ~1300px down the page). "Inspect
            board" (after a loss) still just closes. */
