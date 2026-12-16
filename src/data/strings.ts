@@ -311,6 +311,23 @@ export const MENTOR_PREGAME = {
   checks: 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.',
 } as const
 
+/** Post-loss mentor lines (`lossRecoveryMentorLine`), kept verbatim. */
+export const LOSS_MENTOR_COPY = {
+  blunders: (n: number) =>
+    `Mentor Insight: ${n} blunders decided the file. Before moving, name checks, captures, and the loose defender.`,
+  endgame: (moves: number) =>
+    `Mentor Insight: the endgame frayed after ${moves} moves. Choose one proof: king march, active piece, or passed pawn.`,
+  blundersBy: (n: number, move: number) =>
+    `Mentor Insight: ${n} blunders by move ${move} decided it. Before each move, ask what the rival can capture next.`,
+  wings: 'Mentor Insight: the wings outran the center. Claim d/e control or open a file before another edge pawn.',
+  queen: 'Mentor Insight: the queen arrived before the court. Develop two minors, then make her threat earn time.',
+  checks: 'Mentor Insight: checks became noise. Give one only for mate, material, or a saved tempo.',
+  rhythm: 'Mentor Insight: this rival has your rhythm. Begin quieter, finish development, then make them overreach.',
+  mistakes: (n: number) =>
+    `Mentor Insight: ${n} mistakes came by degrees. After each reply, name the loose piece, weak square, king risk.`,
+  hinge: 'Mentor Insight: the ledger found the hinge. In the rematch, buy one quiet tempo for king safety.',
+} as const
+
 export type StatusLabel = (typeof STATUS_LABELS)[keyof typeof STATUS_LABELS]
 export type AnnounceKey = keyof typeof ANNOUNCE_TEMPLATES
 
