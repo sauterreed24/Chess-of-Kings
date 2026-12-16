@@ -153,10 +153,18 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
   stylePhoneHitTarget(sfx, phone && togglesOn)
   stylePhoneHitTarget(moveGuard, phone && togglesOn)
   if (!next || !tools || !actions || !manuscript) return
+  /* Moving a node blurs it: move Advance only when it is out of place, and
+     keep focus on it when it must move (focus fell to <body>, KS9-1). */
+  const dock = (to: Element, after: boolean) => {
+    if (after ? to.nextElementSibling === next : to.firstElementChild === next) return
+    const had = next.ownerDocument.activeElement === next
+    if (after) to.after(next)
+    else to.prepend(next)
+    if (had) next.focus({ preventScroll: true })
+  }
   if (hide) {
     const hint = tools.querySelector('#btn-hint')
-    if (hint) hint.after(next)
-    else tools.prepend(next)
+    dock(hint ?? tools, !!hint)
     styleDockedProve(next, true)
     stylePhoneHitTarget(hintBtn, Boolean(hintBtn && !hintBtn.hidden))
     stylePhoneHitTarget(reset, Boolean(reset && !reset.hidden))
@@ -172,7 +180,7 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
     stylePhoneHitTarget(hintBtn, phoneMatchTools && Boolean(hintBtn && !hintBtn.hidden))
     stylePhoneHitTarget(reset, phoneMatchTools && Boolean(reset && !reset.hidden))
     stylePhoneHitTarget(undo, phoneMatchTools && Boolean(undo && !undo.hidden))
-    actions.prepend(next)
+    dock(actions, false)
     const runBack = scope.querySelector<HTMLButtonElement>('#btn-run-back')
     tools.classList.toggle(
       'hidden',

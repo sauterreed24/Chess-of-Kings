@@ -177,6 +177,7 @@ export function mountApp(app: HTMLDivElement) {
     modalExempt: [rewardOverlay, confirmOverlay, liveAnnouncer],
   })
   const rewardOverlayCtl = createRewardOverlayController(rewardOverlay, {
+    fallbackFocus: advanceFocusTarget,
     onOpenChange(open) {
       screenCtl.setShellBackdropInert(rewardInertRestore, open, [
         rewardOverlay,
@@ -1254,15 +1255,29 @@ export function mountApp(app: HTMLDivElement) {
     if (announce) announcer.say('Passage fully revealed. Advance when ready.')
   }
 
+  /* A double tap must not skip the passage the first tap opened (BI-2): ignore
+     Advance for a moment after it changed the scene or revealed its text. */
+  let advanceAt = -1e9
+  /* Advance keeps focus; when the new scene disables it (a proof to make), the
+     scene heading takes focus instead of <body> (KS9-1). */
+  function advanceFocusTarget() {
+    if (!btnNext.disabled && !btnNext.closest('.hidden')) return btnNext
+    const h = app.querySelector<HTMLElement>('#play-chapter-title')
+    h?.setAttribute('tabindex', '-1')
+    return h
+  }
   function advanceOrReveal() {
-    if (!flow.canAdvance()) return
+    if (!flow.canAdvance() || Date.now() - advanceAt < 400) return
+    advanceAt = Date.now()
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
     }
     sfx.playEventSfx('advance')
+    const had = document.activeElement === btnNext
     flow.advanceScene()
     updateAdvance(flow)
+    if (had && (btnNext.disabled || document.activeElement !== btnNext)) advanceFocusTarget()?.focus({ preventScroll: true })
   }
 
   function revealBoardScene() {

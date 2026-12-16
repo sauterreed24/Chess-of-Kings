@@ -26,6 +26,8 @@ export type RewardOverlayController = {
 export type RewardOverlayControllerOptions = {
   /** Fires when visibility becomes open (true) or fully closed (false). */
   onOpenChange?: (open: boolean) => void
+  /** Focus target when the element focused before opening is gone on close. */
+  fallbackFocus?: () => HTMLElement | null
 }
 
 export function createRewardOverlayController(
@@ -61,6 +63,9 @@ export function createRewardOverlayController(
       focusBeforeOpen = null
       queueMicrotask(() => {
         if (prev && document.contains(prev)) prev.focus()
+        /* The saved square may be gone with its scene: never leave focus on <body>. */
+        const ae = document.activeElement
+        if (!ae || ae === document.body) options?.fallbackFocus?.()?.focus({ preventScroll: true })
       })
     },
 

@@ -14,6 +14,16 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     vi.restoreAllMocks()
   })
 
+  /* Advance ignores a press within 400 ms of the last (double-tap guard, BI-2):
+     step the clock past it before each scripted press. */
+  const realNow = Date.now.bind(Date)
+  let skew = 0
+  function press(next: HTMLButtonElement) {
+    skew += 500
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew)
+    next.click()
+  }
+
   function boot() {
     const app = document.createElement('div')
     document.body.appendChild(app)
@@ -196,7 +206,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     const tag = app.querySelector<HTMLElement>('#scene-tag')!
     for (let i = 0; i < 8 && !tag.textContent?.startsWith('Calibration'); i += 1) {
       expect(next.disabled).toBe(false)
-      next.click()
+      press(next)
     }
 
     expect(tag.textContent).toContain('Calibration')
@@ -218,7 +228,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     const next = app.querySelector<HTMLButtonElement>('#btn-next')!
     const tag = app.querySelector<HTMLElement>('#scene-tag')!
     for (let i = 0; i < 8 && !tag.textContent?.startsWith('Calibration'); i += 1) {
-      next.click()
+      press(next)
     }
     app.querySelector<HTMLButtonElement>('[data-square="e2"]')?.click()
     app.querySelector<HTMLButtonElement>('[data-square="e4"]')?.click()
@@ -249,7 +259,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     expect(progress.style.fontSize).toBe('0.7rem')
     expect(app.querySelector<HTMLElement>('#play-chapter-label')?.style.fontSize).toBe('0.7rem')
 
-    next.click()
+    press(next)
     expect(label.textContent).toBe('Advance')
     expect(progress.textContent).toContain('Passage 1')
     expect(app.querySelector('.narrative-body--revealed')).not.toBeNull()
@@ -257,7 +267,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     await Promise.resolve()
     expect(app.querySelector('#live-announcer')?.textContent).toContain('Passage fully revealed')
 
-    next.click()
+    press(next)
     expect(progress.textContent).toContain('Passage 2')
   })
 
@@ -306,9 +316,9 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
       app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
       const next = app.querySelector<HTMLButtonElement>('#btn-next')!
       const playScreen = app.querySelector<HTMLElement>('#screen-play')!
-      for (let i = 0; i < 5; i++) next.click()
+      for (let i = 0; i < 5; i++) press(next)
       playScreen.scrollTop = 321
-      next.click()
+      press(next)
       await new Promise((resolve) => window.requestAnimationFrame(resolve))
       expect(playScreen.scrollTop).toBe(0)
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'end', behavior: 'smooth' })
@@ -344,8 +354,8 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
       app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
       app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
       const next = app.querySelector<HTMLButtonElement>('#btn-next')!
-      for (let i = 0; i < 5; i++) next.click()
-      next.click()
+      for (let i = 0; i < 5; i++) press(next)
+      press(next)
       for (let i = 0; i < 3; i++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
       const boardBrass = app.querySelector<HTMLElement>('#board-stage .board-brass')!
       expect(scrollIntoView).toHaveBeenCalled()

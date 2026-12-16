@@ -76,3 +76,51 @@ describe('no single tap throws a game away (RP4, KS9-3)', () => {
     expect(document.activeElement?.hasAttribute('data-square')).toBe(true)
   })
 })
+
+describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('ignores a second press right after a scene change, keeps focus on Advance', () => {
+    const realNow = Date.now.bind(Date)
+    let skew = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew)
+    const app = document.createElement('div')
+    document.body.appendChild(app)
+    mountApp(app)
+    q<HTMLButtonElement>(app, '#btn-enter-archive').click()
+    q<HTMLButtonElement>(app, '.chapter-btn').click()
+    const next = q<HTMLButtonElement>(app, '#btn-next')
+    const progress = q<HTMLElement>(app, '#scene-progress')
+
+    next.click() /* reveal passage 1 */
+    skew += 500
+    next.focus()
+    next.click()
+    expect(progress.textContent).toContain('Passage 2')
+    expect(document.activeElement).toBe(next)
+    skew += 120
+    next.click() /* the second half of a double tap */
+    expect(progress.textContent).toContain('Passage 2')
+    expect(saved().completedSceneIds ?? []).not.toContain('pr-codex-pieces')
+
+    /* A reader who presses Enter once per passage still moves on. */
+    skew += 500
+    next.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(progress.textContent).toContain('Passage 3')
+
+    /* Advancing onto a proof disables Advance: focus lands on the scene heading. */
+    const tag = q<HTMLElement>(app, '#scene-tag')
+    next.focus()
+    for (let i = 0; i < 8 && !tag.textContent?.startsWith('Calibration'); i += 1) {
+      skew += 500
+      next.click()
+    }
+    expect(next.disabled).toBe(true)
+    expect(document.activeElement?.id).toBe('play-chapter-title')
+  })
+})
