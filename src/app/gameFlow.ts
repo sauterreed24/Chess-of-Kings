@@ -18,6 +18,7 @@ import {
   reliefLossStreak,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
+import { MENTOR_INSIGHT } from '../data/strings'
 import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
@@ -1572,17 +1573,17 @@ export class GameFlow {
     }
     const tilt = this.recentLossStreak()
     if (tilt >= 3) {
-      return 'Mentor Insight: stability protocol engaged. Simplify exchanges, castle early, and deny tactical chaos for five moves.'
+      return MENTOR_INSIGHT.tilt
     }
     if (this.sanLog.length < 8) return null
     if (this.tendencies.flankPawnPushes >= 8) {
-      return 'Mentor Insight: you push wing pawns often before center control. Stabilize d/e files first, then expand.'
+      return MENTOR_INSIGHT.flank
     }
     if (this.tendencies.earlyQueenMoves >= 4) {
-      return 'Mentor Insight: early queen development is drawing tempo losses. Let minor pieces build your threats first.'
+      return MENTOR_INSIGHT.queen
     }
     if (this.tendencies.repeatedChecksWithoutGain >= 3) {
-      return 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.'
+      return MENTOR_INSIGHT.checks
     }
     return null
   }
