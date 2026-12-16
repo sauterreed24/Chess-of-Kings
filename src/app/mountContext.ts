@@ -2,7 +2,6 @@ import type { Announcer } from './a11y/announcer'
 import type { SfxController } from './audio/sfx'
 import type { ChessUiPayload } from './gameFlow'
 import type { GameFlow } from './gameFlow'
-import type { RewardBundle } from '../types'
 
 /** Mutable play-surface state shared by chess UI and scene rendering. */
 export type MountPlayState = {
@@ -22,9 +21,6 @@ export type MountPlayState = {
   sheetTimer: number
   /** Opens that waiting sheet now; false when it was dropped (stale). */
   pendingSheet: (() => boolean) | null
-  /** Reward bundles a waiting sheet holds until it opens. A dropped sheet
-      leaves them here for the next render, so the reveal is never lost. */
-  heldRewards: RewardBundle[]
   latestResolvedForRecap: ChessUiPayload | null
   lastAdvanceSig: string
   advanceWasReady: boolean
@@ -45,7 +41,6 @@ export function createMountPlayState(): MountPlayState {
     recapShownForKey: '',
     sheetTimer: 0,
     pendingSheet: null,
-    heldRewards: [],
     latestResolvedForRecap: null,
     lastAdvanceSig: '',
     advanceWasReady: false,

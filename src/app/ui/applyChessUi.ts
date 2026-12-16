@@ -394,8 +394,7 @@ export function applyChessUi(
   }
   if (spokenMove) announcer.say(spokenMove)
 
-  /* Rewards a dropped sheet held come back here; a sheet still waiting keeps its own. */
-  const rewards = [...(play.pendingSheet ? [] : play.heldRewards.splice(0)), ...(flowRef?.consumePendingRewards() ?? [])]
+  const rewards = flowRef?.consumePendingRewards() ?? []
   let sheet: RewardBundle[] | null = null
   if (rewards.length) {
     const key = p.matchOutcome ? `${p.matchOutcome}|${p.ledgerFp}` : `reward|${p.ledgerFp}`
@@ -416,21 +415,20 @@ export function applyChessUi(
   if (sheet) {
     /* Let the final move land and sit a beat before the sheet covers the
        board (playtest: it opened mid-flight, under the flying piece). Under
-       reduced motion nothing flies, so it opens at once. A changed position
-       (Reset, Undo) or leaving the board drops a waiting sheet; another open
-       dialog defers it, so the two never stack or fight over focus. A
-       dropped sheet's rewards stay held for the next render. */
+       reduced motion nothing flies, so it opens at once. Any input that would
+       act on the board or leave it opens a waiting sheet at once (mountApp
+       revealPendingSheet); another open dialog defers it, so the two never
+       stack or fight over focus. It only ever opens over its own final
+       position: on any other board it drops itself. */
     const wait = landedBeatMs(flowRef?.board)
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
     play.pendingSheet = null
-    /* A sheet replaced while waiting hands its rewards on. */
-    const bundles = [...play.heldRewards.splice(0), ...sheet]
+    const bundles = sheet
     if (!wait) {
       callbacks.showRewardBundles(bundles)
     } else {
       const key = play.recapShownForKey
-      play.heldRewards = bundles
       const open = (): boolean => {
         window.clearTimeout(play.sheetTimer)
         play.sheetTimer = 0
@@ -443,7 +441,6 @@ export function applyChessUi(
           return true
         }
         play.pendingSheet = null
-        play.heldRewards = []
         callbacks.showRewardBundles(bundles)
         return true
       }

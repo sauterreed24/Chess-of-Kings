@@ -213,17 +213,21 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
   const closeRewardOverlay = () => rewardOverlayCtl.close()
-  /* A verdict sheet still waiting for the final move to land: a changed
-     position (Undo, Reset, a new scene) drops it, and its rewards show on
-     the next render; leaving the board parks it until the board is back
-     (openLab). Closing the keyboard help over the board does neither. */
-  const cancelPendingSheet = (park = false) => {
+  /* The verdict sheet waits out a ~0.75 s landing beat. The beat can be
+     skipped, never lost: every input that would act on the board or leave
+     it opens the waiting sheet over this board at once and is consumed
+     (revealPendingSheet), as Advance does. A new scene drops it. */
+  const cancelPendingSheet = () => {
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
-    if (!park) play.pendingSheet = null
+    play.pendingSheet = null
   }
+  /* Defensive only (unload, a route that skipped revealPendingSheet): the
+     waiting sheet is kept, not run. openLab offers it again, and it opens
+     only if the board still shows its own final position. */
   const leaveBoardOverlays = () => {
-    cancelPendingSheet(true)
+    window.clearTimeout(play.sheetTimer)
+    play.sheetTimer = 0
     closeRewardOverlay()
   }
   const openRewardOverlay = (
@@ -579,6 +583,13 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
 
+  /** Opens a verdict sheet still waiting out the landing beat, over the board
+   *  it belongs to. True when the caller's input is spent on that (the sheet
+   *  opened, or waits for an open dialog to close). */
+  function revealPendingSheet(): boolean {
+    return play.pendingSheet?.() === true
+  }
+
   function openLab() {
     leaveBoardOverlays()
     flow.setLastScreen('play')
@@ -598,6 +609,8 @@ export function mountApp(app: HTMLDivElement) {
     syncTitleButtons()
     focusWithoutScroll(btnVestibule)
     mobileBoardFit.apply()
+    /* Defensive: a sheet kept by leaveBoardOverlays opens only over its own
+       final position; on any other board it drops itself. */
     play.pendingSheet?.()
   }
 
@@ -630,6 +643,7 @@ export function mountApp(app: HTMLDivElement) {
 
   function closeLabIfActive(dest: LabExitDest): boolean | Promise<boolean> {
     if (!labOverlay.classList.contains('lab-overlay--active')) return true
+    if (revealPendingSheet()) return false
     const ok = confirmLeaveLabIfNeeded(dest)
     if (ok === false) return false
     if (ok === true) {
@@ -637,7 +651,8 @@ export function mountApp(app: HTMLDivElement) {
       return true
     }
     return ok.then((confirmed) => {
-      if (!confirmed) return false
+      /* A verdict that landed while the confirm was open is shown first. */
+      if (!confirmed || revealPendingSheet()) return false
       closeLab()
       return true
     })
@@ -1279,7 +1294,7 @@ export function mountApp(app: HTMLDivElement) {
     if (!flow.canAdvance() || now - advanceAt < 400) return
     advanceAt = now
     /* The recap is owed: Advance during the landing beat opens it now, never skips it. */
-    if (play.pendingSheet?.()) return
+    if (revealPendingSheet()) return
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
@@ -1530,6 +1545,7 @@ export function mountApp(app: HTMLDivElement) {
   })
   btnNext.addEventListener('click', advanceOrReveal)
   btnSkipAhead.addEventListener('click', async () => {
+    if (revealPendingSheet()) return
     const target = Number(btnSkipAhead.dataset.target)
     if (!Number.isInteger(target)) return
     const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
@@ -1541,22 +1557,46 @@ export function mountApp(app: HTMLDivElement) {
     flow.jumpToScene(flow.chapterIndex, target)
     window.requestAnimationFrame(() => mobileBoardFit.apply())
   })
-  btnUndo.addEventListener('click', () => { cancelPendingSheet(); sfx.playEventSfx('undo'); flow.undo(); updateAdvance(flow) })
+  btnUndo.addEventListener('click', () => {
+    if (revealPendingSheet()) return
+    sfx.playEventSfx('undo')
+    flow.undo()
+    updateAdvance(flow)
+  })
   btnRunBack.addEventListener('click', () => {
+    if (revealPendingSheet()) return
     sfx.playEventSfx('advance')
     if (flow.retryCurrentBattle()) updateAdvance(flow)
   })
   btnReset.addEventListener('click', async () => {
+    /* A finished game never asks, so a Reset in the landing beat lands here at
+       once; a verdict that landed while the confirm was open is shown first too. */
     if (flow.resetNeedsConfirm() && !(await confirmDialogCtl.open(CONFIRM_COPY.resetBoard))) {
       btnReset.focus()
       return
     }
-    cancelPendingSheet()
+    if (revealPendingSheet()) return
     flow.resetChessScene()
     updateAdvance(flow)
     focusBoard() /* Reset hides on the empty board */
   })
-  btnHint.addEventListener('click', () => { sfx.playEventSfx('advance'); flow.requestHint() })
+  btnHint.addEventListener('click', () => {
+    if (revealPendingSheet()) return
+    sfx.playEventSfx('advance')
+    flow.requestHint()
+  })
+  /* A square tapped (or pressed) during the landing beat opens the waiting
+     verdict sheet; the board never sees that press. */
+  boardStage.addEventListener(
+    'click',
+    (e) => {
+      if (!(e.target instanceof Element) || !e.target.closest('[data-square]')) return
+      if (!revealPendingSheet()) return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    true,
+  )
 
   let advanceTicker = 0
   const scheduleAdvanceTick = () => {
