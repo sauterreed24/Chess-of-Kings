@@ -124,7 +124,6 @@ export function mountApp(app: HTMLDivElement) {
   const turnPulseEl = app.querySelector<HTMLSpanElement>('#turn-pulse')!
   const moveCounterEl = app.querySelector<HTMLSpanElement>('#move-counter')!
   const recoveryControls = app.querySelector<HTMLDivElement>('#recovery-controls')!
-  const btnRecoveryRestore = app.querySelector<HTMLButtonElement>('#btn-recovery-restore')!
   const btnRecoveryDismiss = app.querySelector<HTMLButtonElement>('#btn-recovery-dismiss')!
   const aiPersonaEl = app.querySelector<HTMLParagraphElement>('#ai-persona')!
   const aiFlavorEl = app.querySelector<HTMLParagraphElement>('#ai-flavor')!
@@ -178,6 +177,7 @@ export function mountApp(app: HTMLDivElement) {
     modalExempt: [rewardOverlay, confirmOverlay, liveAnnouncer],
   })
   const rewardOverlayCtl = createRewardOverlayController(rewardOverlay, {
+    fallbackFocus: advanceFocusTarget,
     onOpenChange(open) {
       screenCtl.setShellBackdropInert(rewardInertRestore, open, [
         rewardOverlay,
@@ -250,7 +250,6 @@ export function mountApp(app: HTMLDivElement) {
     boardGuide,
     mobileBoardGuide,
     recoveryControls,
-    btnRecoveryRestore,
     btnUndo,
     btnRunBack,
     moveLedger,
@@ -353,9 +352,7 @@ export function mountApp(app: HTMLDivElement) {
     syncPhoneHitTarget(btnMoveGuard, matchTogglesOn)
     syncPhoneHitTarget(btnUndo, !btnUndo.hidden)
     syncPhoneHitTarget(btnRunBack, !btnRunBack.hidden)
-    const recoveryOn = !recoveryControls.classList.contains('hidden')
-    syncPhoneHitTarget(btnRecoveryRestore, recoveryOn)
-    syncPhoneHitTarget(btnRecoveryDismiss, recoveryOn)
+    syncPhoneHitTarget(btnRecoveryDismiss, !recoveryControls.classList.contains('hidden'))
     for (const el of chapterQuickActions.querySelectorAll<HTMLElement>('.chapter-quick-actions__btn')) {
       syncPhoneHitTarget(el, !chapterQuickActions.classList.contains('hidden'))
     }
@@ -1258,15 +1255,29 @@ export function mountApp(app: HTMLDivElement) {
     if (announce) announcer.say('Passage fully revealed. Advance when ready.')
   }
 
+  /* A double tap must not skip the passage the first tap opened (BI-2): ignore
+     Advance for a moment after it changed the scene or revealed its text. */
+  let advanceAt = -1e9
+  /* Advance keeps focus; when the new scene disables it (a proof to make), the
+     scene heading takes focus instead of <body> (KS9-1). */
+  function advanceFocusTarget() {
+    if (!btnNext.disabled && !btnNext.closest('.hidden')) return btnNext
+    const h = app.querySelector<HTMLElement>('#play-chapter-title')
+    h?.setAttribute('tabindex', '-1')
+    return h
+  }
   function advanceOrReveal() {
-    if (!flow.canAdvance()) return
+    if (!flow.canAdvance() || Date.now() - advanceAt < 400) return
+    advanceAt = Date.now()
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
     }
     sfx.playEventSfx('advance')
+    const had = document.activeElement === btnNext
     flow.advanceScene()
     updateAdvance(flow)
+    if (had && (btnNext.disabled || document.activeElement !== btnNext)) advanceFocusTarget()?.focus({ preventScroll: true })
   }
 
   function revealBoardScene() {
@@ -1530,12 +1541,12 @@ export function mountApp(app: HTMLDivElement) {
     storageFailureBanner.classList.add('hidden')
   })
   if (streakBoot.persistOk === false) showStorageFailureBanner()
+  /* A button that hides itself must not drop focus to <body>: hand it to the board. */
+  const focusBoard = () =>
+    boardStage.querySelector<HTMLElement>('[data-square][tabindex="0"]')?.focus({ preventScroll: true })
   btnRecoveryDismiss.addEventListener('click', () => {
     flow.dismissSessionRecoveredNotice()
-  })
-  btnRecoveryRestore.addEventListener('click', () => {
-    flow.restoreStablePosition()
-    updateAdvance(flow)
+    focusBoard()
   })
   btnNext.addEventListener('click', advanceOrReveal)
   btnSkipAhead.addEventListener('click', async () => {
@@ -1555,7 +1566,15 @@ export function mountApp(app: HTMLDivElement) {
     sfx.playEventSfx('advance')
     if (flow.retryCurrentBattle()) updateAdvance(flow)
   })
-  btnReset.addEventListener('click', () => { flow.resetChessScene(); updateAdvance(flow) })
+  btnReset.addEventListener('click', async () => {
+    if (flow.resetNeedsConfirm() && !(await confirmDialogCtl.open(CONFIRM_COPY.resetBoard))) {
+      btnReset.focus()
+      return
+    }
+    flow.resetChessScene()
+    updateAdvance(flow)
+    focusBoard() /* Reset hides on the empty board */
+  })
   btnHint.addEventListener('click', () => { sfx.playEventSfx('advance'); flow.requestHint() })
 
   let advanceTicker = 0

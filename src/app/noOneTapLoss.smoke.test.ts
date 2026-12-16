@@ -1,0 +1,126 @@
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CONFIRM_COPY } from '../data/strings'
+import { mountApp } from './mountApp'
+
+const SAVE_KEY = 'calculus-of-kings-progress-v3'
+/* Chapter I, Amara's match, four plies in (1.e4 e5 2.Nf3 Nc6), White to move. */
+const fixture = JSON.parse(
+  readFileSync(
+    resolve(dirname(fileURLToPath(import.meta.url)), '../../eval/fixtures/match-in-progress.state.json'),
+    'utf8',
+  ),
+) as { origins: Array<{ localStorage: Array<{ name: string; value: string }> }> }
+
+function bootMatch() {
+  for (const { name, value } of fixture.origins[0]!.localStorage) localStorage.setItem(name, value)
+  const app = document.createElement('div')
+  document.body.appendChild(app)
+  mountApp(app)
+  return app
+}
+
+const saved = () => JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
+const q = <T extends HTMLElement>(app: HTMLElement, sel: string) => app.querySelector<T>(sel)!
+
+describe('no single tap throws a game away (RP4, KS9-3)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('Reset on a live match asks first; Stay keeps every move and focus on Reset', async () => {
+    const app = bootMatch()
+    const reset = q<HTMLButtonElement>(app, '#btn-reset')
+    const overlay = q<HTMLElement>(app, '#confirm-overlay')
+    expect(q(app, '#move-counter').textContent).toContain('4 ply')
+
+    reset.focus()
+    reset.click()
+    expect(overlay.classList.contains('hidden')).toBe(false)
+    expect(overlay.textContent).toContain(CONFIRM_COPY.resetBoard.title)
+    q<HTMLButtonElement>(app, '#btn-confirm-cancel').click()
+    await vi.waitFor(() => expect(document.activeElement).toBe(reset))
+    expect(overlay.classList.contains('hidden')).toBe(true)
+    expect(q(app, '#move-counter').textContent).toContain('4 ply')
+    expect(saved().inProgress.sanLog).toEqual(['e4', 'e5', 'Nf3', 'Nc6'])
+
+    reset.click()
+    q<HTMLButtonElement>(app, '#btn-confirm-ok').click()
+    await vi.waitFor(() => expect(q(app, '#move-counter').textContent).toContain('0 ply'))
+    expect(saved().inProgress.sanLog).toEqual([])
+    /* Reset hides itself on the empty board: focus goes to the board, not <body>. */
+    await Promise.resolve()
+    expect(document.activeElement?.hasAttribute('data-square')).toBe(true)
+
+    /* Nothing left to lose: the empty board resets without a dialog. */
+    reset.click()
+    expect(overlay.classList.contains('hidden')).toBe(true)
+  })
+
+  it('the restored-game strip is plain words with one OK, and OK keeps the game', () => {
+    const app = bootMatch()
+    const strip = q<HTMLElement>(app, '#recovery-controls')
+    expect(strip.classList.contains('hidden')).toBe(false)
+    expect(strip.textContent).toContain('Game restored where you left off.')
+    expect(strip.querySelectorAll('button')).toHaveLength(1)
+    expect(app.querySelector('#btn-recovery-restore')).toBeNull()
+
+    q<HTMLButtonElement>(app, '#btn-recovery-dismiss').click()
+    expect(strip.classList.contains('hidden')).toBe(true)
+    expect(q(app, '#move-counter').textContent).toContain('4 ply')
+    expect(saved().inProgress.sanLog).toHaveLength(4)
+    expect(document.activeElement?.hasAttribute('data-square')).toBe(true)
+  })
+})
+
+describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('ignores a second press right after a scene change, keeps focus on Advance', () => {
+    const realNow = Date.now.bind(Date)
+    let skew = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew)
+    const app = document.createElement('div')
+    document.body.appendChild(app)
+    mountApp(app)
+    q<HTMLButtonElement>(app, '#btn-enter-archive').click()
+    q<HTMLButtonElement>(app, '.chapter-btn').click()
+    const next = q<HTMLButtonElement>(app, '#btn-next')
+    const progress = q<HTMLElement>(app, '#scene-progress')
+
+    next.click() /* reveal passage 1 */
+    skew += 500
+    next.focus()
+    next.click()
+    expect(progress.textContent).toContain('Passage 2')
+    expect(document.activeElement).toBe(next)
+    skew += 120
+    next.click() /* the second half of a double tap */
+    expect(progress.textContent).toContain('Passage 2')
+    expect(saved().completedSceneIds ?? []).not.toContain('pr-codex-pieces')
+
+    /* A reader who presses Enter once per passage still moves on. */
+    skew += 500
+    next.blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    expect(progress.textContent).toContain('Passage 3')
+
+    /* Advancing onto a proof disables Advance: focus lands on the scene heading. */
+    const tag = q<HTMLElement>(app, '#scene-tag')
+    next.focus()
+    for (let i = 0; i < 8 && !tag.textContent?.startsWith('Calibration'); i += 1) {
+      skew += 500
+      next.click()
+    }
+    expect(next.disabled).toBe(true)
+    expect(document.activeElement?.id).toBe('play-chapter-title')
+  })
+})

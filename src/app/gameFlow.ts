@@ -160,7 +160,6 @@ export type ChessUiPayload = {
   aiFlavor: string | null
   tacticalPulse: string | null
   sessionRecovered: boolean
-  canRestoreStable: boolean
   /** Show the one-tap rematch affordance (finished duel/match, not won). */
   canRetry: boolean
   /** Show the on-demand learning hint (player's turn on a live board). */
@@ -660,6 +659,11 @@ export class GameFlow {
     return this.history.length > 0
   }
 
+  /** Reset would throw away a live game: the player has moved and the board is not over. */
+  resetNeedsConfirm(): boolean {
+    return this.hasUndoablePlayerMove() && !this.isSceneTerminalForCurrentMode()
+  }
+
   resumeRecoverableSession(): boolean {
     const snap = this.snapshots.getPendingSnapshot()
     if (!this.canResumeSnapshot(snap)) {
@@ -1081,7 +1085,6 @@ export class GameFlow {
       tacticalPulse:
         this.mode === 'puzzle' || this.mode === 'calibration' ? null : this.lastTacticalPulse,
       sessionRecovered: this.sessionRecoveredNotice,
-      canRestoreStable: this.history.length > 1 && !this.aiThinking,
       canRetry:
         (this.mode === 'duel' || this.mode === 'match') &&
         (matchOutcome === 'loss' || matchOutcome === 'draw' || this.studying),
@@ -1139,44 +1142,6 @@ export class GameFlow {
     if (!this.sessionRecoveredNotice) return
     this.sessionRecoveredNotice = false
     this.emitChess()
-  }
-
-  restoreStablePosition(): boolean {
-    const sc = this.currentScene()
-    if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return false
-    if (!this.history.length) return false
-    this.cancelAiTimer()
-    const stableFen = this.history[0]!
-    this.chess.load(stableFen)
-    this.history = [stableFen]
-    this.sanLog = []
-    this.sanQuality = []
-    this.evalTrace = []
-    this.lastAiMoveKey = null
-    this.lastTacticalPulse = null
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
-    this.rivalResignedFen = null
-    this.lastResolvedOutcomeKey = this.scoredOutcome = null
-    this.studying = false
-    this.boardSelection = emptyBoardSelection()
-    this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
-    if (this.mode === 'calibration') this.calibrationMoves = 0
-    if (this.mode === 'match' || this.mode === 'duel') this.scriptedMoveIndex = 0
-    this.lastCoachTip = 'Stable position restored; rebuild safely.'
-    const pickMode: BoardPickMode =
-      this.mode === 'duel' ? 'solo' : sc.type === 'freeplay' ? 'free' : this.sceneUsesBoard(sc) ? 'solo' : 'off'
-    this.board?.draw(this.chess, null, { mode: pickMode, soloColor: this.playerColor })
-    this.board?.setInteraction(true)
-    this.sessionRecoveredNotice = false
-    this.persist()
-    this.emitChess()
-    if ((this.mode === 'duel' || sc.type !== 'freeplay') && this.chess.turn() !== this.playerColor && !this.isSceneTerminalForCurrentMode()) {
-      this.scheduleAiMove()
-    }
-    return true
   }
 
   private currentAiPersona(): string | null {

@@ -68,7 +68,6 @@ export type MountDomRefs = {
   boardGuide: HTMLParagraphElement
   mobileBoardGuide: HTMLParagraphElement
   recoveryControls: HTMLDivElement
-  btnRecoveryRestore: HTMLButtonElement
   btnUndo: HTMLButtonElement
   btnRunBack: HTMLButtonElement
   moveLedger: HTMLDivElement

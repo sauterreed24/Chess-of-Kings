@@ -54,7 +54,6 @@ function refs(): MountDomRefs {
     boardGuide: node<HTMLParagraphElement>('p'),
     mobileBoardGuide: node<HTMLParagraphElement>('p'),
     recoveryControls,
-    btnRecoveryRestore: node<HTMLButtonElement>('button'),
     btnUndo: node<HTMLButtonElement>('button'),
     btnRunBack: node<HTMLButtonElement>('button'),
     btnHint: node<HTMLButtonElement>('button'),
@@ -105,7 +104,6 @@ function payload(chess: Chess): ChessUiPayload {
     aiFlavor: null,
     tacticalPulse: null,
     sessionRecovered: false,
-    canRestoreStable: false,
     boardGuide: 'Calibration complete.',
   }
 }
@@ -113,6 +111,33 @@ function payload(chess: Chess): ChessUiPayload {
 describe('applyChessUi', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('keeps Take back and Hint in the row, disabled, while the rival thinks (BI-1)', () => {
+    const chess = new Chess()
+    chess.move('e4')
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const thinking = { ...payload(chess), calibration: undefined, aiThinking: true, canUndo: false, canHint: false }
+    applyChessUi(thinking, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnUndo.disabled]).toEqual([false, true])
+    expect([dom.btnHint.hidden, dom.btnHint.disabled]).toEqual([false, true])
+    expect(dom.btnReset.hidden).toBe(false)
+
+    /* Nothing to hold before the first ply, after the game ends, or for calibration's Take back. */
+    applyChessUi({ ...thinking, sanLog: [], sanQuality: [], ledgerFp: 2 }, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnHint.hidden]).toEqual([true, true])
+    applyChessUi({ ...thinking, matchOutcome: 'loss', ledgerFp: 3 }, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnHint.hidden]).toEqual([true, true])
+    applyChessUi({ ...thinking, calibration: { current: 1, target: 4 }, ledgerFp: 4 }, rt, cbs)
+    expect(dom.btnUndo.hidden).toBe(true)
   })
 
   it('prioritizes a sealed calibration proof over the raw side to move', () => {
@@ -651,7 +676,6 @@ describe('applyChessUi', () => {
         canUndo: false,
         canRetry: true,
         sessionRecovered: true,
-        canRestoreStable: true,
         sanLog: ['f3', 'e5', 'g4', 'Qh4'],
         sanQuality: [null, null, null, null],
         canHint: false,
@@ -661,7 +685,6 @@ describe('applyChessUi', () => {
     )
     expect(dom.btnRunBack.hidden).toBe(false)
     expect(dom.btnRunBack.style.minHeight).toBe('44px')
-    expect(dom.btnRecoveryRestore.style.minHeight).toBe('44px')
     expect(dismiss.style.minHeight).toBe('44px')
     expect(dom.recoveryControls.classList.contains('hidden')).toBe(false)
   })

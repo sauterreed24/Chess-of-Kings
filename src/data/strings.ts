@@ -202,6 +202,12 @@ export const CONFIRM_COPY = {
     message: 'Starting this duel will discard your recoverable campaign or board session.',
     confirmLabel: 'Start duel',
   },
+  resetBoard: {
+    title: 'Start this game over?',
+    message: 'The moves you have played will be cleared. This cannot be undone.',
+    confirmLabel: 'Start over',
+    cancelLabel: 'Keep playing',
+  },
   newChronicle: {
     title: 'Begin a new chronicle?',
     message: 'Your saved expedition, unlocks, and chronicle will be cleared from this browser.',

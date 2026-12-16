@@ -819,15 +819,8 @@ html.force-reduced-motion .title-hero__plate { backdrop-filter: none; }
   margin-top: 0.35rem;
 }
 .recovery-badge {
-  font-family: var(--font-mono);
-  font-size: 0.52rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8rem;
   color: #b9e0ff;
-  background: rgba(52, 104, 152, 0.28);
-  border: 1px solid rgba(110, 168, 220, 0.45);
-  border-radius: 3px;
-  padding: 0.2rem 0.38rem;
 }
 @keyframes pulse-in {
   from { opacity: 0; transform: translateX(-4px); }
@@ -2734,10 +2727,6 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
 
 .screen-play--board-scene .recovery-controls {
   margin-top: 0;
-}
-
-.screen-play--board-scene .recovery-badge {
-  padding: 0.17rem 0.34rem;
 }
 
 .status-pill--thinking::after {

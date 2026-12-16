@@ -190,19 +190,15 @@ export function applyChessUi(
   play.prevPuzzleSlipped = p.puzzleSlipped
   dom.boardGuide.textContent = p.boardGuide
   dom.mobileBoardGuide.textContent = p.boardGuide
-  if (p.sessionRecovered) {
-    dom.recoveryControls.classList.remove('hidden')
-    dom.btnRecoveryRestore.disabled = !p.canRestoreStable
-  } else {
-    dom.recoveryControls.classList.add('hidden')
-  }
-  const recoveryDismiss = dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss')
-  syncPhoneHitTarget(dom.btnRecoveryRestore, p.sessionRecovered)
-  syncPhoneHitTarget(recoveryDismiss, p.sessionRecovered)
+  dom.recoveryControls.classList.toggle('hidden', !p.sessionRecovered)
+  syncPhoneHitTarget(dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss'), p.sessionRecovered)
   syncIdleInstrumentHeader(dom)
 
+  /* While the rival thinks, Take back and Hint keep their slots (disabled) so
+     Reset never stretches under a finger reaching for Take back (BI-1). */
+  const holdSlot = p.aiThinking && p.sanLog.length > 0 && !p.matchOutcome
   dom.btnUndo.disabled = !p.canUndo
-  dom.btnUndo.hidden = !p.canUndo
+  dom.btnUndo.hidden = !p.canUndo && !(holdSlot && !calibration)
   dom.btnRunBack.hidden = !p.canRetry
   /* Take back / Reset occupy a second phone row before any ply exists.
      Phone puzzles already dock Prove; Reset wraps full-width under Advance
@@ -217,7 +213,7 @@ export function applyChessUi(
   const idleTools = p.sanLog.length === 0
   const puzzleDocked = nextDocked && !calibration
   dom.btnHint.disabled = !p.canHint
-  dom.btnHint.hidden = !p.canHint || (nextDocked && !!calibration)
+  dom.btnHint.hidden = !(p.canHint || holdSlot) || (nextDocked && !!calibration)
   dom.btnReset.dataset.puzzleSpent = String(p.puzzleSpent) /* read again on phone resize (labModal) */
   dom.btnReset.hidden = idleTools || (puzzleDocked && !p.puzzleSpent)
   syncPhoneHitTarget(dom.btnHint, !dom.btnHint.hidden)
