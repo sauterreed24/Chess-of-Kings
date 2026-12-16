@@ -75,6 +75,8 @@ export function createSfxController(opts: SfxControllerOptions): SfxController {
   let enabled = opts.enabled
   let ctx: AudioContext | null = null
   let unlocked = false
+  /** AudioContext time when the last outcome sting (victory/defeat/solved) ends. */
+  let stingEnd = 0
   const factory = opts.audioContextFactory ?? defaultAudioContextFactory
 
   function unlockContext(): AudioContext | null {
@@ -185,7 +187,10 @@ export function createSfxController(opts: SfxControllerOptions): SfxController {
       }
       const cue = cues[event]
       const notes: Array<[number, number, number]> = [[cue.freq, 0, cue.dur], ...(tails[event] ?? [])]
-      const now = c.currentTime
+      /* The reward chime waits for an outcome phrase to finish instead of
+         sounding over its first note. */
+      const now = event === 'reward' ? Math.max(c.currentTime, stingEnd) : c.currentTime
+      if (tails[event]) stingEnd = now + Math.max(...notes.map(([, at, dur]) => at + dur))
       for (const [freq, at, dur] of notes) {
         const osc = c.createOscillator()
         const gain = c.createGain()
