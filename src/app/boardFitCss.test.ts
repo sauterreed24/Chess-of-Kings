@@ -47,4 +47,12 @@ describe('compact board fit CSS', () => {
     expect(body).toMatch(/background:\s*var\(--ink\)/)
     expect(body).toMatch(/border-radius:\s*1em/)
   })
+
+  it('gives a relief game a fixed two-line dossier, so the handicap is never clipped (NP4)', () => {
+    const body = ruleBody('.instrument-header--steady .ai-persona--relief')
+    expect(body).toMatch(/-webkit-line-clamp:\s*2/)
+    /* Fixed height for the whole game: the board must not move between plies (C14). */
+    expect(body).toMatch(/min-height:\s*2\.6em/)
+    expect(body).toMatch(/line-height:\s*1\.3/)
+  })
 })

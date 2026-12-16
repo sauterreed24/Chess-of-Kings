@@ -1167,7 +1167,9 @@ export class GameFlow {
         tuned.searchDepth < authored.searchDepth,
         this.reliefTrialLabel(),
       )
-      return `${this.matchScene.opponentName} · ${base.label} · ${conversionSchoolNoun(tuned.conversionPersona)}${relief ? ` (${relief})` : ''}`
+      /* Relief right after the name: the steady header clamps this line, and
+         a handicap must never be the part that is cut (playtest NP4). */
+      return `${this.matchScene.opponentName}${relief ? ` (${relief})` : ''} · ${base.label} · ${conversionSchoolNoun(tuned.conversionPersona)}`
     }
     return null
   }

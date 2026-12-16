@@ -99,18 +99,18 @@ describe('rematch relief in the campaign', () => {
 
   it('two straight losses: the third try plays at relief III, said in the court dossier', () => {
     const { persona } = flowAt('c1-match-edred', ['loss', 'loss'])
-    expect(persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
+    expect(persona()).toMatch(/^\w+ \(rematch relief III: calculates shallower\) · /)
   })
 
   it('a rival already on the depth floor is labelled honestly', () => {
     const { persona } = flowAt('c1-match-amara', ['loss'])
-    expect(persona()).toMatch(/\(rematch relief I: plays looser\)$/)
+    expect(persona()).toMatch(/^\w+ \(rematch relief I: plays looser\) · /)
   })
 
   it('trial early-relief: the first meeting is already at step I, labelled as the trial', () => {
     const before = searched.length
     expect(flowAt('c1-match-edred', [], ['early-relief']).persona()).toMatch(
-      /\(early relief \(trial\) I: calculates shallower\)$/,
+      /^\w+ \(early relief \(trial\) I: calculates shallower\) · /,
     )
     expect(flowAt('c1-match-edred', ['loss', 'loss'], ['early-relief']).persona()).toMatch(/early relief \(trial\) III:/)
     expect(flowAt('c1-match-edred', ['loss', 'win'], ['early-relief']).persona()).toMatch(/early relief \(trial\) I:/)
@@ -119,10 +119,10 @@ describe('rematch relief in the campaign', () => {
 
   it('third-try relief: tries one and two are unchanged, the third and later play at step III', () => {
     expect(flowAt('c1-match-edred', []).persona()).not.toMatch(/relief/)
-    expect(flowAt('c1-match-edred', ['loss']).persona()).toMatch(/\(rematch relief I: calculates shallower\)$/)
-    expect(flowAt('c1-match-edred', ['loss', 'loss']).persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
+    expect(flowAt('c1-match-edred', ['loss']).persona()).toMatch(/^\w+ \(rematch relief I: calculates shallower\) · /)
+    expect(flowAt('c1-match-edred', ['loss', 'loss']).persona()).toMatch(/^\w+ \(rematch relief III: calculates shallower\) · /)
     expect(flowAt('c1-match-edred', ['loss', 'loss', 'loss']).persona()).toMatch(
-      /\(rematch relief III: calculates shallower\)$/,
+      /^\w+ \(rematch relief III: calculates shallower\) · /,
     )
     expect(flowAt('c1-match-edred', ['loss', 'loss', 'win']).persona()).not.toMatch(/relief/)
   })

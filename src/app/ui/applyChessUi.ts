@@ -166,6 +166,8 @@ export function applyChessUi(
   } else {
     dom.aiPersonaEl.classList.add('hidden')
   }
+  /* A relief game gets a fixed second line, so the handicap is never clipped. */
+  dom.aiPersonaEl.classList.toggle('ai-persona--relief', /relief/.test(p.aiPersona ?? ''))
   if (p.aiFlavor) {
     dom.aiFlavorEl.textContent = p.aiFlavor
     dom.aiFlavorEl.classList.remove('hidden')
@@ -332,7 +334,7 @@ export function applyChessUi(
     const key = `${p.matchOutcome}|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
       play.announcedOutcomeKey = key
-      const rival = p.aiPersona?.replace(/\s*\(.*\)\s*$/, '').trim() || 'the rival'
+      const rival = p.aiPersona?.replace(/\s*\(.*\)/, '').trim() || 'the rival'
       const tmpl =
         p.matchOutcome === 'win'
           ? ANNOUNCE_TEMPLATES.matchWin

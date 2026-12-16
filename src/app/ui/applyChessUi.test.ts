@@ -268,14 +268,14 @@ describe('applyChessUi', () => {
         sanLog: ['Ke4'],
         status: 'Resigned — the rival concedes a lost position.',
         matchOutcome: 'win',
-        aiPersona: 'Amara (rematch relief I: plays looser)',
+        aiPersona: 'Amara (rematch relief I: plays looser) · Novice Court · open school',
       },
       { dom, play, getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer },
       { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
     )
     expect(dom.boardStatus.textContent).toBe('Rival resigned')
     expect(announcer.say).toHaveBeenCalledTimes(1)
-    expect(announcer.say.mock.calls[0]![0]).toMatch(/The rival resigns\. .*Amara\.$/)
+    expect(announcer.say.mock.calls[0]![0]).toMatch(/The rival resigns\. .*Amara · Novice Court · open school\.$/)
   })
 
   it('names a dead draw on the status pill and in the announcement (legal moves remain)', () => {
@@ -361,6 +361,27 @@ describe('applyChessUi', () => {
     expect(header.classList.contains('instrument-header--steady')).toBe(true)
     applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', matchOutcome: 'win' }, rt, cbs)
     expect(header.classList.contains('instrument-header--steady')).toBe(false)
+  })
+
+  it('a relief game keeps the handicap in view: a fixed two-line dossier, relief before the school (NP4)', () => {
+    const chess = new Chess()
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const eased = 'Amara (rematch relief III: plays looser) · Novice Court · open school'
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased }, rt, cbs)
+    expect(dom.aiPersonaEl.textContent).toBe(`Court dossier — ${eased}`)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased, aiThinking: true }, rt, cbs)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara · Novice Court · open school' }, rt, cbs)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(false)
   })
 
   it('keeps the mated king ringed on the final board', () => {
