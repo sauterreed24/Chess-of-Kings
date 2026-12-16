@@ -366,4 +366,6 @@ Round 2
   evaluator artifacts from steering a round (two did this session).
 
 ## Playtest notes (from the owner, dated)
-- None yet.
+- 2026-12-16: "Yes merge, and switch third-try relief on by default" — trial `third-try-relief` kept
+  (now default, switch removed); Pass 157 merged (#182). Earlier verdicts: session-2 decisions all
+  approved. Open trials (full-strength, rival-voice, early-relief) have no verdict yet.
