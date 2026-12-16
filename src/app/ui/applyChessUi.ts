@@ -17,6 +17,16 @@ export type ApplyChessUiCallbacks = {
   revealBoardScene: () => void
 }
 
+/**
+ * How long to let a game-ending move land and sit before covering or
+ * scrolling the board: the carry still in flight plus a beat, at least
+ * 700 ms; 0 when nothing is moving (reduced motion, restored boards).
+ */
+export function landedBeatMs(board: { settleMs(): number } | null | undefined): number {
+  const settle = board?.settleMs() ?? 0
+  return settle && Math.max(700, settle + 300)
+}
+
 function isDomHidden(el: HTMLElement | null | undefined): boolean {
   return !el || el.classList.contains('hidden')
 }
@@ -375,20 +385,41 @@ export function applyChessUi(
   if (spokenMove) announcer.say(spokenMove)
 
   const rewards = flowRef?.consumePendingRewards() ?? []
+  let sheet: RewardBundle[] | null = null
   if (rewards.length) {
     const key = p.matchOutcome ? `${p.matchOutcome}|${p.ledgerFp}` : `reward|${p.ledgerFp}`
     play.recapShownForKey = key
-    callbacks.showRewardBundles(rewards)
+    sheet = rewards
   } else if (p.matchOutcome && play.latestResolvedForRecap) {
     const key = `${p.matchOutcome}|${p.ledgerFp}`
     if (key !== play.recapShownForKey) {
       play.recapShownForKey = key
       /* Losses and draws still earn a Verdict Recap — rating delta, study line, rematch. */
-      callbacks.showRewardBundles([])
+      sheet = []
     }
   } else {
     if (!p.matchOutcome) play.recapShownForKey = ''
     callbacks.maybeShowPendingChapterPrompt()
+  }
+
+  if (sheet) {
+    /* Let the final move land and sit a beat before the sheet covers the
+       board (playtest: it opened mid-flight, under the flying piece). Under
+       reduced motion nothing flies, so it opens at once. Reset, Undo,
+       Advance or leaving the board (closeRewardOverlay) drops a waiting sheet. */
+    const wait = landedBeatMs(flowRef?.board)
+    window.clearTimeout(play.sheetTimer)
+    play.sheetTimer = 0
+    if (!wait) {
+      callbacks.showRewardBundles(sheet)
+    } else {
+      const key = play.recapShownForKey
+      const bundles = sheet
+      play.sheetTimer = window.setTimeout(() => {
+        play.sheetTimer = 0
+        if (play.recapShownForKey === key && getFlow()?.chess.fen() === p.fen) callbacks.showRewardBundles(bundles)
+      }, wait)
+    }
   }
 
   if (play.pendingBoardReveal) {

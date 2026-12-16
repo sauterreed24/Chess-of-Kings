@@ -380,6 +380,92 @@ describe('applyChessUi', () => {
     expect(setCheckSquare).toHaveBeenLastCalledWith('e1')
   })
 
+  describe('verdict sheet waits for the final move to land', () => {
+    function mated() {
+      const chess = new Chess()
+      for (const m of ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#']) chess.move(m)
+      return chess
+    }
+    function rig(settle: number, rewards: unknown[] = [{ sourceId: 'ch1-amara', sourceLabel: 'Amara', rewards: [] }]) {
+      const chess = mated()
+      const flow = {
+        board: { setCheckSquare: vi.fn(), settleMs: () => settle },
+        chess,
+        getSelectedPieceSkin: () => 'classic-royal',
+        consumePendingRewards: vi.fn(() => rewards.splice(0)),
+      }
+      const announcer = { say: vi.fn(), clear: vi.fn() }
+      const play = createMountPlayState()
+      play.prevSanLen = 6
+      const rt = { dom: refs(), play, getFlow: () => flow as never, sfx: createSfxController({ enabled: false }), announcer }
+      const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+      const p: ChessUiPayload = {
+        ...payload(chess),
+        calibration: undefined,
+        playerColor: 'w',
+        sanLog: chess.history(),
+        sanQuality: chess.history().map(() => null),
+        matchOutcome: 'win',
+        aiPersona: 'Amara',
+        ledgerFp: 7,
+      }
+      return { chess, flow, rt, cbs, p, announcer, play }
+    }
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('opens the sheet only after the mating move has landed plus a beat, once', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, announcer } = rig(444)
+      applyChessUi(p, rt, cbs)
+      /* The result is spoken at once, exactly once; the sheet waits. */
+      expect(announcer.say).toHaveBeenCalledTimes(1)
+      expect(announcer.say.mock.calls[0]![0]).toMatch(/Amara\.$/)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(600)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toHaveLength(1)
+      vi.advanceTimersByTime(5000)
+      applyChessUi(p, rt, cbs)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(announcer.say).toHaveBeenCalledTimes(1)
+    })
+
+    it('holds a loss recap the same way', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, play } = rig(444, [])
+      play.latestResolvedForRecap = null
+      applyChessUi({ ...p, matchOutcome: 'loss' }, rt, cbs)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(800)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles).toHaveBeenLastCalledWith([])
+    })
+
+    it('opens at once when nothing is moving (reduced motion)', () => {
+      const { rt, cbs, p } = rig(0)
+      applyChessUi(p, rt, cbs)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops a waiting sheet when the board is reset before it opens (no stale sheet)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, flow } = rig(444)
+      applyChessUi(p, rt, cbs)
+      /* Reset tapped: the position changes before the batched repaint lands. */
+      flow.chess.reset()
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+  })
+
   it('files a court dossier for living rivals, not teaching puzzles', () => {
     const chess = new Chess()
     const dom = refs()

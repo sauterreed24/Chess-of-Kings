@@ -44,7 +44,7 @@ import {
 } from '../data/strings'
 import { syncTitleActionGroups } from './titleActions'
 import { createMountPlayState, type MountDomRefs, type MountRuntime } from './mountContext'
-import { applyChessUi as applyChessUiImpl } from './ui/applyChessUi'
+import { applyChessUi as applyChessUiImpl, landedBeatMs } from './ui/applyChessUi'
 import { renderScene as renderSceneUi } from './ui/renderScene'
 import { showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
 import { renderDuelUi as renderDuelUiUi } from './ui/renderDuelUi'
@@ -210,7 +210,11 @@ export function mountApp(app: HTMLDivElement) {
       announcer.say(STORAGE_FAILURE_MESSAGE)
     }
   }
-  const closeRewardOverlay = () => rewardOverlayCtl.close()
+  const closeRewardOverlay = () => {
+    window.clearTimeout(play.sheetTimer)
+    play.sheetTimer = 0
+    rewardOverlayCtl.close()
+  }
   const openRewardOverlay = (
     html: string,
     setup?: (root: HTMLDivElement) => void,
@@ -1338,8 +1342,8 @@ export function mountApp(app: HTMLDivElement) {
      * calibration target reached), pull the now-enabled button into view so
      * it is reachable without hunting — critical on small phone screens. */
     if (becameReady && !narrative) {
-      window.requestAnimationFrame(() => {
-        if (typeof btnNext.scrollIntoView !== 'function') return
+      const reveal = () => {
+        if (typeof btnNext.scrollIntoView !== 'function' || btnNext.disabled) return
         try {
           const reduce =
             window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
@@ -1348,7 +1352,12 @@ export function mountApp(app: HTMLDivElement) {
         } catch {
           btnNext.scrollIntoView(false)
         }
-      })
+      }
+      /* Let the winning move land first, so the board is not scrolled away
+         mid-flight (the verdict sheet waits the same beat). */
+      const wait = landedBeatMs(g.board)
+      if (wait) window.setTimeout(reveal, wait)
+      else window.requestAnimationFrame(reveal)
     }
   }
 
