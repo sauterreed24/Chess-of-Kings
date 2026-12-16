@@ -42,3 +42,12 @@ describe('readTrials', () => {
     expect([...readTrials('?try=early-relief', null)]).toEqual(['early-relief'])
   })
 })
+
+describe('coach-up trial id', () => {
+  it('is off by default and turns on from ?try=coach-up', () => {
+    expect(readTrials('', memoryStorage()).has('coach-up')).toBe(false)
+    const storage = memoryStorage()
+    expect([...readTrials('?try=coach-up', storage)]).toEqual(['coach-up'])
+    expect(storage.data.get(TRIALS_STORAGE_KEY)).toBe('["coach-up"]')
+  })
+})

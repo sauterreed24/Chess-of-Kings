@@ -4067,6 +4067,8 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
 .captured-row { flex-wrap: nowrap; overflow: hidden; }
 .captured-row > .cap-piece { flex-shrink: 1; min-width: 0; }
 .instrument-header--steady ~ .board-stage .captured-row { min-height: 2.3rem; }
+/* Trial coach-up (phones): Hint/Take back lifted under the board. */
+.board-stage > :is(.board-tools, .coach-tip) { margin-top: 0.3rem; }
 /* Verdict sheet says who won at a glance. */
 .reward-hero[class*='--'] .section-heading { font-size: 1.02rem; letter-spacing: 0.14em; }
 .reward-hero--win .section-heading { color: var(--gold-bright); }

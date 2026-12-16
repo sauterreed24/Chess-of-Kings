@@ -2,7 +2,7 @@ import type { ChessUiPayload } from '../gameFlow'
 import type { RewardBundle } from '../../types'
 import { ANNOUNCE_TEMPLATES, STATUS_LABELS } from '../../data/strings'
 import { describeMove } from '../a11y/moveSpeech'
-import { syncPhoneHitTarget } from '../labModal'
+import { syncCoachUp, syncPhoneHitTarget } from '../labModal'
 import {
   BOSS_PROFILE_RE,
   capturedRow,
@@ -296,6 +296,8 @@ export function applyChessUi(
   } else {
     dom.coachTipEl.classList.add('hidden')
   }
+  /* Trial coach-up: on phones a rival game lifts the tip and Hint/Take back under the board. */
+  if (flowRef?.trials.has('coach-up')) syncCoachUp(dom.coachTipEl.ownerDocument, Boolean(p.aiPersona))
 
   /* Eval bar + captured material (match mode) — skip DOM when score/FEN unchanged (RAF batching). */
   if (play.showEvalBar) {
