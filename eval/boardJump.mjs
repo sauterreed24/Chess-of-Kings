@@ -7,7 +7,8 @@
    match in progress). Moves are chosen deterministically from the legal list.
    Target: range 0 px (the board never moves between plies), measured in the
    viewport (what the player sees) and in the page, and the run fails unless
-   every move it made was really played (the move counter advances 2 plies). */
+   every move it made was really played (the move counter advances 2 plies).
+   It also fails if the rival dossier opens scrolled under the lab bar. */
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
@@ -38,6 +39,13 @@ await p.goto(URL)
 await p.waitForTimeout(2500)
 const dismiss = await p.$('#btn-recovery-dismiss')
 if (dismiss && (await dismiss.isVisible())) { await dismiss.click(); await p.waitForTimeout(400) }
+/* The rival dossier (where a rematch-relief handicap is surfaced) must open in
+   view: its top at or below the top of the scroll band under the lab bar. */
+const dossierBelowBarPx = await p.evaluate(() => {
+  const d = document.querySelector('#ai-persona')
+  const band = Math.max(0, document.querySelector('#screen-play')?.getBoundingClientRect().top ?? 0)
+  return d && !d.classList.contains('hidden') ? Math.round(d.getBoundingClientRect().top - band) : null
+})
 await p.evaluate(() => {
   window.__view = []
   window.__page = []
@@ -85,7 +93,7 @@ for (let i = 0; i < N; i++) {
 const range = (xs) => Math.round(Math.max(...xs) - Math.min(...xs))
 const view = await p.evaluate(() => window.__view)
 const page = await p.evaluate(() => window.__page)
-const out = { check: 'C14 board stability', viewport: `${vw}x${vh}`, moves: played, unverified, boardTop: Math.round(view[0]), viewRangePx: range(view), pageRangePx: range(page), target: '0 px, all moves verified' }
+const out = { check: 'C14 board stability', viewport: `${vw}x${vh}`, moves: played, unverified, boardTop: Math.round(view[0]), viewRangePx: range(view), pageRangePx: range(page), dossierBelowBarPx, target: '0 px, all moves verified, dossier in view' }
 console.log(JSON.stringify(out))
 await b.close()
-process.exit(out.viewRangePx <= 2 && out.pageRangePx <= 2 && unverified === 0 && played === N ? 0 : 1)
+process.exit(out.viewRangePx <= 2 && out.pageRangePx <= 2 && unverified === 0 && played === N && (dossierBelowBarPx ?? 0) >= 0 ? 0 : 1)

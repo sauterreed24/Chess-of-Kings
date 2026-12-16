@@ -49,7 +49,7 @@ import { applyChessUi as applyChessUiImpl, landedBeatMs } from './ui/applyChessU
 import { renderScene as renderSceneUi } from './ui/renderScene'
 import { showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
 import { renderDuelUi as renderDuelUiUi } from './ui/renderDuelUi'
-import { COMPACT_MEDIA_QUERY, createMobileBoardFitController } from './mobileBoardFit'
+import { COMPACT_MEDIA_QUERY, createMobileBoardFitController, revealBoardIn } from './mobileBoardFit'
 import {
   cycleAiSearchSurfacePreference,
   getAiSearchSurfacePreference,
@@ -1308,30 +1308,18 @@ export function mountApp(app: HTMLDivElement) {
 
   function revealBoardScene() {
     window.requestAnimationFrame(() => {
-      const reduce =
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
-        document.documentElement.classList.contains('force-reduced-motion')
-      const compact = window.matchMedia?.(COMPACT_MEDIA_QUERY).matches
-      const reveal = (target: HTMLElement | null, block: ScrollLogicalPosition) => {
-        if (!target || typeof target.scrollIntoView !== 'function') return
-        try {
-          target.scrollIntoView({ block, behavior: reduce ? 'auto' : 'smooth' })
-        } catch {
-          target.scrollIntoView(true)
-        }
-      }
-      if (!compact) {
+      const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
+      /* Compact: size the marble first, then reveal the marble itself (not the
+         stage, whose captured rows outgrew landscape bands). Desktop keeps the
+         ledger in view. Either way the rival dossier stays under the lab bar
+         while the board still fits, so a rematch-relief handicap is seen. */
+      if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
-        reveal(moveLedger, 'end')
+        revealBoardIn(playScreen, brass, aiPersonaEl, moveLedger)
         window.requestAnimationFrame(() => mobileBoardFit.apply())
         return
       }
-      /* Compact: size the marble first, then reveal the marble itself. The
-         stage adds captured rows; when it outgrew a landscape band, 'nearest'
-         aligned its bottom and hid the top ranks behind the lab bar. */
-      mobileBoardFit.apply(() =>
-        reveal(boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage, 'nearest'),
-      )
+      mobileBoardFit.apply(() => revealBoardIn(playScreen, brass, aiPersonaEl))
     })
   }
 
@@ -1541,6 +1529,7 @@ export function mountApp(app: HTMLDivElement) {
   btnRecoveryDismiss.addEventListener('click', () => {
     flow.dismissSessionRecoveredNotice()
     focusBoard()
+    revealBoardScene()
   })
   btnNext.addEventListener('click', advanceOrReveal)
   btnSkipAhead.addEventListener('click', async () => {

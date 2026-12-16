@@ -55,4 +55,11 @@ describe('compact board fit CSS', () => {
     expect(body).toMatch(/min-height:\s*2\.6em/)
     expect(body).toMatch(/line-height:\s*1\.3/)
   })
+
+  it('landscape phones start the dossier level with the marble, so a relief note is not under the lab bar', () => {
+    const land = CSS.indexOf('@media (max-width: 960px) and (orientation: landscape)')
+    expect(land).toBeGreaterThan(0)
+    expect(ruleBody('.screen-play--board-scene .instrument-header', land)).toMatch(/margin-top:\s*1\.2rem/)
+    expect(CSS.indexOf('.screen-play--board-scene .instrument-header {', land)).toBeLessThan(CSS.indexOf('\n  }\n', land))
+  })
 })

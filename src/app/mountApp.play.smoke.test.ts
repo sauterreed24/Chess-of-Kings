@@ -291,15 +291,15 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     }
   })
 
-  it('anchors the board reveal on desktop so the ledger stays in view', async () => {
-    const originalScroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
+  /* Rects at the reveal's measuring moment, per element (jsdom lays nothing out). */
+  function stubLayout(compact: boolean, rects: Map<Element, [number, number]>) {
     const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')
-    const scrollIntoView = vi.fn()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    const originalH = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: compact ? 640 : 800 })
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       value: vi.fn((query: string) => ({
-        matches: false,
+        matches: compact && query.includes('700px'),
         media: query,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
@@ -309,66 +309,130 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
         onchange: null,
       })),
     })
-
-    try {
-      const app = boot()
-      app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
-      app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
-      const next = app.querySelector<HTMLButtonElement>('#btn-next')!
-      const playScreen = app.querySelector<HTMLElement>('#screen-play')!
-      for (let i = 0; i < 5; i++) press(next)
-      playScreen.scrollTop = 321
-      press(next)
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      expect(playScreen.scrollTop).toBe(0)
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'end', behavior: 'smooth' })
-    } finally {
-      if (originalScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll)
-      else delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView
+    /* Rects are given at scrollTop 0 and follow #screen-play's scroll, so a
+       reveal that runs twice (scene render + first board paint) lands once. */
+    const scroller = document.querySelector<HTMLElement>('#screen-play')!
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const dy = this === scroller ? 0 : scroller.scrollTop
+      const [top, bottom] = (rects.get(this) ?? [0, 0]).map((v) => v - dy) as [number, number]
+      return { x: 0, y: top, top, bottom, left: 0, right: 100, width: 100, height: bottom - top, toJSON: () => ({}) }
+    })
+    return () => {
       if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia)
       else delete (window as typeof window & { matchMedia?: unknown }).matchMedia
+      if (originalH) Object.defineProperty(window, 'innerHeight', originalH)
+    }
+  }
+  const frames = async (n: number) => {
+    for (let i = 0; i < n; i++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
+  }
+
+  function openBoardScene(app: HTMLElement) {
+    app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
+    app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
+    const next = app.querySelector<HTMLButtonElement>('#btn-next')!
+    for (let i = 0; i < 5; i++) press(next)
+    return () => press(next)
+  }
+
+  it('anchors the board reveal on desktop so the ledger stays in view', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    const restore = stubLayout(
+      false,
+      new Map([
+        [q('#screen-play'), [124, 800]],
+        [q('#board-stage .board-brass'), [545, 943]],
+        [q('#move-ledger'), [1040, 1078]],
+      ]),
+    )
+    try {
+      const enter = openBoardScene(app)
+      q('#screen-play').scrollTop = 321
+      enter()
+      await frames(1)
+      /* From the top, the ledger's bottom meets the band's bottom (no dossier shown). */
+      expect(q('#ai-persona').classList.contains('hidden')).toBe(true)
+      expect(q('#screen-play').scrollTop).toBe(1078 - 800)
+    } finally {
+      restore()
+    }
+  })
+
+  it('a desktop rival game keeps the dossier just under the lab bar while the board fits (relief handicap seen)', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    /* 1280x800 at scrollTop 0: the ledger-end reveal alone scrolled the dossier to -42. */
+    const restore = stubLayout(
+      false,
+      new Map([
+        [q('#screen-play'), [124, 800]],
+        [q('#ai-persona'), [297, 327]],
+        [q('#board-stage .board-brass'), [545, 943]],
+        [q('#move-ledger'), [1040, 1078]],
+      ]),
+    )
+    try {
+      const enter = openBoardScene(app)
+      enter()
+      q('#ai-persona').classList.remove('hidden')
+      await frames(1)
+      /* Dossier top lands 6 px under the band (124); the marble's bottom (943 - 167 = 776) still fits in 800. */
+      expect(q('#screen-play').scrollTop).toBe(297 - 124 - 6)
+    } finally {
+      restore()
     }
   })
 
   it('sizes the compact board, then reveals the marble rather than the whole stage', async () => {
-    const originalScroll = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView')
-    const originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')
-    const scrollIntoView = vi.fn()
-    Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: vi.fn((query: string) => ({
-        matches: query.includes('700px'),
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-        onchange: null,
-      })),
-    })
-
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    /* The stage (captured rows) overflows the band; only the marble must fit. */
+    const restore = stubLayout(
+      true,
+      new Map([
+        [q('#screen-play'), [59, 640]],
+        [q('#board-stage'), [300, 760]],
+        [q('#board-stage .board-brass'), [380, 700]],
+      ]),
+    )
     try {
-      const app = boot()
-      app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
-      app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
-      const next = app.querySelector<HTMLButtonElement>('#btn-next')!
-      for (let i = 0; i < 5; i++) press(next)
-      press(next)
-      for (let i = 0; i < 3; i++) await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      const boardBrass = app.querySelector<HTMLElement>('#board-stage .board-brass')!
-      expect(scrollIntoView).toHaveBeenCalled()
-      const boardCalls = scrollIntoView.mock.calls.filter((args) => {
-        const el = scrollIntoView.mock.contexts[scrollIntoView.mock.calls.indexOf(args)] as Element | undefined
-        return el === boardBrass
-      })
-      expect(boardCalls.some((args) => args[0]?.block === 'nearest')).toBe(true)
+      const enter = openBoardScene(app)
+      q('#screen-play').scrollTop = 40
+      enter()
+      await frames(3)
+      /* 'nearest' for the marble only: its bottom meets the band's (700 - 640). */
+      expect(q('#screen-play').scrollTop).toBe(700 - 640)
     } finally {
-      if (originalScroll) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScroll)
-      else delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView
-      if (originalMatchMedia) Object.defineProperty(window, 'matchMedia', originalMatchMedia)
-      else delete (window as typeof window & { matchMedia?: unknown }).matchMedia
+      restore()
+    }
+  })
+
+  it('on a phone, Dismiss on the restored-game strip brings the dossier back under the lab bar', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    /* 360x640 after the strip collapsed: at scrollTop 116 the dossier sat at 9, under the bar (0-59). */
+    const restore = stubLayout(
+      true,
+      new Map([
+        [q('#screen-play'), [59, 640]],
+        [q('#ai-persona'), [125, 150]],
+        [q('#board-stage .board-brass'), [409, 676]],
+      ]),
+    )
+    try {
+      const enter = openBoardScene(app)
+      enter()
+      q('#ai-persona').classList.remove('hidden')
+      await frames(3)
+      q('#screen-play').scrollTop = 116
+      q('#btn-recovery-dismiss').click()
+      q('#ai-persona').classList.remove('hidden')
+      await frames(3)
+      /* Dossier back at 59 + 6 = 65; the marble's bottom (676 - 60 = 616) still fits in 640. */
+      expect(q('#screen-play').scrollTop).toBe(125 - 65)
+    } finally {
+      restore()
     }
   })
 
