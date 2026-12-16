@@ -11,6 +11,20 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.150] — 2026-12-16
+
+Pass 158 — honest score, safe taps (session 9 playtest):
+
+- **One game, one score** — a take-back after a recorded loss or draw is a study line: a second mate records nothing, a mate there does not count, and the guide says "Study line — this game is already scored as a loss. Run it back for a new game." Survives reloads without a save-format change.
+- **Honest marks** — no `!` on moves in lost positions (529 → 0 in the quick evaluator games); grading reads past the ±12 eval-bar clamp, and a `?`/`??` in a lost position needs confirmation (else `?!`). C11 precision and recall unchanged on both seed sets.
+- **No one-tap loss** — Reset asks first in a live match or duel; "Restore Stable" is gone (the strip reads "Game restored where you left off." · OK); Take back and Hint keep their slots while the rival thinks; one tap moves one story passage (400 ms double-tap guard, also on the chapter and verdict sheets); focus stays on Advance.
+- **Visible feedback** — the mentor insight shows only before the first move (Hint reasons and move tips are no longer hidden after three losses); the rematch-relief note is visible in a two-line dossier kept under the lab bar; the verdict sheet says when the next try is eased and when a win came at relief; calibration says "All 4 moves recorded. Advance to continue."
+- **The mate moment** — the verdict sheet waits ~0.75 s for the final move to land (at once under reduced motion); any input in that beat opens it at once; it waits for an open dialog; the reward chime follows the victory sting.
+- **Trial** — `?try=coach-up`: on phones the coach line and Hint/Take back sit under the board (off by default).
+- **Evaluator** — lost-position mark counts (C13 second line); C14 also checks the dossier opens under the lab bar.
+- **Build** — more fixed copy joins the `game-data` chunk (index JS 101.1 KB gzip, budgets unchanged).
+- Docs: [`docs/PASS158_HONEST_SCORE_SAFE_TAPS.md`](docs/PASS158_HONEST_SCORE_SAFE_TAPS.md).
+
 ## [0.5.149] — 2026-12-15
 
 Pass 157 — games that end, and what the Kallistos wall was:

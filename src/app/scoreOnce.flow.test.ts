@@ -1,0 +1,426 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Chess, type Move } from 'chess.js'
+import type { BoardView } from '../chess/boardView'
+import { PLAYABLE_CHAPTERS } from '../data/chapters'
+import { STUDY_LINE_GUIDE } from '../data/strings'
+import type { MatchHistoryEntry } from '../types'
+
+vi.mock('./storage', () => ({
+  loadSave: () => null,
+  writeSave: vi.fn(),
+  clearSave: vi.fn(),
+  hasSave: () => false,
+}))
+
+/* The rival mates whenever it can, else answers ...e5 when legal, else its first legal move. */
+vi.mock('../chess/aiAsync', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../chess/aiAsync')>()
+  return {
+    ...real,
+    findBestMoveWithProfileAsync: async (chess: Chess): Promise<Move | null> => {
+      const moves = chess.moves({ verbose: true })
+      const mate = moves.find((m) => {
+        const probe = new Chess(chess.fen())
+        probe.move(m)
+        return probe.isCheckmate()
+      })
+      return mate ?? moves.find((m) => m.san === 'e5') ?? moves[0] ?? null
+    },
+  }
+})
+vi.mock('../chess/openings', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../chess/openings')>()
+  return { ...real, chooseOpeningBookMove: () => null }
+})
+
+import { GameFlow } from './gameFlow'
+import type { ChessUiPayload } from './gameFlow'
+import { buildInProgressSnapshot, type SnapshotBuildContext } from './persistence/SnapshotManager'
+
+/** 1. f3 e5: the player (White) plays g4 and is mated by Qh4#. */
+const FOOLS_FEN = 'rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2'
+/** White mates in one (Qa8#). */
+const WIN_FEN = '7k/8/6K1/8/8/8/8/Q7 w - - 0 1'
+/** White's Kf7 stalemates Black (pawn locked, no dominance or lone king): an ordinary draw. */
+const STALEMATE_FEN = '7k/7p/5K1P/8/8/8/8/8 w - - 0 1'
+
+type Internals = {
+  matchHistory: MatchHistoryEntry[]
+  rivalMemory: Record<string, { games: number; losses: number }>
+  history: string[]
+  sanLog: string[]
+  sanQuality: unknown[]
+  evalTrace: number[]
+  scriptedMoveIndex: number
+  snapshots: { setPendingSnapshot(s: unknown): void }
+  refreshScene(): void
+  snapshotBuildContext(): SnapshotBuildContext
+}
+
+function makeFlow(history: MatchHistoryEntry[] = []) {
+  const updates: ChessUiPayload[] = []
+  const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+    onSceneChange: vi.fn(),
+    onChessUpdate: (p) => {
+      updates.push(p)
+    },
+    onChapterComplete: vi.fn(),
+    onCampaignFinished: vi.fn(),
+  })
+  flow.board = {
+    draw: vi.fn(),
+    setInteraction: vi.fn(),
+    setOrientation: vi.fn(),
+    setCheckSquare: vi.fn(),
+    setSkin: vi.fn(),
+    showLegalFrom: vi.fn(),
+  } as unknown as BoardView
+  const f = flow as unknown as Internals
+  f.matchHistory = history
+  return { flow, f, last: () => updates.at(-1)! }
+}
+
+function atAmara(history: MatchHistoryEntry[] = []) {
+  const made = makeFlow(history)
+  const ch = PLAYABLE_CHAPTERS.findIndex((c) => c.scenes.some((s) => s.id === 'c1-match-amara'))
+  made.flow.highestUnlockedChapter = ch
+  made.flow.jumpToScene(ch, PLAYABLE_CHAPTERS[ch]!.scenes.findIndex((s) => s.id === 'c1-match-amara'))
+  return made
+}
+
+/** Continue the current game from a set position (a study line reached by play). */
+function setPosition(flow: GameFlow, fen: string) {
+  const f = flow as unknown as Internals
+  flow.chess.load(fen)
+  f.history = [fen]
+  f.sanLog = []
+  f.sanQuality = []
+  f.evalTrace = []
+  f.scriptedMoveIndex = 99 /* past the rival's authored script */
+}
+
+/** A real game from the scene's start (a reload replays it): 1. f3 e5. */
+async function playF3(flow: GameFlow) {
+  ;(flow as unknown as Internals).scriptedMoveIndex = 99
+  flow.tryPlayerMove('f2', 'f3')
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(flow.chess.fen()).toBe(FOOLS_FEN)
+}
+
+async function playG4AndGetMated(flow: GameFlow) {
+  flow.tryPlayerMove('g2', 'g4')
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(flow.chess.isCheckmate()).toBe(true)
+}
+
+describe('one game is scored once (playtest RP2, BI-3)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('taking back a recorded loss and losing again records nothing more', async () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+    const ladder = flow.getLadderRating()
+    expect(ladder.rated).toBe(1)
+    expect(f.rivalMemory['c1-match-amara']).toMatchObject({ games: 1, losses: 1 })
+    expect(last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+
+    /* Study the loss: Take back stays allowed. */
+    expect(last().canUndo).toBe(true)
+    flow.undo()
+    expect(last().matchOutcome).toBeNull()
+    expect(last().studyLine).toBe(true)
+    expect(last().boardGuide).toBe(STUDY_LINE_GUIDE.loss)
+    expect(last().canRetry).toBe(true) /* Run it back is on hand mid-study */
+
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory).toHaveLength(1)
+    expect(flow.getLadderRating()).toEqual(ladder)
+    expect(f.rivalMemory['c1-match-amara']).toMatchObject({ games: 1, losses: 1 })
+    expect(last().matchOutcome).toBe('loss')
+    expect(last().studyLine).toBe(true)
+  })
+
+  it('a win reached after taking back a recorded loss does not count', async () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    const ladder = flow.getLadderRating()
+    const rank = flow.getRankPoints()
+    flow.consumePendingRewards()
+    flow.undo()
+
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(flow.chess.isCheckmate()).toBe(true)
+    expect(last().matchOutcome).toBe('loss') /* the game's recorded result */
+    expect(flow.canAdvance()).toBe(false)
+    expect(last().boardGuide).toBe(STUDY_LINE_GUIDE.loss)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+    expect(flow.getLadderRating()).toEqual(ladder)
+    expect(flow.getRankPoints()).toBe(rank)
+    expect(flow.consumePendingRewards()).toEqual([])
+  })
+
+  it('Run it back starts a fresh game, which is scored', async () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    flow.undo()
+    expect(flow.retryCurrentBattle()).toBe(true)
+    expect(last().studyLine).toBe(false)
+    expect(last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['loss', 'loss'])
+    expect(flow.getLadderRating().rated).toBe(2)
+  })
+
+  it('an ordinary draw taken back is study too: no second draw', () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, STALEMATE_FEN)
+    flow.tryPlayerMove('f6', 'f7')
+    expect(flow.chess.isStalemate()).toBe(true)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['draw'])
+    flow.undo()
+    expect(last().boardGuide).toBe(STUDY_LINE_GUIDE.draw)
+    flow.tryPlayerMove('f6', 'f7')
+    expect(f.matchHistory).toHaveLength(1)
+    expect(flow.getLadderRating().rated).toBe(1)
+  })
+
+  it('duel: a loss taken back and lost again is scored once', async () => {
+    const { flow, f, last } = makeFlow()
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory.map((h) => `${h.mode}:${h.outcome}`)).toEqual(['duel:loss'])
+    const ladder = flow.getLadderRating()
+    flow.undo()
+    expect(last().boardGuide).toBe(STUDY_LINE_GUIDE.loss)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory).toHaveLength(1)
+    expect(flow.getLadderRating()).toEqual(ladder)
+    /* Run it back: a fresh duel game is scored again. */
+    expect(flow.retryCurrentBattle()).toBe(true)
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory).toHaveLength(2)
+  })
+
+  it('a reload of the study line keeps the game scored (no save-format change)', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    flow.undo()
+    const snap = JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+    expect(Object.keys(snap).sort()).toEqual(
+      ['calibrationMoves', 'chapterIndex', 'fen', 'history', 'mode', 'playerColor', 'reliefStreak', 'sanLog', 'sanQuality', 'sceneIndex', 'scriptedMoveIndex', 'sceneTendencies'].sort(),
+    )
+
+    const again = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    expect(again.flow.chess.fen()).toBe(FOOLS_FEN)
+    expect(again.last().boardGuide).toBe(STUDY_LINE_GUIDE.loss)
+    expect(again.last().studyLine).toBe(true)
+    again.f.scriptedMoveIndex = 99
+    await playG4AndGetMated(again.flow)
+    expect(again.f.matchHistory).toHaveLength(1)
+    expect(again.flow.canAdvance()).toBe(false)
+  })
+
+  it('a reload of a fresh game after Run it back is not study', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    flow.retryCurrentBattle()
+    await playF3(flow)
+    const snap = JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+    const again = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    expect(again.last().studyLine).toBe(false)
+    again.f.scriptedMoveIndex = 99
+    await playG4AndGetMated(again.flow)
+    expect(again.f.matchHistory).toHaveLength(2)
+  })
+
+  it('Reset after a reloaded loss starts a fresh, scored game that survives another reload', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+    const lostSnap = JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+
+    /* Reload the finished loss, then Start over (Reset). */
+    const mid = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    mid.f.snapshots.setPendingSnapshot(lostSnap)
+    mid.f.refreshScene()
+    expect(mid.last().matchOutcome).toBe('loss')
+    expect(mid.last().sessionRecovered).toBe(true)
+    mid.flow.resetChessScene()
+    /* The "Game restored where you left off." strip must not sit over an empty board. */
+    expect(mid.last().sessionRecovered).toBe(false)
+    expect(mid.last().studyLine).toBe(false)
+    await playF3(mid.flow)
+    const freshSnap = JSON.parse(JSON.stringify(buildInProgressSnapshot(mid.f.snapshotBuildContext())))
+
+    /* Reload the fresh game mid-play: not a study line of the old loss. */
+    const again = atAmara(JSON.parse(JSON.stringify(mid.f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(freshSnap)
+    again.f.refreshScene()
+    expect(again.flow.chess.fen()).toBe(FOOLS_FEN)
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+    /* A win there counts. */
+    const rated = again.flow.getLadderRating().rated
+    setPosition(again.flow, WIN_FEN)
+    again.flow.tryPlayerMove('a1', 'a8')
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('win')
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['loss', 'win'])
+    expect(again.flow.getLadderRating().rated).toBe(rated + 1)
+  })
+
+  it('a reload of a finished loss, then Take back, is study (the save was written after the record)', async () => {
+    /* A duel: no relief streak to read, so this is the finished-board rule alone. */
+    const { flow, f } = makeFlow()
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory).toHaveLength(1)
+    const snap = JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+    const again = makeFlow(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    expect(again.flow.isInDuelMode()).toBe(true)
+    expect(again.last().matchOutcome).toBe('loss')
+    expect(again.last().studyLine).toBe(false)
+    again.flow.undo()
+    expect(again.last().boardGuide).toBe(STUDY_LINE_GUIDE.loss)
+    await playG4AndGetMated(again.flow)
+    expect(again.f.matchHistory).toHaveLength(1)
+  })
+})
+
+/** Reload a saved Amara game. The harness sets lines up from a position, so the
+    scene starts there for the replay (a real game reaching it is the case under test). */
+function reloadAmara(snap: { history: string[] }, history: MatchHistoryEntry[]) {
+  const amara = PLAYABLE_CHAPTERS.flatMap((c) => c.scenes).find((sc) => sc.id === 'c1-match-amara') as { fen?: string }
+  const oldFen = amara.fen
+  amara.fen = snap.history[0]
+  try {
+    const again = atAmara(JSON.parse(JSON.stringify(history)))
+    again.f.snapshots.setPendingSnapshot(JSON.parse(JSON.stringify(snap)))
+    again.f.refreshScene()
+    return again
+  } finally {
+    amara.fen = oldFen
+  }
+}
+
+const saved = (f: Internals) => JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+
+describe('a reload of a finished board keeps its score (review state-1, compat-1)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('match: draw recorded, take back, a study-line mate, reload: still a draw, no Advance', () => {
+    const { flow, f, last } = atAmara()
+    setPosition(flow, STALEMATE_FEN)
+    flow.tryPlayerMove('f6', 'f7')
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['draw'])
+    flow.undo()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(flow.chess.isCheckmate()).toBe(true)
+    expect(last().studyLine).toBe(true)
+    const again = reloadAmara(saved(f), f.matchHistory)
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('draw')
+    expect(again.last().studyLine).toBe(true)
+    expect(again.last().boardGuide).toBe(STUDY_LINE_GUIDE.draw)
+    expect(again.last().canRetry).toBe(true)
+    expect(again.flow.canAdvance()).toBe(false)
+    expect(again.flow.consumePendingRewards()).toEqual([])
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['draw'])
+  })
+
+  it('duel: loss recorded, take back, a study-line mate, reload: still the loss', async () => {
+    const { flow, f, last } = makeFlow()
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    setPosition(flow, FOOLS_FEN)
+    await playG4AndGetMated(flow)
+    flow.undo()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(last().matchOutcome).toBe('loss')
+    const snap = saved(f)
+    snap.duel.startFen = snap.history[0] /* harness: the line was set up from WIN_FEN */
+    const again = makeFlow(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    expect(again.flow.isInDuelMode()).toBe(true)
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('loss')
+    expect(again.last().studyLine).toBe(true)
+    expect(again.last().canRetry).toBe(true)
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+  })
+
+  it('an ordinary finished win reloads as that recorded win: verdict, Advance, recorded once', () => {
+    const { flow, f } = atAmara()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['win'])
+    expect(flow.canAdvance()).toBe(true)
+    const again = reloadAmara(saved(f), f.matchHistory)
+    expect(again.last().matchOutcome).toBe('win')
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().sessionRecovered).toBe(true)
+    expect(again.flow.canAdvance()).toBe(true)
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['win'])
+    expect(again.flow.getLadderRating().rated).toBe(0)
+  })
+
+  it('an ordinary finished loss reloads as that recorded loss', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    const again = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(saved(f))
+    again.f.refreshScene()
+    expect(again.last().matchOutcome).toBe('loss')
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+    expect(again.f.matchHistory).toHaveLength(1)
+  })
+
+  it('an older save (no relief streak, no grades, no accuracy; or no history at all) keeps a finished win', () => {
+    const { flow, f } = atAmara()
+    setPosition(flow, WIN_FEN)
+    flow.tryPlayerMove('a1', 'a8')
+    const snap = saved(f)
+    delete snap.reliefStreak
+    delete snap.sanQuality
+    const history = JSON.parse(JSON.stringify(f.matchHistory)) as MatchHistoryEntry[]
+    delete history[0]!.accuracy
+    for (const h of [history, []]) {
+      const again = reloadAmara(snap, h)
+      expect(again.last().matchOutcome).toBe('win')
+      expect(again.last().studyLine).toBe(false)
+      expect(again.flow.canAdvance()).toBe(true)
+    }
+  })
+})

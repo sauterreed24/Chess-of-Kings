@@ -128,6 +128,7 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
     node.classList.toggle('hidden', hide)
   })
   const scope: ParentNode = narrativeBody.closest('#app') ?? narrativeBody.ownerDocument ?? narrativeBody
+  syncCoachUp(scope) /* twin of applyChessUi's coach-up placement */
   const next = scope.querySelector<HTMLButtonElement>('#btn-next')
   const tools = scope.querySelector('.board-tools')
   const actions = scope.querySelector('.narrative-actions')
@@ -153,10 +154,18 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
   stylePhoneHitTarget(sfx, phone && togglesOn)
   stylePhoneHitTarget(moveGuard, phone && togglesOn)
   if (!next || !tools || !actions || !manuscript) return
+  /* Moving a node blurs it: move Advance only when it is out of place, and
+     keep focus on it when it must move (focus fell to <body>, KS9-1). */
+  const dock = (to: Element, after: boolean) => {
+    if (after ? to.nextElementSibling === next : to.firstElementChild === next) return
+    const had = next.ownerDocument.activeElement === next
+    if (after) to.after(next)
+    else to.prepend(next)
+    if (had) next.focus({ preventScroll: true })
+  }
   if (hide) {
     const hint = tools.querySelector('#btn-hint')
-    if (hint) hint.after(next)
-    else tools.prepend(next)
+    dock(hint ?? tools, !!hint)
     styleDockedProve(next, true)
     stylePhoneHitTarget(hintBtn, Boolean(hintBtn && !hintBtn.hidden))
     stylePhoneHitTarget(reset, Boolean(reset && !reset.hidden))
@@ -172,7 +181,7 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
     stylePhoneHitTarget(hintBtn, phoneMatchTools && Boolean(hintBtn && !hintBtn.hidden))
     stylePhoneHitTarget(reset, phoneMatchTools && Boolean(reset && !reset.hidden))
     stylePhoneHitTarget(undo, phoneMatchTools && Boolean(undo && !undo.hidden))
-    actions.prepend(next)
+    dock(actions, false)
     const runBack = scope.querySelector<HTMLButtonElement>('#btn-run-back')
     tools.classList.toggle(
       'hidden',
@@ -185,6 +194,26 @@ export function syncPhonePuzzleLesson(narrativeBody: HTMLElement | null | undefi
     )
     manuscript.classList.remove('hidden')
   }
+}
+
+/** Trial coach-up: in a phone rival game, Hint/Take back and the coach line
+ *  sit just under the board (above the captured tray and ledger), in view
+ *  without scrolling. applyChessUi passes `on`; a resize reuses its mark. */
+export function syncCoachUp(scope: ParentNode, on?: boolean): void {
+  const tip = scope.querySelector<HTMLElement>('#coach-tip')
+  const tools = scope.querySelector('.board-tools')
+  const tray = scope.querySelector('#captured-bot')
+  if (!tip || !tools || !tray) return
+  if (on !== undefined) tip.toggleAttribute('data-coach-up', on)
+  /* Moving a node blurs it: hand focus back to a keyboard player on Hint. */
+  const focused = tip.ownerDocument.activeElement
+  if (isPhoneLabNav() && tip.hasAttribute('data-coach-up')) {
+    if (tray.previousElementSibling !== tip) tray.before(tools, tip)
+  } else if (tools.nextElementSibling === tip) {
+    scope.querySelector('.instrument-toggles')?.before(tools)
+    scope.querySelector('#lesson-note')?.after(tip)
+  }
+  if (focused instanceof HTMLElement && focused !== tip.ownerDocument.activeElement) focused.focus()
 }
 
 export function setTopBarInertForLab(topBar: HTMLElement, labActive: boolean): void {

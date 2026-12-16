@@ -34,6 +34,7 @@ import type { ChessUiPayload } from './gameFlow'
 import { buildInProgressSnapshot } from './persistence/SnapshotManager'
 import type { SnapshotBuildContext } from './persistence/SnapshotManager'
 import type { TrialId } from './trials'
+import { buildRewardOverlayHtml } from './ui/showRewardBundles'
 
 type Outcome = 'win' | 'loss' | 'draw'
 
@@ -81,7 +82,7 @@ function flowAt(sceneId: string, outcomes: Outcome[], trials: TrialId[] = []) {
     expect(updates.length).toBeGreaterThan(0)
     return updates.at(-1)!.aiPersona ?? ''
   }
-  return { flow, history, persona }
+  return { flow, history, persona, last: () => updates.at(-1)! }
 }
 
 type Tune = (base: AiProfile, match: MatchScene) => AiProfile
@@ -99,18 +100,18 @@ describe('rematch relief in the campaign', () => {
 
   it('two straight losses: the third try plays at relief III, said in the court dossier', () => {
     const { persona } = flowAt('c1-match-edred', ['loss', 'loss'])
-    expect(persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
+    expect(persona()).toMatch(/^\w+ \(rematch relief III: calculates shallower\) · /)
   })
 
   it('a rival already on the depth floor is labelled honestly', () => {
     const { persona } = flowAt('c1-match-amara', ['loss'])
-    expect(persona()).toMatch(/\(rematch relief I: plays looser\)$/)
+    expect(persona()).toMatch(/^\w+ \(rematch relief I: plays looser\) · /)
   })
 
   it('trial early-relief: the first meeting is already at step I, labelled as the trial', () => {
     const before = searched.length
     expect(flowAt('c1-match-edred', [], ['early-relief']).persona()).toMatch(
-      /\(early relief \(trial\) I: calculates shallower\)$/,
+      /^\w+ \(early relief \(trial\) I: calculates shallower\) · /,
     )
     expect(flowAt('c1-match-edred', ['loss', 'loss'], ['early-relief']).persona()).toMatch(/early relief \(trial\) III:/)
     expect(flowAt('c1-match-edred', ['loss', 'win'], ['early-relief']).persona()).toMatch(/early relief \(trial\) I:/)
@@ -119,10 +120,10 @@ describe('rematch relief in the campaign', () => {
 
   it('third-try relief: tries one and two are unchanged, the third and later play at step III', () => {
     expect(flowAt('c1-match-edred', []).persona()).not.toMatch(/relief/)
-    expect(flowAt('c1-match-edred', ['loss']).persona()).toMatch(/\(rematch relief I: calculates shallower\)$/)
-    expect(flowAt('c1-match-edred', ['loss', 'loss']).persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
+    expect(flowAt('c1-match-edred', ['loss']).persona()).toMatch(/^\w+ \(rematch relief I: calculates shallower\) · /)
+    expect(flowAt('c1-match-edred', ['loss', 'loss']).persona()).toMatch(/^\w+ \(rematch relief III: calculates shallower\) · /)
     expect(flowAt('c1-match-edred', ['loss', 'loss', 'loss']).persona()).toMatch(
-      /\(rematch relief III: calculates shallower\)$/,
+      /^\w+ \(rematch relief III: calculates shallower\) · /,
     )
     expect(flowAt('c1-match-edred', ['loss', 'loss', 'win']).persona()).not.toMatch(/relief/)
   })
@@ -337,5 +338,100 @@ describe('rematch relief in the campaign', () => {
     pureTwo.history.push(entry('c6-match-prax', 'loss', 99))
     const midGame = (pureTwo.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
     expect(midGame.thinkTimeMs).toBe(before)
+  })
+})
+
+describe('the verdict sheet names rematch relief (playtest RP1)', () => {
+  const MATED_PLAYER = '7K/6q1/6k1/8/8/8/8/8 w - - 0 1'
+  const MATED_RIVAL = '7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'
+  const finish = (flow: GameFlow, fen: string) => {
+    flow.chess.load(fen)
+    ;(flow as unknown as { recordResolvedOutcomeIfNeeded(): void }).recordResolvedOutcomeIfNeeded()
+  }
+
+  it('a first loss says the next try is eased to relief I', () => {
+    const { flow, history, persona } = flowAt('c1-match-amara', [])
+    finish(flow, MATED_PLAYER)
+    expect(history.at(-1)?.outcome).toBe('loss')
+    expect(flow.reliefVerdictLine()).toBe('Next try: Amara plays at rematch relief I.')
+    expect(buildRewardOverlayHtml(flow, [], null)).toContain(
+      '<p class="reward-hero__copy">Next try: Amara plays at rematch relief I.</p>',
+    )
+    /* And Run it back really plays there. */
+    expect(flow.retryCurrentBattle()).toBe(true)
+    expect(persona()).toMatch(/^Amara \(rematch relief I: /)
+    expect(flow.reliefVerdictLine()).toBeNull()
+  })
+
+  it('a second straight loss says the third try plays at relief III', () => {
+    const { flow, persona } = flowAt('c1-match-amara', ['loss'])
+    finish(flow, MATED_PLAYER)
+    expect(flow.reliefVerdictLine()).toBe('Next try: Amara plays at rematch relief III.')
+    flow.retryCurrentBattle()
+    expect(persona()).toMatch(/rematch relief III/)
+  })
+
+  it('a win at relief says so; a win as authored adds nothing', () => {
+    const eased = flowAt('c1-match-edred', ['loss', 'loss'])
+    finish(eased.flow, MATED_RIVAL)
+    expect(eased.flow.reliefVerdictLine()).toBe('This game: Edred played at rematch relief III.')
+    expect(buildRewardOverlayHtml(eased.flow, [], null)).toContain('This game: Edred played at rematch relief III.')
+    const fresh = flowAt('c1-match-edred', [])
+    finish(fresh.flow, MATED_RIVAL)
+    expect(fresh.flow.reliefVerdictLine()).toBeNull()
+    expect(buildRewardOverlayHtml(fresh.flow, [], null)).not.toMatch(/relief/)
+  })
+
+  it('trial full-strength: the seal card names the relief win, so the line stays out', () => {
+    const { flow } = flowAt('c1-match-edred', ['loss', 'loss'], ['full-strength'])
+    finish(flow, MATED_RIVAL)
+    expect(flow.fullStrengthOffer()?.step).toBe(3)
+    expect(flow.reliefVerdictLine()).toBeNull()
+  })
+})
+
+describe('coach slot after a losing run (playtest NP2)', () => {
+  it('the steady-start mentor line shows only before the first move; a Hint explanation then wins', () => {
+    const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+    expect(last().mentorInsight).toMatch(/^Mentor Insight: /)
+    expect(last().mentorInsight).not.toMatch(/five moves/)
+    flow.requestHint()
+    expect(last().coachTip).toMatch(/^Hint — /)
+    expect(last().mentorInsight).toBeNull()
+  })
+
+  it('per-move coach tips win after the first move', () => {
+    const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+    flow.tryPlayerMove('e2', 'e4')
+    expect(last().coachTip).toBeTruthy()
+    expect(last().mentorInsight).toBeNull()
+  })
+
+  it('playing Black, the rival\'s opening move does not count as the player\'s first move', async () => {
+    vi.useFakeTimers()
+    try {
+      const { flow, last } = flowAt('c1-match-amara', ['loss', 'loss', 'loss'])
+      flow.highestUnlockedChapter = 2
+      ;(flow as unknown as { unlockedDuelVariantIds: string[] }).unlockedDuelVariantIds.push('rowan-gambit')
+      expect(flow.startDuel('rowan', 'rowan-gambit', 'b')).toBe(true)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(last().sanLog.length).toBe(1)
+      expect(last().mentorInsight).toMatch(/^Mentor Insight: /)
+      const mv = flow.chess.moves({ verbose: true })[0]!
+      flow.tryPlayerMove(mv.from, mv.to, mv.promotion)
+      expect(last().mentorInsight).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a lifetime tendency is named before the first move, then gives way to coach tips', () => {
+    const { flow, last } = flowAt('c1-match-amara', [])
+    ;(flow as unknown as { tendencies: { flankPawnPushes: number } }).tendencies.flankPawnPushes = 12
+    flow.resetChessScene()
+    expect(last().mentorInsight).toMatch(/wing pawns/)
+    flow.tryPlayerMove('d2', 'd4')
+    expect(last().mentorInsight).toBeNull()
+    expect(last().coachTip).toBeTruthy()
   })
 })

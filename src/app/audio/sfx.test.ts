@@ -214,6 +214,27 @@ describe('createSfxController', () => {
     expect(freqs).toEqual([220, 320, 520, 250, 240, 540, 600])
   })
 
+  it('holds the reward chime until a victory or defeat sting has sounded (no clashing first notes)', () => {
+    const fake = makeFakeAudioContext()
+    fake.currentTime = 1
+    const sfx = createSfxController({ enabled: true, audioContextFactory: () => fake as unknown as AudioContext })
+    sfx.unlock()
+    const startOf = (i: number) => fake.oscillators[i]!.start.mock.calls[0]![0] as number
+    sfx.playEventSfx('victory')
+    sfx.playEventSfx('reward')
+    expect(fake.oscillators).toHaveLength(4)
+    expect(startOf(3) - startOf(0)).toBeGreaterThanOrEqual(0.25)
+    expect(startOf(3)).toBeCloseTo(1.56, 5)
+    fake.currentTime = 3
+    sfx.playEventSfx('defeat')
+    sfx.playEventSfx('reward')
+    expect(startOf(6) - startOf(4)).toBeGreaterThanOrEqual(0.25)
+    /* Long after a sting, the chime plays at once. */
+    fake.currentTime = 9
+    sfx.playEventSfx('reward')
+    expect(startOf(7)).toBe(9)
+  })
+
   it('playEventSfx is silent when disabled', () => {
     const fake = makeFakeAudioContext()
     const sfx = createSfxController({

@@ -19,6 +19,8 @@ export type RewardOverlayController = {
   replaceInner: (html: string, setup?: (root: HTMLDivElement) => void) => void
   reveal: () => void
   isOpen: () => boolean
+  /** True for 400 ms after the sheet opens: a held or doubled Escape must not close it unseen. */
+  openedJustNow: () => boolean
   /** Replace cleanup callback (runs previous cleanup first). */
   setCleanup: (cleanup: (() => void) | null) => void
 }
@@ -26,6 +28,8 @@ export type RewardOverlayController = {
 export type RewardOverlayControllerOptions = {
   /** Fires when visibility becomes open (true) or fully closed (false). */
   onOpenChange?: (open: boolean) => void
+  /** Focus target when the element focused before opening is gone on close. */
+  fallbackFocus?: () => HTMLElement | null
 }
 
 export function createRewardOverlayController(
@@ -36,6 +40,7 @@ export function createRewardOverlayController(
   const trap = createFocusTrap(el)
   let onCleanup: (() => void) | null = null
   let focusBeforeOpen: HTMLElement | null = null
+  let openedAt = -Infinity
 
   const runCleanup = () => {
     if (!onCleanup) return
@@ -61,6 +66,9 @@ export function createRewardOverlayController(
       focusBeforeOpen = null
       queueMicrotask(() => {
         if (prev && document.contains(prev)) prev.focus()
+        /* The saved square may be gone with its scene: never leave focus on <body>. */
+        const ae = document.activeElement
+        if (!ae || ae === document.body) options?.fallbackFocus?.()?.focus({ preventScroll: true })
       })
     },
 
@@ -75,6 +83,7 @@ export function createRewardOverlayController(
       el.innerHTML = html
       el.classList.remove('hidden')
       el.setAttribute('aria-hidden', 'false')
+      if (wasHidden) openedAt = performance.now()
       onCleanup = cleanup ?? null
       setup?.(el)
       onOpenChange?.(true)
@@ -109,6 +118,10 @@ export function createRewardOverlayController(
 
     isOpen() {
       return !el.classList.contains('hidden')
+    },
+
+    openedJustNow() {
+      return performance.now() - openedAt < 400
     },
 
     setCleanup(cleanup: (() => void) | null) {

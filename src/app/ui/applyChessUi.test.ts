@@ -2,9 +2,11 @@ import { Chess } from 'chess.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAnnouncer } from '../a11y/announcer'
 import { createSfxController } from '../audio/sfx'
-import type { ChessUiPayload } from '../gameFlow'
+import type { ChessUiPayload, GameFlow } from '../gameFlow'
 import { PHONE_LAB_NAV_QUERY } from '../labModal'
 import { createMountPlayState, type MountDomRefs } from '../mountContext'
+import { getShellMarkup } from '../shellMarkup'
+import { STUDY_LINE_GUIDE } from '../../data/strings'
 import { applyChessUi } from './applyChessUi'
 
 function node<T extends HTMLElement>(tag: keyof HTMLElementTagNameMap = 'div'): T {
@@ -54,7 +56,6 @@ function refs(): MountDomRefs {
     boardGuide: node<HTMLParagraphElement>('p'),
     mobileBoardGuide: node<HTMLParagraphElement>('p'),
     recoveryControls,
-    btnRecoveryRestore: node<HTMLButtonElement>('button'),
     btnUndo: node<HTMLButtonElement>('button'),
     btnRunBack: node<HTMLButtonElement>('button'),
     btnHint: node<HTMLButtonElement>('button'),
@@ -105,7 +106,6 @@ function payload(chess: Chess): ChessUiPayload {
     aiFlavor: null,
     tacticalPulse: null,
     sessionRecovered: false,
-    canRestoreStable: false,
     boardGuide: 'Calibration complete.',
   }
 }
@@ -113,6 +113,33 @@ function payload(chess: Chess): ChessUiPayload {
 describe('applyChessUi', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('keeps Take back and Hint in the row, disabled, while the rival thinks (BI-1)', () => {
+    const chess = new Chess()
+    chess.move('e4')
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const thinking = { ...payload(chess), calibration: undefined, aiThinking: true, canUndo: false, canHint: false }
+    applyChessUi(thinking, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnUndo.disabled]).toEqual([false, true])
+    expect([dom.btnHint.hidden, dom.btnHint.disabled]).toEqual([false, true])
+    expect(dom.btnReset.hidden).toBe(false)
+
+    /* Nothing to hold before the first ply, after the game ends, or for calibration's Take back. */
+    applyChessUi({ ...thinking, sanLog: [], sanQuality: [], ledgerFp: 2 }, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnHint.hidden]).toEqual([true, true])
+    applyChessUi({ ...thinking, matchOutcome: 'loss', ledgerFp: 3 }, rt, cbs)
+    expect([dom.btnUndo.hidden, dom.btnHint.hidden]).toEqual([true, true])
+    applyChessUi({ ...thinking, calibration: { current: 1, target: 4 }, ledgerFp: 4 }, rt, cbs)
+    expect(dom.btnUndo.hidden).toBe(true)
   })
 
   it('prioritizes a sealed calibration proof over the raw side to move', () => {
@@ -254,6 +281,58 @@ describe('applyChessUi', () => {
     expect(announcer.say.mock.calls[0]![0]).toMatch(/^Black queen d8 to h4, checkmate\. .*Amara\.$/)
   })
 
+  it('a study line that ends again does not reopen the verdict (one game, one verdict)', () => {
+    const chess = new Chess()
+    for (const san of ['f3', 'e5', 'g4', 'Qh4#']) chess.move(san)
+    const dom = refs()
+    const play = createMountPlayState()
+    const ctx = { dom, play, getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer: { say: vi.fn(), clear: vi.fn() } }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const lost = { ...payload(chess), playerColor: 'w' as const, calibration: undefined, sanLog: ['f3', 'e5', 'g4', 'Qh4#'], matchOutcome: 'loss' as const }
+    applyChessUi(lost, ctx, cbs)
+    expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    /* Taken back, then mated again on a study line: a new ledger, same recorded game. */
+    applyChessUi({ ...lost, ledgerFp: 2, studyLine: true }, ctx, cbs)
+    expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    expect(play.latestResolvedForRecap?.ledgerFp).toBe(1)
+  })
+
+  it('a study line that ends is not announced as a fresh result (no sting, neutral chip)', () => {
+    /* Taken back from a recorded loss, then the player mates the rival: the game
+       stays scored as the loss, so nothing may say "Defeat recorded" / "Match lost". */
+    const chess = new Chess('7k/8/6K1/8/8/8/8/Q7 w - - 0 1')
+    chess.move('Qa8#')
+    const dom = refs()
+    const play = createMountPlayState()
+    play.prevSanLen = 1
+    const sfx = createSfxController({ enabled: false })
+    const sting = vi.spyOn(sfx, 'playEventSfx')
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi(
+      {
+        ...payload(chess),
+        playerColor: 'w',
+        calibration: undefined,
+        sanLog: ['Qa8#'],
+        matchOutcome: 'loss',
+        studyLine: true,
+        boardGuide: STUDY_LINE_GUIDE.loss,
+        aiPersona: 'Amara',
+      },
+      { dom, play, getFlow: () => null, sfx, announcer },
+      cbs,
+    )
+    expect(dom.turnPulseEl.textContent).toBe('Study line')
+    expect(sting).not.toHaveBeenCalledWith('defeat')
+    expect(sting).not.toHaveBeenCalledWith('victory')
+    expect(announcer.say).toHaveBeenCalledTimes(1)
+    const said = announcer.say.mock.calls[0]![0] as string
+    expect(said).toContain(STUDY_LINE_GUIDE.loss)
+    expect(said).not.toMatch(/Match (lost|won|drawn)/)
+    expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+  })
+
   it('names a resignation on the status pill and in the outcome announcement', () => {
     const chess = new Chess('7k/8/8/8/4K3/8/8/R2Q4 b - - 5 42')
     const dom = refs()
@@ -268,14 +347,14 @@ describe('applyChessUi', () => {
         sanLog: ['Ke4'],
         status: 'Resigned — the rival concedes a lost position.',
         matchOutcome: 'win',
-        aiPersona: 'Amara (rematch relief I: plays looser)',
+        aiPersona: 'Amara (rematch relief I: plays looser) · Novice Court · open school',
       },
       { dom, play, getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer },
       { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
     )
     expect(dom.boardStatus.textContent).toBe('Rival resigned')
     expect(announcer.say).toHaveBeenCalledTimes(1)
-    expect(announcer.say.mock.calls[0]![0]).toMatch(/The rival resigns\. .*Amara\.$/)
+    expect(announcer.say.mock.calls[0]![0]).toMatch(/The rival resigns\. .*Amara · Novice Court · open school\.$/)
   })
 
   it('names a dead draw on the status pill and in the announcement (legal moves remain)', () => {
@@ -363,6 +442,27 @@ describe('applyChessUi', () => {
     expect(header.classList.contains('instrument-header--steady')).toBe(false)
   })
 
+  it('a relief game keeps the handicap in view: a fixed two-line dossier, relief before the school (NP4)', () => {
+    const chess = new Chess()
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const eased = 'Amara (rematch relief III: plays looser) · Novice Court · open school'
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased }, rt, cbs)
+    expect(dom.aiPersonaEl.textContent).toBe(`Court dossier — ${eased}`)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased, aiThinking: true }, rt, cbs)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
+    applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara · Novice Court · open school' }, rt, cbs)
+    expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(false)
+  })
+
   it('keeps the mated king ringed on the final board', () => {
     const chess = new Chess()
     for (const m of ['f3', 'e5', 'g4', 'Qh4#']) chess.move(m)
@@ -371,13 +471,146 @@ describe('applyChessUi', () => {
     const rt = {
       dom,
       play: createMountPlayState(),
-      getFlow: () => ({ board: { setCheckSquare }, getSelectedPieceSkin: () => 'classic-royal', consumePendingRewards: () => [] }) as never,
+      getFlow: () => ({ trials: new Set(), board: { setCheckSquare }, getSelectedPieceSkin: () => 'classic-royal', consumePendingRewards: () => [] }) as never,
       sfx: createSfxController({ enabled: false }),
       announcer: createAnnouncer(node()),
     }
     const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     applyChessUi({ ...payload(chess), calibration: undefined, inCheck: false }, rt, cbs)
     expect(setCheckSquare).toHaveBeenLastCalledWith('e1')
+  })
+
+  describe('verdict sheet waits for the final move to land', () => {
+    function mated() {
+      const chess = new Chess()
+      for (const m of ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6', 'Qxf7#']) chess.move(m)
+      return chess
+    }
+    function rig(settle: number, rewards: unknown[] = [{ sourceId: 'ch1-amara', sourceLabel: 'Amara', rewards: [] }]) {
+      const chess = mated()
+      const flow = {
+        board: { setCheckSquare: vi.fn(), settleMs: () => settle },
+        chess,
+        getSelectedPieceSkin: () => 'classic-royal',
+        consumePendingRewards: vi.fn(() => rewards.splice(0)),
+        /* GameFlow always carries its (possibly empty) playtest trial set. */
+        trials: new Set<string>(),
+      }
+      const announcer = { say: vi.fn(), clear: vi.fn() }
+      const play = createMountPlayState()
+      play.prevSanLen = 6
+      const rt = { dom: refs(), play, getFlow: () => flow as never, sfx: createSfxController({ enabled: false }), announcer }
+      const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+      const p: ChessUiPayload = {
+        ...payload(chess),
+        calibration: undefined,
+        playerColor: 'w',
+        sanLog: chess.history(),
+        sanQuality: chess.history().map(() => null),
+        matchOutcome: 'win',
+        aiPersona: 'Amara',
+        ledgerFp: 7,
+      }
+      return { chess, flow, rt, cbs, p, announcer, play }
+    }
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('opens the sheet only after the mating move has landed plus a beat, once', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, announcer } = rig(444)
+      applyChessUi(p, rt, cbs)
+      /* The result is spoken at once, exactly once; the sheet waits. */
+      expect(announcer.say).toHaveBeenCalledTimes(1)
+      expect(announcer.say.mock.calls[0]![0]).toMatch(/Amara\.$/)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(600)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(300)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toHaveLength(1)
+      vi.advanceTimersByTime(5000)
+      applyChessUi(p, rt, cbs)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(announcer.say).toHaveBeenCalledTimes(1)
+    })
+
+    it('holds a loss recap the same way', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, play } = rig(444, [])
+      play.latestResolvedForRecap = null
+      applyChessUi({ ...p, matchOutcome: 'loss' }, rt, cbs)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(800)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles).toHaveBeenLastCalledWith([])
+    })
+
+    it('opens at once when nothing is moving (reduced motion)', () => {
+      const { rt, cbs, p } = rig(0)
+      applyChessUi(p, rt, cbs)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops a waiting recap when the board is reset before it opens (no stale sheet)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, flow } = rig(444, [])
+      applyChessUi({ ...p, matchOutcome: 'loss' }, rt, cbs)
+      /* Reset tapped: the position changes before the batched repaint lands. */
+      flow.chess.reset()
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+
+    it('a sheet kept off its timer opens once over its own board, with its rewards (defensive)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, play } = rig(444)
+      applyChessUi(p, rt, cbs)
+      /* A route that skipped the reveal (unload, say) stops the timer but keeps the sheet. */
+      window.clearTimeout(play.sheetTimer)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      expect(play.pendingSheet!()).toBe(true)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toEqual([{ sourceId: 'ch1-amara', sourceLabel: 'Amara', rewards: [] }])
+      expect(play.pendingSheet).toBeNull()
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    })
+
+    it('a kept sheet never opens over a different game, then or on any later render (review: Amara over a duel)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, flow, play } = rig(444)
+      applyChessUi(p, rt, cbs)
+      window.clearTimeout(play.sheetTimer)
+      /* A fresh game takes the board. */
+      flow.chess.reset()
+      const fresh = { ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }
+      applyChessUi(fresh, rt, cbs)
+      expect(play.pendingSheet?.() ?? false).toBe(false)
+      expect(play.pendingSheet).toBeNull()
+      flow.chess.move('e4')
+      applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: flow.chess.history(), ledgerFp: 9 }, rt, cbs)
+      vi.advanceTimersByTime(3000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+
+    it('a render while the sheet waits keeps its rewards and its beat', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p } = rig(444)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(500)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(300)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toHaveLength(1)
+    })
   })
 
   it('files a court dossier for living rivals, not teaching puzzles', () => {
@@ -635,7 +868,6 @@ describe('applyChessUi', () => {
         canUndo: false,
         canRetry: true,
         sessionRecovered: true,
-        canRestoreStable: true,
         sanLog: ['f3', 'e5', 'g4', 'Qh4'],
         sanQuality: [null, null, null, null],
         canHint: false,
@@ -645,7 +877,6 @@ describe('applyChessUi', () => {
     )
     expect(dom.btnRunBack.hidden).toBe(false)
     expect(dom.btnRunBack.style.minHeight).toBe('44px')
-    expect(dom.btnRecoveryRestore.style.minHeight).toBe('44px')
     expect(dismiss.style.minHeight).toBe('44px')
     expect(dom.recoveryControls.classList.contains('hidden')).toBe(false)
   })
@@ -752,6 +983,7 @@ describe('applyChessUi', () => {
       play,
       getFlow: () =>
         ({
+          trials: new Set(),
           getSelectedPieceSkin: () => skin,
           consumePendingRewards: () => [],
         }) as unknown as import('../gameFlow').GameFlow,
@@ -765,5 +997,73 @@ describe('applyChessUi', () => {
     skin = 'alexandrine-ornate'
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
     expect(dom.capturedBot.innerHTML).toContain('--piece-stroke:#6b4e14')
+  })
+})
+
+describe('applyChessUi — trial coach-up', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  function phoneRivalTurn(trials: string[], aiPersona: string | null) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === PHONE_LAB_NAV_QUERY, media: query }))
+    document.body.innerHTML = `<div id="app">${getShellMarkup()}</div>`
+    const chess = new Chess()
+    chess.move('e4')
+    chess.move('e5')
+    const dom = refs()
+    dom.coachTipEl = document.querySelector<HTMLParagraphElement>('#coach-tip')!
+    const flow = {
+      trials: new Set(trials),
+      board: null,
+      getSelectedPieceSkin: () => 'classic-royal',
+      consumePendingRewards: () => [],
+    } as unknown as GameFlow
+    applyChessUi(
+      {
+        ...payload(chess),
+        calibration: undefined,
+        status: 'White to move.',
+        sanLog: ['e4', 'e5'],
+        sanQuality: [null, null],
+        canUndo: true,
+        canHint: true,
+        coachTip: 'Developed — Amara symmetry punishes a half-built army.',
+        aiPersona,
+        boardGuide: 'Open the center',
+      },
+      {
+        dom,
+        play: createMountPlayState(),
+        getFlow: () => flow,
+        sfx: createSfxController({ enabled: false }),
+        announcer: createAnnouncer(node()),
+      },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    return dom
+  }
+
+  it('lifts the coach line and Hint/Take back under the board in a phone rival game', () => {
+    const dom = phoneRivalTurn(['coach-up'], 'Amara (Novice Court)')
+    const tray = document.querySelector('#captured-bot')!
+    expect(tray.previousElementSibling).toBe(dom.coachTipEl)
+    expect(dom.coachTipEl.previousElementSibling?.classList.contains('board-tools')).toBe(true)
+    expect(dom.coachTipEl.textContent).toContain('Developed')
+    expect(dom.coachTipEl.classList.contains('hidden')).toBe(false)
+  })
+
+  it('trial off: the same rival game keeps the authored shell order', () => {
+    const dom = phoneRivalTurn([], 'Amara (Novice Court)')
+    expect(document.querySelector('#lesson-note')?.nextElementSibling).toBe(dom.coachTipEl)
+    expect(document.querySelector('.board-tools')?.nextElementSibling?.classList.contains('instrument-toggles')).toBe(true)
+    expect(dom.coachTipEl.hasAttribute('data-coach-up')).toBe(false)
+  })
+
+  it('trial on but no rival (puzzle or lesson board): nothing moves', () => {
+    const dom = phoneRivalTurn(['coach-up'], null)
+    expect(document.querySelector('#lesson-note')?.nextElementSibling).toBe(dom.coachTipEl)
+    expect(document.querySelector('#captured-bot')?.previousElementSibling?.classList.contains('board-stage__inner')).toBe(true)
   })
 })

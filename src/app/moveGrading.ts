@@ -9,9 +9,11 @@
  *  - a sound sacrifice — material offered while the engine still
  *    approves — finally earns 'brilliant' instead of 'blunder'.
  *
- * All scores are centipawns from the mover's perspective.
+ * All scores are centipawns from the mover's perspective, as the probe
+ * returned them (not the eval bar's ±12-pawn display clamp).
  */
 import type { MoveQuality } from './gameFlow'
+import { MATE, MATE_BOUND } from '../chess/engine'
 
 export interface MoveGradeInput {
   /** Engine eval of the position before the move, mover's perspective. */
@@ -39,11 +41,34 @@ export interface MoveGradeInput {
 const WINNING_MERCY_CP = 350
 /** Material offer large enough to read as a real sacrifice. */
 const SACRIFICE_GAIN_CP = 150
-/** No 'brilliant' once the game is already decided. */
+/** No 'brilliant' once the game is already decided; no '!' at all once lost. */
 const BRILLIANT_CEILING_CP = 500
+/* Grading range. The losing side is graded down to a floor below any material
+   count (mate-bound scores land there), so a piece hung at -15 still shows as
+   lost material instead of 0 under the bar's ±1200 clamp. The winning side
+   keeps the bar's cap: converting a won game is not nitpicked. */
+const GRADE_FLOOR_CP = -3000
+const GRADE_CAP_CP = 1200
+/* Once lost, the 3-ply probe is at its noisiest (deep re-search, s9 review):
+   a '?'/'??' there needs confirmation, else it is capped at '?!'. Confirmed:
+   the move allows mate next move, or — while the probe still reads a material
+   score — it hangs material (findHangingPiece's floor), drops >= 1.2 pawns, or
+   the position is not yet deeply lost (above -8, where small drops still
+   hold up). A longer mate the probe first finds after the move was usually
+   forced already, just past its horizon before it — unless the probe still
+   read a material score above -9 before the move: there a deep judge (30k
+   nodes) mostly agrees the move threw away a game that was still playable
+   (s9 recall check: 18 of 23 such marks confirmed, among them all 7 >= 3-pawn
+   drops on still-playable positions that the cap had hidden). */
+const LOST_CONFIRM_DROP_CP = 120
+const LOST_CONFIRM_HANG_CP = 160
+const LOST_DEEP_CP = -800
+const LOST_MATE_FOUND_CP = -900
 
 export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality> {
-  const loss = Math.max(0, input.povBefore - input.povAfter)
+  const before = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povBefore))
+  const after = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povAfter))
+  const loss = Math.max(0, before - after)
   let quality: NonNullable<MoveQuality>
   if (loss <= 10) quality = 'good'
   else if (loss <= 40) quality = 'ok'
@@ -53,8 +78,25 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
 
   /* Mercy rule: when the position stays completely winning, a sloppy
      move is an inaccuracy, not a demoralizing "blunder". */
-  if ((quality === 'mistake' || quality === 'blunder') && input.povAfter >= WINNING_MERCY_CP) {
+  if ((quality === 'mistake' || quality === 'blunder') && after >= WINNING_MERCY_CP) {
     quality = 'inaccuracy'
+  }
+
+  if ((quality === 'mistake' || quality === 'blunder') && before <= -BRILLIANT_CEILING_CP) {
+    const mateNext = input.povAfter <= 1 - MATE
+    const scoredAfter = input.povAfter >= -MATE_BOUND
+    const held = before > LOST_DEEP_CP || input.offeredGain >= LOST_CONFIRM_HANG_CP || loss >= LOST_CONFIRM_DROP_CP
+    /* `before` above -9 here is a material score: the probe saw no mate until this move. */
+    const mateFound = !scoredAfter && before > LOST_MATE_FOUND_CP
+    if (!mateNext && !mateFound && !(scoredAfter && held)) {
+      quality = 'inaccuracy'
+    }
+  }
+
+  /* Once the game is lost, "lost nothing more" is not praise: no '!' (a shallow
+     probe that has given up sees every king walk as equal — playtest NP1/RP3). */
+  if (quality === 'good' && (before <= -BRILLIANT_CEILING_CP || after <= -BRILLIANT_CEILING_CP)) {
+    return 'ok'
   }
 
   /* Sound sacrifice: near-best by the engine while offering real
@@ -67,9 +109,7 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
     quality === 'good' &&
     !input.inCheckBefore &&
     input.offeredGain - (input.offeredBefore ?? 0) >= SACRIFICE_GAIN_CP &&
-    input.povBefore < BRILLIANT_CEILING_CP &&
-    input.povBefore > -BRILLIANT_CEILING_CP &&
-    input.povAfter > -BRILLIANT_CEILING_CP
+    before < BRILLIANT_CEILING_CP
   ) {
     quality = 'brilliant'
   }

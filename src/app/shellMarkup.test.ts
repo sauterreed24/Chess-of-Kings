@@ -43,7 +43,6 @@ const REQUIRED_IDS = [
   'turn-pulse',
   'move-counter',
   'recovery-controls',
-  'btn-recovery-restore',
   'btn-recovery-dismiss',
   'ai-persona',
   'ai-flavor',

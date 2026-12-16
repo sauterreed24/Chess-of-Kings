@@ -1,8 +1,8 @@
 import type { ChessUiPayload } from '../gameFlow'
 import type { RewardBundle } from '../../types'
-import { ANNOUNCE_TEMPLATES, STATUS_LABELS } from '../../data/strings'
+import { ANNOUNCE_TEMPLATES, STATUS_LABELS, STUDY_LINE_GUIDE } from '../../data/strings'
 import { describeMove } from '../a11y/moveSpeech'
-import { syncPhoneHitTarget } from '../labModal'
+import { syncCoachUp, syncPhoneHitTarget } from '../labModal'
 import {
   BOSS_PROFILE_RE,
   capturedRow,
@@ -15,6 +15,18 @@ export type ApplyChessUiCallbacks = {
   showRewardBundles: (bundles: RewardBundle[]) => void
   maybeShowPendingChapterPrompt: () => void
   revealBoardScene: () => void
+  /** Another dialog has the floor (a leave-board confirm, the keyboard help). */
+  sheetBlocked?: () => boolean
+}
+
+/**
+ * How long to let a game-ending move land and sit before covering or
+ * scrolling the board: the carry still in flight plus a beat, at least
+ * 700 ms; 0 when nothing is moving (reduced motion, restored boards).
+ */
+export function landedBeatMs(board: { settleMs(): number } | null | undefined): number {
+  const settle = board?.settleMs() ?? 0
+  return settle && Math.max(700, settle + 300)
 }
 
 function isDomHidden(el: HTMLElement | null | undefined): boolean {
@@ -66,8 +78,11 @@ export function applyChessUi(
   const resigned = p.matchOutcome === 'win' && p.status.startsWith('Resigned')
   /* …and a dead draw, whose board still has legal moves, so the reason must be said. */
   const deadDraw = p.matchOutcome === 'draw' && p.status.startsWith('Dead draw')
+  /* A study line's end repeats no result: the game was scored once (one verdict). */
   dom.turnPulseEl.textContent = p.matchOutcome
-    ? p.matchOutcome === 'win'
+    ? p.studyLine
+      ? 'Study line'
+      : p.matchOutcome === 'win'
       ? 'Victory sealed'
       : p.matchOutcome === 'loss'
         ? 'Defeat recorded'
@@ -166,6 +181,8 @@ export function applyChessUi(
   } else {
     dom.aiPersonaEl.classList.add('hidden')
   }
+  /* A relief game gets a fixed second line, so the handicap is never clipped. */
+  dom.aiPersonaEl.classList.toggle('ai-persona--relief', /relief/.test(p.aiPersona ?? ''))
   if (p.aiFlavor) {
     dom.aiFlavorEl.textContent = p.aiFlavor
     dom.aiFlavorEl.classList.remove('hidden')
@@ -190,19 +207,15 @@ export function applyChessUi(
   play.prevPuzzleSlipped = p.puzzleSlipped
   dom.boardGuide.textContent = p.boardGuide
   dom.mobileBoardGuide.textContent = p.boardGuide
-  if (p.sessionRecovered) {
-    dom.recoveryControls.classList.remove('hidden')
-    dom.btnRecoveryRestore.disabled = !p.canRestoreStable
-  } else {
-    dom.recoveryControls.classList.add('hidden')
-  }
-  const recoveryDismiss = dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss')
-  syncPhoneHitTarget(dom.btnRecoveryRestore, p.sessionRecovered)
-  syncPhoneHitTarget(recoveryDismiss, p.sessionRecovered)
+  dom.recoveryControls.classList.toggle('hidden', !p.sessionRecovered)
+  syncPhoneHitTarget(dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss'), p.sessionRecovered)
   syncIdleInstrumentHeader(dom)
 
+  /* While the rival thinks, Take back and Hint keep their slots (disabled) so
+     Reset never stretches under a finger reaching for Take back (BI-1). */
+  const holdSlot = p.aiThinking && p.sanLog.length > 0 && !p.matchOutcome
   dom.btnUndo.disabled = !p.canUndo
-  dom.btnUndo.hidden = !p.canUndo
+  dom.btnUndo.hidden = !p.canUndo && !(holdSlot && !calibration)
   dom.btnRunBack.hidden = !p.canRetry
   /* Take back / Reset occupy a second phone row before any ply exists.
      Phone puzzles already dock Prove; Reset wraps full-width under Advance
@@ -217,7 +230,7 @@ export function applyChessUi(
   const idleTools = p.sanLog.length === 0
   const puzzleDocked = nextDocked && !calibration
   dom.btnHint.disabled = !p.canHint
-  dom.btnHint.hidden = !p.canHint || (nextDocked && !!calibration)
+  dom.btnHint.hidden = !(p.canHint || holdSlot) || (nextDocked && !!calibration)
   dom.btnReset.dataset.puzzleSpent = String(p.puzzleSpent) /* read again on phone resize (labModal) */
   dom.btnReset.hidden = idleTools || (puzzleDocked && !p.puzzleSpent)
   syncPhoneHitTarget(dom.btnHint, !dom.btnHint.hidden)
@@ -296,6 +309,8 @@ export function applyChessUi(
   } else {
     dom.coachTipEl.classList.add('hidden')
   }
+  /* Trial coach-up: on phones a rival game lifts the tip and Hint/Take back under the board. */
+  if (flowRef?.trials.has('coach-up')) syncCoachUp(dom.coachTipEl.ownerDocument, Boolean(p.aiPersona))
 
   /* Eval bar + captured material (match mode) — skip DOM when score/FEN unchanged (RAF batching). */
   if (play.showEvalBar) {
@@ -322,7 +337,8 @@ export function applyChessUi(
     }
   }
 
-  if (p.matchOutcome) play.latestResolvedForRecap = p
+  /* A study line's end is not a new verdict: the game was scored once. */
+  if (p.matchOutcome && !p.studyLine) play.latestResolvedForRecap = p
 
   /* Announce a terminal outcome at most once per scene. The key
    * combines outcome + ledger fingerprint so a new game on the same
@@ -332,7 +348,7 @@ export function applyChessUi(
     const key = `${p.matchOutcome}|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
       play.announcedOutcomeKey = key
-      const rival = p.aiPersona?.replace(/\s*\(.*\)\s*$/, '').trim() || 'the rival'
+      const rival = p.aiPersona?.replace(/\s*\(.*\)/, '').trim() || 'the rival'
       const tmpl =
         p.matchOutcome === 'win'
           ? ANNOUNCE_TEMPLATES.matchWin
@@ -345,8 +361,12 @@ export function applyChessUi(
         : deadDraw
           ? 'Dead draw: neither side can force a win. '
           : ''
-      sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
-      announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
+      if (p.studyLine) {
+        announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${STUDY_LINE_GUIDE[p.matchOutcome === 'draw' ? 'draw' : 'loss']}`)
+      } else {
+        sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
+        announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
+      }
       spokenMove = ''
     }
   } else if (p.puzzleSpent) {
@@ -375,20 +395,58 @@ export function applyChessUi(
   if (spokenMove) announcer.say(spokenMove)
 
   const rewards = flowRef?.consumePendingRewards() ?? []
+  let sheet: RewardBundle[] | null = null
   if (rewards.length) {
     const key = p.matchOutcome ? `${p.matchOutcome}|${p.ledgerFp}` : `reward|${p.ledgerFp}`
     play.recapShownForKey = key
-    callbacks.showRewardBundles(rewards)
-  } else if (p.matchOutcome && play.latestResolvedForRecap) {
+    sheet = rewards
+  } else if (p.matchOutcome && !p.studyLine && play.latestResolvedForRecap) {
     const key = `${p.matchOutcome}|${p.ledgerFp}`
     if (key !== play.recapShownForKey) {
       play.recapShownForKey = key
       /* Losses and draws still earn a Verdict Recap — rating delta, study line, rematch. */
-      callbacks.showRewardBundles([])
+      sheet = []
     }
   } else {
     if (!p.matchOutcome) play.recapShownForKey = ''
     callbacks.maybeShowPendingChapterPrompt()
+  }
+
+  if (sheet) {
+    /* Let the final move land and sit a beat before the sheet covers the
+       board (playtest: it opened mid-flight, under the flying piece). Under
+       reduced motion nothing flies, so it opens at once. Any input that would
+       act on the board or leave it opens a waiting sheet at once (mountApp
+       revealPendingSheet); another open dialog defers it, so the two never
+       stack or fight over focus. It only ever opens over its own final
+       position: on any other board it drops itself. */
+    const wait = landedBeatMs(flowRef?.board)
+    window.clearTimeout(play.sheetTimer)
+    play.sheetTimer = 0
+    play.pendingSheet = null
+    const bundles = sheet
+    if (!wait) {
+      callbacks.showRewardBundles(bundles)
+    } else {
+      const key = play.recapShownForKey
+      const open = (): boolean => {
+        window.clearTimeout(play.sheetTimer)
+        play.sheetTimer = 0
+        if (play.recapShownForKey !== key || getFlow()?.chess.fen() !== p.fen) {
+          play.pendingSheet = null
+          return false
+        }
+        if (callbacks.sheetBlocked?.()) {
+          play.sheetTimer = window.setTimeout(open, 150)
+          return true
+        }
+        play.pendingSheet = null
+        callbacks.showRewardBundles(bundles)
+        return true
+      }
+      play.pendingSheet = open
+      play.sheetTimer = window.setTimeout(open, wait)
+    }
   }
 
   if (play.pendingBoardReveal) {

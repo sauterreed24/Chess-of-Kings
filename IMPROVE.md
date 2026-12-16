@@ -50,18 +50,25 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
 | C9 | Device gap: club walls at 350 nodes/ms minus at 150 | ≤ noise | not re-run on the new clock | 0 (2 vs 2, tune) |
 | C10 | Recap lesson: names a move that truly cost ≥1 pawn / names the costliest / ≥3-pawn mistakes unnamed (30k-node judge) | ≥0.90 / ≥0.70 / 0 | 0.81/0.70/1 · 0.83/0.72/1 | **1.00/0.83/0** (18/18 on Prax, Elara, Vega + held-out Voss; was 0.93/0.64/2 on same set) |
-| C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | same (unchanged code) |
+| C11 | Ledger marks: blunder / mistake precision, recall (≥3-pawn moves), false alarms (quiet moves) | ≥0.80 / ≥0.80, ≥0.55, ≤0.03 | 0.89/0.84, 0.87, 0.02 · 0.96/0.79, 0.84, 0.02 | 0.93/0.83, 0.80, 0.01 · 0.97/0.83, 0.86, 0.02 (session 9: identical to v0.5.149 after the recall fix; the first lost-position rule dropped recall to 0.77 / 0.79) |
 | C12 | Puzzle slip told: after a natural wrong first move that loses the one-move (sound) proof, the guide says so (recall) / says so wrongly (false alarms); reference rule in the harness | ≥0.90 / ≤0.05 | 0.00 / 0.00 (old code has no such message) | **1.00 / 0.00 · 1.00 / 0.00** (140 / 141 losing slips of 184) |
 
-| C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122 (deep judge: 1 of 13 / 1 of 21 sampled already lost, 0 / 2 cost ≥ 1 pawn) |
-| C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390) | 0 px | 62 px | **0 / 0 / 0 px** |
+| C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn). Second line (session 9): `!`/`!!` on moves from lost positions, and `?`/`??` there | ≤ 1.5 / 0; lost `!` 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122. Lost-position `!`: **529 → 0** (quick tune), 0 / 0 full; `?`/`??` there 347 / 346, of which a 60k-node re-search confirms 0.82 / 0.75 of the `??` |
+| C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390, 667×375). Session 9: also fails if the rival dossier opens under the lab bar | 0 px; dossier ≥ 0 | 62 px | **0 / 0 / 0 / 0 px**, trial coach-up on and off; dossier +117 / +12 / +6 / +8 px |
 
+Session 9 (Pass 158) start = `s8-default-*` (quick: `s9-quick-base`), now = `s9-final2-*` (every C1–C12 value identical to `s8-default-*`; `s9-final-*` = before the recall fix; `s9-final3-*` = the final code, identical to `s9-final2-*`).
 Session 8 (Pass 157) start = `s7-final-*`, now = `s8-default-*` (third-try relief on; `s8-final-*` = same code with it off). C10–C14 within noise of session 7.
 Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
 Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as listed above.
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
+00. **Do first next session (owner asked, 2026-12-16): the optional "scored" snapshot field.** An
+   unfinished study line taken back from a recorded *draw* or *duel loss* reloads as an unscored game
+   (a later win there counts and advances). Add an optional in-progress snapshot field (e.g.
+   `scored?: 'loss' | 'draw' | 'win'`) written with the snapshot and read in `restoreScoredOutcome`;
+   older saves without it keep today's inference, older app versions ignore it. Tests: draw → take
+   back → reload unfinished → win does not count (match and duel); old save shapes still load.
 0. **Third tries are hard for club players** (session 8): with 6 series per rival the club bot
    clears 100/132 series within 3 tries; Helia 2/6, Kallistos/Vega/Ch. I boss/Iota/Soren 3/6. The
    2-series C1 picks one of them by chance (the "Kallistos wall" was that). Third-try relief (relief
@@ -75,11 +82,28 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    board without recording the draw (only games open across the update).
 0b. Playtest leftovers (verified real, not yet fixed, session 7): story text clipped in a nested
    scroll box and Advance skips the unread part; disabled "Prove" looks like the primary button;
-   "Recovered Session / Restore Stable" strip on any reload (jargon, one-tap wipe, no confirm);
    keyboard focus falls to `<body>` entering the play screen; Escape with a piece selected opens the
    leave dialog; player's own moves never spoken; play screen aria-modal without a focus trap;
    eval-bar minus sign clipped; last-move ring faint on cream squares; landscape squares ~31 px;
    reload loses the recap lesson; returning to a beaten rival replays the whole chapter.
+0f. **Session 9 playtest leftovers (verified real, not yet fixed)** — high: board focus ring
+   ~1.2:1 on cream squares (KS9-2). Medium: first reward "Skin Unlocked: Commonwealth Royal" unlocks
+   nothing (RP5); reload changes the verdict sheet's turning point and shows rating change 0 (RP6,
+   BI-6); Duel archive shows 0-0-0 against a rival met in the campaign (RP7); 360×640 squares 32 px
+   (KS9-4); title plates look tappable, real call to action below the fold (KS9-5, NP10);
+   screen-reader flood ~6 polite messages per ply (KS9-6); Advance/Prove accessible name hides the
+   disabled reason (KS9-7); "I developed. I castled." when Amara never castled (FLC-3); "Sealed" means
+   locked and finished (FLC-4); broken coach grammar "Amara symmetry punishes…" (FLC-5); Edred's title
+   vs lines, ladder dots "1 2 M 4 B C" (FLC-6); verdict training card renames itself (FLC-7); opening
+   script plays past a mate in one (FLC-8); touch drag scrolls the screen (BI-4); promotion picker
+   detaches on rotate (BI-5); Android Back leaves the game with a sheet open (BI-7). Low: NP6–NP9,
+   RP8, RP9, KS9-8, KS9-9, FLC-11, BI-8. Details: session-9 scratch `playtest.json`.
+0g. **Session 9 review leftovers**: an *unfinished* study line from a recorded draw or a duel loss
+   reloads as an unscored game (needs an optional snapshot field — see Decisions); a reload during the
+   landing beat brings the sheet back without its reward cards (pending rewards live in memory;
+   pre-existing); a finished duel-loss board re-shows its sheet on every reload (pre-existing); a
+   move that improves a lost position but stays below −5 gets no `!`; a 35-pawn deficit and a mate
+   both land on the −30 grading floor (pre-existing, extreme).
 1. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
    rivals from Edred (3rd) on. `early-relief` lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
@@ -93,6 +117,19 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    anti-tilt** (old #5).
 
 ## Alternatives (strong versions that lost)
+- Lost-position marks v1 (session 9): cap `?`/`??` from ≤ −5 unless mate next move or a material
+  probe confirms. Precision in the lost zone rose, but 7 real blunders (material before, a long mate
+  after) became `?!` and C11 recall fell 0.80 → 0.77 / 0.86 → 0.79. Kept v2 adds "a mate first found
+  from above −9 confirms"; 13 rules were replayed offline (−700 … −1200 gates, "both sides lost",
+  "mate within 3/5 plies") — −9 was the only one restoring recall without losing precision.
+- Verdict sheet parking (session 9): rewards held when you left the board during the landing beat,
+  shown when that board came back. The break-check opened "Victory over Amara" over a fresh duel and
+  showed an "Advance" that only closed. Kept: any input during the beat opens the sheet at once.
+- Landscape relief-only header margin (session 9): kept Hint at the fold in ordinary games but put the
+  dossier 11–17 px under the lab bar (C14 dossier check failed). Kept: the margin is repaid inside
+  the header's own spacing for every game.
+- Restore Stable as "a fresh game" (session 9): with the reload inference it turned a new game into a
+  study line of the old loss. Removed the control instead (it was a one-tap wipe anyway).
 - Steady board v1 (session 7): reserve the Thinking-pill row (visibility hidden). Range 62→19 px
   but pushed the board 93 px lower; the kept version makes the pill sr-only (dossier line already
   says "Reading the board…") and reserves only guide/pulse/captured lines.
@@ -110,6 +147,13 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Resignation without the endgame condition: skill gap 0.78 → 0.58. Endgame-only kept.
 
 ## Strategy (kinds of change → hit rate)
+- **Parallel worktree builds, each attacked by a break-it reviewer (session 9)**: 5/5 candidates kept
+  with fixes; ~21 real problems found before merge (2 high). Then a 4-lens review of the merged round
+  found 7 more, a break-check of those fixes 1, and the next 2 minor — diminishing, stop after two
+  rounds without a medium. Builders never ran the e2e suite: 38 of 107 broke unnoticed.
+- **Full eval on both seed sets for any grading change (session 9)**: the quick tune run (21 big
+  moves) showed C11 identical; the full runs showed recall 0.80 → 0.77 / 0.86 → 0.79. Quick eval is a
+  smoke test for grading, not a check.
 - **Re-measure a flagged check with 3–4× the sample before fixing it (session 8)**: the "Kallistos
   wall" was a 2-series draw (Kallistos clears 5/8; Helia is lower). A Kallistos trim would have moved
   the wall, not removed it. 90 s for one rival with `EVAL_ONLY … EVAL_SERIES=8`.
@@ -137,6 +181,18 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   the broken one; C3 "too coarse" and the true-marks diagnosis were evaluator artifacts).
 
 ## Playbook (provisional unless marked)
+- Builder briefs must include `npm run test:e2e` (or the scratch config pointing Playwright at
+  `/opt/pw-browsers/chromium_headless_shell` — the local `@playwright/test` wants another revision) and
+  `node eval/boardJump.mjs` (its fixture needs port 4173). (session 9)
+- After merging parallel branches, run full vitest before anything else: two branches each passing
+  can fail together (a test mock lacking the other branch's `trials`). (session 9, confirmed)
+- Offline re-grade: wrap the real `gradeMoveByEval` with `vi.mock`/`importOriginal` in a throwaway
+  eval to log its raw inputs once, then replay candidate rules over the log through the shipped
+  function (not a hand copy — the session-9 copy happened to match). Minutes per rule. (session 9)
+- Bundle room: move fixed copy (strings, markup) from index-chunk modules into `src/data/strings.ts`
+  (the `game-data` chunk). Session 9 freed ~1 KB this way without raising budgets. (confirmed)
+- Reward sheets and delays: anything that defers a sheet must never drop the rewards it consumed;
+  prefer "any input shows it now" over parking. (session 9)
 - Before a full run, smoke one hard rival per bot: `EVAL_ONLY=c5-match-helia EVAL_SERIES=1
   EVAL_VERBOSE=1 npm run eval -- --quick --label smoke`. (confirmed)
 - A/B game code with `git worktree` (old commit in one tree, new in the other; run both with
@@ -180,12 +236,18 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 |---|---|---|---|
 | full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator numbers identical on and off (s4-fullstrength-tune). Compare: does the seal make you want to replay a beaten rival? |
 | rival-voice | `?try=rival-voice` | The rival speaks mid-game in their own lines when, across your move and their reply, material swings a minor piece+ (or you blunder); ≤ 1 line per 6 plies, no repeats. Text only. | Off → on, quick tune (`s7-quick-off-tune` vs `s7-rivalvoice-tune`): every check identical (text only). Compare: does the rival feel alive, or is it noise? |
+| coach-up | `?try=coach-up` | Phones, rival games: the coach line (fixed 2-line box, full text for screen readers) and Hint/Take back sit right under the board instead of below the fold; the tip's space stays reserved so nothing below moves. | Bots never see layout: evaluator identical. Live 390×844: Hint 861→704, tip 995→753 (fold 844); a Hint press no longer scrolls the board away (553 px → 0); fits 375×667, 390×664, 360×640; C14 0 px on and off. Cost: in a non-relief game on short phones the dossier opens under the lab bar (−29 px at 360×640). Compare: do you read the coach line now? |
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
-- (none open from session 8: the owner switched third-try relief on by default and approved the merge.)
+- **coach-up trial** (session 9): keep it off, make it the default, or drop it? (open)
+- *(Decided 2026-12-16: the owner approved merging Pass 158 and asked for the optional save field
+  next session — now Backlog item 00.)*
 
 ## Checks for me (need a human or a real device)
+- Session 9: does the ~0.75 s beat before the verdict sheet feel right after a mate, and the reward
+  chime after the victory sting? Is "Start this game over?" on Reset welcome or a nag? Try
+  `?try=coach-up` on your phone.
 - Session 7: do the victory/defeat/solved/slip sound cues feel right (volume, length)? Does the
   steady board header look right on your phone (reserved space above the board)?
 - Recap: does the "Study this" line feel right after a loss? Does the lesson appearing a moment
@@ -193,6 +255,55 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 9 (Pass 158, v0.5.150) — one round (gain: lost-position `!` 529→0; double-recorded games 1→0; one-tap wipes 3→0; double-tap skips 1→0; sheet over the flying piece → after it lands)
+- Baseline: main = `s8-default-*` code; quick tune `s9-quick-base` (walls 0, skill gap 0.84, ramp 0.30,
+  unfinished 0/143). Quick mode took 436 s, not ~2 min.
+- Played: 5 lens playtests (novice phone, returning player, keyboard/SR/small screens, feel/look/content,
+  break-it) + a verifier each → 49 findings, 46 verified real (`s9/playtest.json` in the session
+  scratchpad). Known K1–K12 rechecked: all still present except the eval-bar minus sign (fixed).
+- Candidates and predictions (written before building):
+  1. score-integrity (bug): one game scored once — take back after a recorded loss then mate again
+     recorded the game twice (rating hit twice; a later win would count); `!` on moves in lost
+     positions (eval clamp ±1200 → loss 0 → "good"). Predict: double records 1 → 0; `!`-or-better from
+     positions ≤ −5 pawns many → 0; C11 no worse.
+  2. no-one-tap-loss (bug/a11y, first minutes): Reset and "Restore Stable" wipe a live game in one tap
+     (Reset even stretches into Take back's spot while the rival thinks); double-tap Advance skips a
+     passage (the pieces primer); focus falls to body after every Advance. Predict: one-tap wipes 3 → 0,
+     skips 1 → 0, focus BODY 4/4 → button 4/4, C14 0 px.
+  3. visible-feedback (bug/readability): a 3-loss "stability protocol" line hides every coach tip and
+     the Hint reason all game; the relief note is clipped off the 1-line dossier on phones (handicap
+     hidden); calibration says "Proof sealed" and "Black to move". Predict: all three visible/fixed.
+  4. mate-moment (feel/sound): the verdict sheet covers the board 40 ms after the mating move (piece
+     still flying, drawn over the sheet); victory sting and reward chime clash. Predict: sheet at
+     0.6–0.9 s with the final position seen; cues ≥ 250 ms apart.
+  5. TRIAL coach-up (bold, readability layout): on phones the coach line and Hint/Take back sit under
+     the board instead of below the fold. Predict: visible without scrolling no → yes; C14 0 px.
+- Built: 5 candidates in parallel worktrees, each with an independent break-it reviewer (all
+  "keep with fixes", ~21 real problems incl. 2 high: stacked confirm + verdict sheet trapping focus,
+  38/107 e2e failing). Merged, fixed one agent at a time on the shared branch, e2e 107/107.
+- Results against predictions:
+  1. score-integrity: double records 1 → 0 ✓; `!` from ≤ −5 529 → 0 ✓ (full: 0 / 0); C11 no worse ✓ only
+     after a fix — the first lost-position rule dropped recall 0.80 → 0.77 / 0.86 → 0.79 (full eval;
+     the quick run showed nothing). Fixed by "a mate first found from above −9 confirms" → identical
+     to v0.5.149. Lost-zone `??` precision (60k re-search) 0.82 / 0.75.
+  2. no-one-tap-loss: one-tap wipes 3 → 0 ✓, double-tap skips 1 → 0 ✓, focus BODY 4/4 → Advance 3/4 +
+     chapter heading 1/4 (Advance disabled at a proof) ~✓, C14 0 ✓.
+  3. visible-feedback: Hint reason visible under a 3-loss streak ✓; relief note visible at 390×844 ✓,
+     at 360×640 after a reload and at 1280×800 only after the reveal fix ✓; calibration contradiction
+     1 → 0 ✓.
+  4. mate-moment: sheet 40 ms → ~750 ms (82 ms reduced motion) ✓; sting → chime 699 ms apart ✓.
+  5. coach-up (trial): Hint/tip visible without scrolling at 390×844 no → yes ✓; shorter phones only
+     after the 2-line fix ✓; C14 0 ✓.
+- Independent review of the merged round (4 lenses + adversarial verifiers): 10 findings, 7 real
+  (2 medium: a reloaded study-line win advanced with nothing recorded; landscape margin pushed Hint
+  below the fold). All fixed; their break-check found the "parked" sheet opening over a duel (fixed by
+  "any input opens the sheet now"), and the last check 2 minor (a tap on a finished board, a doubled
+  Escape) — fixed.
+- Gates: quality:gate pass, vitest 1,287, e2e 107/107, C14 0 px (4 viewports, trial on/off), full
+  eval `s9-final2-*` identical to `s8-default-*` on C1–C12. Index JS 101,135 B (was 101,287).
+- Process: 5/5 kept (prediction accuracy 4/5 first time; C11 missed). Quick eval takes ~436 s.
+  Workflows: playtest ~54 min, build ~105 min, fixes ~143 min, review ~40 min.
+
 ### Session 8 (Pass 157, v0.5.149) — owner asked: fix the unfinished Iota games and the Kallistos wall (gain: holdout unfinished 8→1; Kallistos traced to sampling; third-try trial 100→125/132)
 - Iota: all six unfinished games were one deterministic game — skilled bot up R+P v B, lost the pawn,
   shuffled R v B (a textbook draw) to the cap; no 50-move rule, Iota 1.7 pawns down so no
@@ -366,4 +477,8 @@ Round 2
   evaluator artifacts from steering a round (two did this session).
 
 ## Playtest notes (from the owner, dated)
-- None yet.
+- 2026-12-16 (session 9): "Yes merge, and add the save field next session" — Pass 158 merged (#183);
+  the optional scored snapshot field is Backlog 00. Trial coach-up has no verdict yet.
+- 2026-12-16: "Yes merge, and switch third-try relief on by default" — trial `third-try-relief` kept
+  (now default, switch removed); Pass 157 merged (#182). Earlier verdicts: session-2 decisions all
+  approved. Open trials (full-strength, rival-voice, early-relief) have no verdict yet.

@@ -419,6 +419,30 @@ describe('setTopBarInertForLab', () => {
     expect(hint.style.minHeight).toBe('44px')
   })
 
+  it('keeps focus on Advance across syncs, even when a phone puzzle docks it (KS9-1)', () => {
+    stubPhoneLabNav(false)
+    document.body.innerHTML = `
+      <div id="app">
+        <article id="manuscript-panel">
+          <div id="narrative-body"></div>
+          <div class="narrative-actions"><button id="btn-next">Advance</button><p>hint</p></div>
+        </article>
+        <div class="board-tools"><button id="btn-hint">Hint</button></div>
+      </div>`
+    const body = document.querySelector<HTMLElement>('#narrative-body')!
+    const next = document.querySelector<HTMLButtonElement>('#btn-next')!
+    next.focus()
+    syncPhonePuzzleLesson(body)
+    syncPhonePuzzleLesson(body)
+    expect(document.activeElement).toBe(next)
+    /* A phone puzzle must move it next to Hint: focus goes with it. */
+    stubPhoneLabNav(true)
+    body.setAttribute('data-puzzle-lesson', '')
+    syncPhonePuzzleLesson(body)
+    expect(next.previousElementSibling?.id).toBe('btn-hint')
+    expect(document.activeElement).toBe(next)
+  })
+
   it('floors inline title privacy links at 44px on phone', () => {
     stubPhoneLabNav(true)
     const link = document.createElement('a')

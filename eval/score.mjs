@@ -118,12 +118,20 @@ export function scoreRun(records) {
   let brilliant = 0
   let brilliantLost = 0
   let playerMoves = 0
+  /* Same convention, any '!' ('good') or '!!' from a lost position (must stay 0),
+     and the '?'/'??' marks there (the shallow probe's noisiest zone; C11 skips it). */
+  let bangLost = 0
+  let flaggedLost = 0
   const lostExamples = []
   for (const g of allGames) {
     const marks = g.marks ?? []
     for (let i = 0; i < marks.length; i++) {
       if (marks[i] === null || marks[i] === undefined) continue
       playerMoves++
+      if ((i > 0 ? g.trace[i - 1] : 0) <= -500) {
+        if (marks[i] === 'good' || marks[i] === 'brilliant') bangLost++
+        if (marks[i] === 'mistake' || marks[i] === 'blunder') flaggedLost++
+      }
       if (marks[i] !== 'brilliant') continue
       brilliant++
       const before = i > 0 ? g.trace[i - 1] : 0
@@ -159,6 +167,8 @@ export function scoreRun(records) {
         brilliant,
         perHundredMoves: round((100 * brilliant) / Math.max(1, playerMoves), 1),
         inLostPositions: brilliantLost,
+        bangInLostPositions: bangLost,
+        flaggedInLostPositions: flaggedLost,
         lostExamples,
         target: 'no !! when already lost (0)',
       },
@@ -255,6 +265,9 @@ export function formatScorecard(sc) {
     const k = c.ledger?.counts
     const deep = k ? `; deep judge on ${k.brilliant ?? '-'} sampled !!: ${k.brilliantLostDeep ?? '-'} already lost, ${k.brilliantCostly ?? '-'} cost >= 1 pawn` : ''
     lines.push(`  C13 !! marks: ${p.brilliant} (${p.perHundredMoves} per 100 moves), ${p.inLostPositions} when already lost${deep}  [${p.target}]`)
+    if (p.bangInLostPositions !== undefined) {
+      lines.push(`  C13 from lost positions (<= -5): ${p.bangInLostPositions} '!'/'!!' marks, ${p.flaggedInLostPositions} '?'/'??' marks  [0 '!'/'!!']`)
+    }
   }
   if (c.slip) {
     lines.push(`  C12 puzzle slip told (recall / false alarms): ${c.slip.recall} / ${c.slip.falseAlarm}  (${c.slip.lost} losing slips, ${c.slip.fine} fine moves)  [${c.slip.target}]`)
@@ -291,6 +304,8 @@ export function compareRuns(a, b) {
     ['ledger.mistakePrec', a.checks.ledger?.mistakePrecision, b.checks.ledger?.mistakePrecision],
     ['ledger.recall', a.checks.ledger?.recall, b.checks.ledger?.recall],
     ['ledger.falseAlarm', a.checks.ledger?.falseAlarm, b.checks.ledger?.falseAlarm],
+    ['lost.bang', a.checks.praise?.bangInLostPositions, b.checks.praise?.bangInLostPositions],
+    ['lost.flagged', a.checks.praise?.flaggedInLostPositions, b.checks.praise?.flaggedInLostPositions],
     ['slip.recall', a.checks.slip?.recall, b.checks.slip?.recall],
     ['slip.falseAlarm', a.checks.slip?.falseAlarm, b.checks.slip?.falseAlarm],
   ]

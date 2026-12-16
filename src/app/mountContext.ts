@@ -17,6 +17,10 @@ export type MountPlayState = {
   prevPuzzleSlipped: boolean
   announcedOutcomeKey: string
   recapShownForKey: string
+  /** Verdict sheet waiting for the final move to land (0 = none). */
+  sheetTimer: number
+  /** Opens that waiting sheet now; false when it was dropped (stale). */
+  pendingSheet: (() => boolean) | null
   latestResolvedForRecap: ChessUiPayload | null
   lastAdvanceSig: string
   advanceWasReady: boolean
@@ -35,6 +39,8 @@ export function createMountPlayState(): MountPlayState {
     prevPuzzleSlipped: false,
     announcedOutcomeKey: '',
     recapShownForKey: '',
+    sheetTimer: 0,
+    pendingSheet: null,
     latestResolvedForRecap: null,
     lastAdvanceSig: '',
     advanceWasReady: false,
@@ -68,7 +74,6 @@ export type MountDomRefs = {
   boardGuide: HTMLParagraphElement
   mobileBoardGuide: HTMLParagraphElement
   recoveryControls: HTMLDivElement
-  btnRecoveryRestore: HTMLButtonElement
   btnUndo: HTMLButtonElement
   btnRunBack: HTMLButtonElement
   moveLedger: HTMLDivElement

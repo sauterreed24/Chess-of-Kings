@@ -39,6 +39,49 @@ function visibleScrollBand(el: HTMLElement, viewportH: number): [number, number]
   return [0, viewportH]
 }
 
+type Span = { top: number; bottom: number }
+
+/** Scroll delta that reveals a board scene inside its scroll band. `pref` is
+ *  the layout's own reveal (default: the marble 'nearest'). It is limited so
+ *  the rival dossier's top (`headTop`, the transparently surfaced handicap)
+ *  sits `gap` px under the band's top (the sticky lab bar), but never so far
+ *  that the marble's bottom leaves the band: when both cannot fit, the board wins. */
+export function boardRevealDelta(
+  [bandTop, bandBottom]: [number, number],
+  board: Span,
+  headTop = Infinity,
+  pref = Math.min(Math.max(0, board.bottom - bandBottom), board.top - bandTop),
+  gap = 6,
+): number {
+  return Math.max(Math.min(board.bottom - bandBottom, board.top - bandTop), Math.min(pref, headTop - bandTop - gap))
+}
+
+/** Scrolls `scroller` by `boardRevealDelta`, measured at rest (a sliding lab
+ *  sheet is discounted). `head` counts only while shown; `end` (desktop) asks
+ *  for that element's bottom at the band's bottom instead of the marble
+ *  'nearest'; `foot` (default the marble) is the last thing that must fit. */
+export function revealBoardIn(
+  scroller: HTMLElement,
+  board: HTMLElement,
+  head: HTMLElement | null,
+  end?: HTMLElement,
+  foot = board,
+): void {
+  const ty = pendingTranslateY(scroller)
+  const at = (e: HTMLElement): Span => {
+    const r = e.getBoundingClientRect()
+    return { top: r.top - ty, bottom: r.bottom - ty }
+  }
+  const s = at(scroller)
+  const band: [number, number] = [Math.max(0, s.top), Math.min(window.visualViewport?.height ?? window.innerHeight, s.bottom)]
+  scroller.scrollTop += boardRevealDelta(
+    band,
+    { top: at(board).top, bottom: at(foot).bottom },
+    !head || head.classList.contains('hidden') ? undefined : at(head).top,
+    end && at(end).bottom - band[1],
+  )
+}
+
 /** Measures non-board chrome and sets `--mobile-board-max` so the grid fits the viewport. */
 export function applyMobileBoardFit({
   playScreen,

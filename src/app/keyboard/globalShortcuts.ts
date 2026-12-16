@@ -25,6 +25,8 @@ export interface GlobalShortcutDeps {
   isConfirmOpen(): boolean
   closeConfirm(): void
   isRewardOverlayOpen(): boolean
+  /** True while a just-opened sheet ignores Escape (held or doubled key). */
+  rewardOverlayJustOpened?(): boolean
   isLabActive(): boolean
   closeRewardOverlay(): void
   exitLab(): void
@@ -80,6 +82,8 @@ export function handleGlobalKey(e: KeyboardEvent, deps: GlobalShortcutDeps): boo
     }
     if (action === 'close-reward-overlay') {
       e.preventDefault()
+      /* A held or doubled Escape (the first press may have opened the sheet) never closes it unseen. */
+      if (e.repeat || deps.rewardOverlayJustOpened?.()) return true
       deps.closeRewardOverlay()
       return true
     }

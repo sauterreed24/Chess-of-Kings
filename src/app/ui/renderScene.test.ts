@@ -87,7 +87,6 @@ function minimalDom(): MountDomRefs {
     boardGuide: document.createElement('p'),
     mobileBoardGuide: document.createElement('p'),
     recoveryControls: document.createElement('div'),
-    btnRecoveryRestore: document.createElement('button'),
     btnUndo: document.createElement('button'),
     moveLedger: q('#move-ledger'),
     calibrationRail: q('#calibration-rail'),

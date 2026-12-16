@@ -13,6 +13,34 @@ describe('createRewardOverlayController', () => {
     expect(hook).toHaveBeenLastCalledWith(false)
   })
 
+  it('falls back to a live control when the square focused before the sheet is gone (KS9-1)', async () => {
+    const el = document.createElement('div')
+    el.classList.add('hidden')
+    const square = document.createElement('button')
+    const advance = document.createElement('button')
+    document.body.append(el, square, advance)
+    const c = createRewardOverlayController(el, { fallbackFocus: () => advance })
+    square.focus()
+    c.open('<button type="button">Advance</button>')
+    await vi.waitFor(() => expect(el.contains(document.activeElement)).toBe(true))
+    square.remove() /* the next scene replaced the board */
+    c.close()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(advance)
+
+    /* The saved square still there: it gets focus back, as before. */
+    document.body.append(square)
+    square.focus()
+    c.open('<button type="button">Advance</button>')
+    await vi.waitFor(() => expect(el.contains(document.activeElement)).toBe(true))
+    c.close()
+    await Promise.resolve()
+    expect(document.activeElement).toBe(square)
+    el.remove()
+    square.remove()
+    advance.remove()
+  })
+
   it('invokes onOpenChange(true) when reveal unhides prepared content', async () => {
     const el = document.createElement('div')
     el.classList.add('hidden')

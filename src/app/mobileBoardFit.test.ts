@@ -2,6 +2,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import {
   COMPACT_MEDIA_QUERY,
   applyMobileBoardFit,
+  boardRevealDelta,
   createMobileBoardFitController,
   isCompactViewport,
 } from './mobileBoardFit'
@@ -259,5 +260,46 @@ describe('mobileBoardFit', () => {
     controller.attach()
     controller.detach()
     expect(playScreen.style.getPropertyValue('--mobile-board-max')).toBe('')
+  })
+})
+
+/* Rects measured live (Playwright) on the shipped layout; band = #screen-play under the lab bar. */
+describe('boardRevealDelta (the rival dossier stays in view while the board fits)', () => {
+  it('360x640 after Dismiss: scrolls back up so the dossier sits 6 px under the bar', () => {
+    /* Dossier 9 (under the 0-59 bar), marble 293-560, nothing else asked. */
+    const d = boardRevealDelta([59, 640], { top: 293, bottom: 560 }, 9)
+    expect(d).toBe(-56)
+    expect(9 - d).toBe(65)
+    expect(560 - d).toBeLessThanOrEqual(640)
+  })
+
+  it('390x844: an in-view board and dossier do not move', () => {
+    expect(boardRevealDelta([59, 844], { top: 418, bottom: 715 }, 177)).toBe(0)
+  })
+
+  it('when both cannot fit, the marble wins (bottom on the band, dossier as close as it gets)', () => {
+    /* 360x640 with the restored-game strip: the dossier would need the marble 8 px past the fold. */
+    const d = boardRevealDelta([59, 640], { top: 420, bottom: 698 }, 115)
+    expect(d).toBe(58)
+    expect(698 - d).toBe(640)
+  })
+
+  it('desktop 1280x800: the ledger-end reveal is limited so the dossier is not scrolled under the header', () => {
+    /* From scrollTop 0 the ledger end asked for 278 px, which put the dossier at 19 (bar ends 124). */
+    const d = boardRevealDelta([124, 800], { top: 545, bottom: 943 }, 297, 278)
+    expect(d).toBe(167)
+    expect(297 - d).toBe(130)
+    expect(943 - d).toBeLessThanOrEqual(800)
+  })
+
+  it('without a dossier (puzzles, lessons) the layout reveal is unchanged', () => {
+    expect(boardRevealDelta([124, 800], { top: 545, bottom: 943 }, undefined, 278)).toBe(278)
+    expect(boardRevealDelta([59, 640], { top: 380, bottom: 700 })).toBe(60)
+    expect(boardRevealDelta([59, 640], { top: 20, bottom: 300 })).toBe(-39)
+  })
+
+  it('a marble taller than the band keeps its top ranks in view rather than its bottom', () => {
+    expect(boardRevealDelta([59, 400], { top: 100, bottom: 500 }, 20)).toBe(41)
+    expect(boardRevealDelta([59, 400], { top: 100, bottom: 500 })).toBe(41)
   })
 })
