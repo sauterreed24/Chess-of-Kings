@@ -2,8 +2,12 @@ import { Chess } from 'chess.js'
 import type { InProgressSnapshot } from '../../types'
 
 export const IN_PROGRESS_PLY_LIMIT = 512
-/** A saved game's relief streak is stored clamped to this; compare like with like. */
-export const SAVED_RELIEF_STREAK_CAP = 50
+/** Match history keeps this many games (storage and GameFlow). */
+export const MATCH_HISTORY_CAP = 120
+/** A saved game's relief streak is stored clamped to this; compare like with
+    like. The loss streak it is compared with is counted from match history,
+    so it can never pass the history cap: one cap for both sides. */
+export const SAVED_RELIEF_STREAK_CAP = MATCH_HISTORY_CAP
 
 export type SnapshotRecoveryState = {
   history: string[]

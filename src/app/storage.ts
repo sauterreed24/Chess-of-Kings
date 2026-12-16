@@ -12,7 +12,7 @@ import type {
 } from '../types'
 import { defaultLadderRating, clampRating } from '../game/rating'
 import { Chess } from 'chess.js'
-import { IN_PROGRESS_PLY_LIMIT, SAVED_RELIEF_STREAK_CAP } from './persistence/snapshotReplay'
+import { IN_PROGRESS_PLY_LIMIT, MATCH_HISTORY_CAP, SAVED_RELIEF_STREAK_CAP } from './persistence/snapshotReplay'
 import { backfillDuelUnlocksFromScenes } from './duel/DuelManager'
 
 const KEY = 'calculus-of-kings-progress-v3'
@@ -331,7 +331,7 @@ export function loadSave(): SaveData | null {
             }
             const { accuracy: _dropped, ...rest } = entry as MatchHistoryEntry & { accuracy?: unknown }
             return rest as MatchHistoryEntry
-          }).slice(-120))
+          }).slice(-MATCH_HISTORY_CAP))
         : [],
       rivalMemory: (() => {
         const rawRm = (o as { rivalMemory?: unknown }).rivalMemory

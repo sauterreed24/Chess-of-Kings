@@ -56,11 +56,44 @@ describe('a saved relief streak reloads a fresh game as fresh (review compat-2)'
     vi.restoreAllMocks()
   })
 
-  it('past the storage clamp: 51 straight losses, a fresh game saved at streak 51', () => {
+  it('past the old storage clamp: 51 straight losses, a fresh game saved at streak 51', () => {
     const app = bootWith((s) => {
       s.matchHistory = Array.from({ length: 51 }, (_, i) => amaraLoss(i))
-      s.inProgress.reliefStreak = 51 /* what a game begun at this streak saves; storage loads it as 50 */
+      s.inProgress.reliefStreak = 51 /* what a game begun at this streak saves */
     })
+    expect(app.querySelector('#move-counter')!.textContent).toContain('4 ply')
+    expect(guideText(app)).not.toContain(STUDY_LINE_GUIDE.loss)
+  })
+
+  /* The clamp is the match-history cap (120): the history-side loss streak can
+     never pass it, so both sides compare under one cap. */
+  it.each([49, 50, 60])('%i prior losses: a fresh game reloads fresh; a take-back of its recorded loss reloads as study', (prior) => {
+    const fresh = bootWith((s) => {
+      s.matchHistory = Array.from({ length: prior }, (_, i) => amaraLoss(i))
+      s.inProgress.reliefStreak = prior
+    })
+    expect(fresh.querySelector('#move-counter')!.textContent).toContain('4 ply')
+    expect(guideText(fresh)).not.toContain(STUDY_LINE_GUIDE.loss)
+    expect(loadSave()?.inProgress?.reliefStreak).toBe(prior)
+
+    localStorage.clear()
+    document.body.innerHTML = ''
+    /* Begun at streak `prior`, lost (recorded), taken back, saved, reloaded. */
+    const takeBack = bootWith((s) => {
+      s.matchHistory = Array.from({ length: prior + 1 }, (_, i) => amaraLoss(i))
+      s.inProgress.reliefStreak = prior
+    })
+    expect(takeBack.querySelector('#move-counter')!.textContent).toContain('4 ply')
+    expect(guideText(takeBack)).toContain(STUDY_LINE_GUIDE.loss)
+  })
+
+  it('121 prior losses: storage keeps 120 games and clamps the streak to 120; the fresh game reloads fresh', () => {
+    const app = bootWith((s) => {
+      s.matchHistory = Array.from({ length: 121 }, (_, i) => amaraLoss(i))
+      s.inProgress.reliefStreak = 121
+    })
+    expect(loadSave()?.matchHistory).toHaveLength(120)
+    expect(loadSave()?.inProgress?.reliefStreak).toBe(120)
     expect(app.querySelector('#move-counter')!.textContent).toContain('4 ply')
     expect(guideText(app)).not.toContain(STUDY_LINE_GUIDE.loss)
   })

@@ -114,7 +114,7 @@ import {
 } from './duel/rivalCalibration'
 import { moveInsightFor, type MoveInsightMode } from './moveInsight'
 import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
-import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, SAVED_RELIEF_STREAK_CAP, type SnapshotRecoveryState } from './persistence/snapshotReplay'
+import { validateAndReplaySnapshot, IN_PROGRESS_PLY_LIMIT, MATCH_HISTORY_CAP, SAVED_RELIEF_STREAK_CAP, type SnapshotRecoveryState } from './persistence/snapshotReplay'
 import {
   SnapshotManager,
   type BuildSavePayload,
@@ -1692,8 +1692,8 @@ export class GameFlow {
       replayStartFen: replay.startFen,
       accuracy: accuracy ?? undefined,
     })
-    if (this.matchHistory.length > 120) {
-      this.matchHistory.splice(0, this.matchHistory.length - 120)
+    if (this.matchHistory.length > MATCH_HISTORY_CAP) {
+      this.matchHistory.splice(0, this.matchHistory.length - MATCH_HISTORY_CAP)
     }
 
     const prev: RivalMemoryEntry = this.rivalMemory[opponentId] ?? {
