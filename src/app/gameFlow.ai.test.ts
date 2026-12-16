@@ -493,7 +493,9 @@ describe('GameFlow AI / puzzles', () => {
     expect(sealed?.canHint).toBe(false)
     /* Playtest NP5: no "Black to move" next to "Proof sealed" — say the next step. */
     expect(flow.chess.turn()).toBe('b')
-    expect(sealed?.boardGuide).toBe('All 4 moves recorded — tap Advance to continue.')
+    expect(sealed?.boardGuide).toBe('All 4 moves recorded. Advance to continue.')
+    /* Device-neutral: keyboard and desktop players do not tap. */
+    expect(sealed?.boardGuide).not.toMatch(/\btap\b/i)
     onChessUpdate.mockClear()
     flow.requestHint()
     expect(onChessUpdate).not.toHaveBeenCalled()

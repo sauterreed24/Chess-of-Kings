@@ -294,7 +294,7 @@ export const STUDY_LINE_GUIDE = {
 /** Fixed board-guide lines (GameFlow.boardGuideText). */
 export const BOARD_GUIDE = {
   /** After "All N", once the calibration moves are in (playtest NP5: it read "Black to move"). */
-  recorded: 'moves recorded — tap Advance to continue.',
+  recorded: 'moves recorded. Advance to continue.',
   idle: 'Select piece. Targets glow; captures bronze, check crimson.',
   spent: 'Proof spent — no proof from this position. Reset to try again.',
   slipped: 'That move let the proof slip — Take back to try again.',
