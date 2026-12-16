@@ -211,10 +211,17 @@ export function mountApp(app: HTMLDivElement) {
       announcer.say(STORAGE_FAILURE_MESSAGE)
     }
   }
-  const closeRewardOverlay = () => {
+  const closeRewardOverlay = () => rewardOverlayCtl.close()
+  /* Only routes that leave the board (or change its position) drop a verdict
+     sheet still waiting for the final move to land; closing the keyboard
+     help over the board must not. */
+  const cancelPendingSheet = () => {
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
-    rewardOverlayCtl.close()
+  }
+  const leaveBoardOverlays = () => {
+    cancelPendingSheet()
+    closeRewardOverlay()
   }
   const openRewardOverlay = (
     html: string,
@@ -414,6 +421,7 @@ export function mountApp(app: HTMLDivElement) {
 
   const flow = new GameFlow(PLAYABLE_CHAPTERS, {
     onSceneChange(chapter, scene, sceneIndex) {
+      cancelPendingSheet()
       flowRef = flow
       currentSceneType = scene.type
       renderScene(chapter, scene, sceneIndex)
@@ -583,7 +591,7 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function openLab() {
-    closeRewardOverlay()
+    leaveBoardOverlays()
     flow.setLastScreen('play')
     focusBeforeLab = document.activeElement instanceof HTMLElement ? document.activeElement : null
     screenCtl.setLabOpen(true)
@@ -604,7 +612,7 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function closeLab() {
-    closeRewardOverlay()
+    leaveBoardOverlays()
     screenCtl.setLabOpen(false)
     labOverlay.classList.remove('lab-overlay--active')
     labOverlay.setAttribute('aria-hidden', 'true')
@@ -686,7 +694,7 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function showTitle() {
-    closeRewardOverlay()
+    leaveBoardOverlays()
     if (hasSave()) flow.setLastScreen('title')
     screenCtl.setLabOpen(false)
     labOverlay.classList.remove('lab-overlay--active')
@@ -707,7 +715,7 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function showChapters() {
-    closeRewardOverlay()
+    leaveBoardOverlays()
     screenCtl.setLabOpen(false)
     flow.setLastScreen('chapters')
     screenCtl.setTopLevelScreen('chapters')
@@ -1071,7 +1079,7 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function showDuel() {
-    closeRewardOverlay()
+    leaveBoardOverlays()
     screenCtl.setLabOpen(false)
     flow.setLastScreen('chapters')
     screenCtl.setTopLevelScreen('duel')
@@ -1543,7 +1551,7 @@ export function mountApp(app: HTMLDivElement) {
     flow.jumpToScene(flow.chapterIndex, target)
     window.requestAnimationFrame(() => mobileBoardFit.apply())
   })
-  btnUndo.addEventListener('click', () => { sfx.playEventSfx('undo'); flow.undo(); updateAdvance(flow) })
+  btnUndo.addEventListener('click', () => { cancelPendingSheet(); sfx.playEventSfx('undo'); flow.undo(); updateAdvance(flow) })
   btnRunBack.addEventListener('click', () => {
     sfx.playEventSfx('advance')
     if (flow.retryCurrentBattle()) updateAdvance(flow)
@@ -1553,6 +1561,7 @@ export function mountApp(app: HTMLDivElement) {
       btnReset.focus()
       return
     }
+    cancelPendingSheet()
     flow.resetChessScene()
     updateAdvance(flow)
     focusBoard() /* Reset hides on the empty board */
@@ -1580,7 +1589,7 @@ export function mountApp(app: HTMLDivElement) {
   window.addEventListener('beforeunload', () => {
     clearDialogueRevealTimer()
     if (advanceTicker) window.clearTimeout(advanceTicker)
-    closeRewardOverlay()
+    leaveBoardOverlays()
     flow.flushDeferredIO()
   })
   window.addEventListener('pagehide', () => {

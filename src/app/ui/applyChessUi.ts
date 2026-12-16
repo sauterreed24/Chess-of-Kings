@@ -414,7 +414,8 @@ export function applyChessUi(
     /* Let the final move land and sit a beat before the sheet covers the
        board (playtest: it opened mid-flight, under the flying piece). Under
        reduced motion nothing flies, so it opens at once. Reset, Undo,
-       Advance or leaving the board (closeRewardOverlay) drops a waiting sheet. */
+       Advance or leaving the board (not closing the keyboard help) drops a
+       waiting sheet. */
     const wait = landedBeatMs(flowRef?.board)
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0

@@ -55,8 +55,9 @@ function bootAtMate() {
   const app = document.createElement('div')
   document.body.appendChild(app)
   mountApp(app)
-  app.querySelector<HTMLButtonElement>('#btn-chapters')?.click()
-  app.querySelector<HTMLButtonElement>('#btn-resume-recovered')?.click()
+  /* lastScreen 'play' reopens the board; no dialog may be left open behind it. */
+  expect(app.querySelector('#lab-overlay')?.classList.contains('lab-overlay--active')).toBe(true)
+  expect(app.querySelector('#confirm-overlay')?.classList.contains('hidden')).toBe(true)
   expect(app.querySelector<HTMLElement>('[data-square="h5"]')?.dataset.piece).toBe('wq')
   const overlay = app.querySelector<HTMLElement>('#reward-overlay')!
   const sheetOpen = () => !overlay.classList.contains('hidden')
@@ -135,4 +136,19 @@ describe('the mating move lands before the verdict sheet', () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect(sheetOpen()).toBe(false)
   })
+
+  it('keeps the waiting sheet when the keyboard help opens and closes during the beat', async () => {
+    const { overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    const key = (k: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }))
+    key('?')
+    expect(sheetOpen()).toBe(true) /* the help */
+    await vi.advanceTimersByTimeAsync(150)
+    key('?')
+    expect(sheetOpen()).toBe(false)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.textContent).toContain('Victory over Amara')
+  })
+
 })
