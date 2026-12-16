@@ -1,6 +1,6 @@
 import type { ChessUiPayload } from '../gameFlow'
 import type { RewardBundle } from '../../types'
-import { ANNOUNCE_TEMPLATES, STATUS_LABELS } from '../../data/strings'
+import { ANNOUNCE_TEMPLATES, STATUS_LABELS, STUDY_LINE_GUIDE } from '../../data/strings'
 import { describeMove } from '../a11y/moveSpeech'
 import { syncCoachUp, syncPhoneHitTarget } from '../labModal'
 import {
@@ -76,8 +76,11 @@ export function applyChessUi(
   const resigned = p.matchOutcome === 'win' && p.status.startsWith('Resigned')
   /* …and a dead draw, whose board still has legal moves, so the reason must be said. */
   const deadDraw = p.matchOutcome === 'draw' && p.status.startsWith('Dead draw')
+  /* A study line's end repeats no result: the game was scored once (one verdict). */
   dom.turnPulseEl.textContent = p.matchOutcome
-    ? p.matchOutcome === 'win'
+    ? p.studyLine
+      ? 'Study line'
+      : p.matchOutcome === 'win'
       ? 'Victory sealed'
       : p.matchOutcome === 'loss'
         ? 'Defeat recorded'
@@ -356,8 +359,12 @@ export function applyChessUi(
         : deadDraw
           ? 'Dead draw: neither side can force a win. '
           : ''
-      sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
-      announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
+      if (p.studyLine) {
+        announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${STUDY_LINE_GUIDE[p.matchOutcome === 'draw' ? 'draw' : 'loss']}`)
+      } else {
+        sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
+        announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
+      }
       spokenMove = ''
     }
   } else if (p.puzzleSpent) {

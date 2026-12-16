@@ -6,6 +6,7 @@ import type { ChessUiPayload, GameFlow } from '../gameFlow'
 import { PHONE_LAB_NAV_QUERY } from '../labModal'
 import { createMountPlayState, type MountDomRefs } from '../mountContext'
 import { getShellMarkup } from '../shellMarkup'
+import { STUDY_LINE_GUIDE } from '../../data/strings'
 import { applyChessUi } from './applyChessUi'
 
 function node<T extends HTMLElement>(tag: keyof HTMLElementTagNameMap = 'div'): T {
@@ -294,6 +295,42 @@ describe('applyChessUi', () => {
     applyChessUi({ ...lost, ledgerFp: 2, studyLine: true }, ctx, cbs)
     expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
     expect(play.latestResolvedForRecap?.ledgerFp).toBe(1)
+  })
+
+  it('a study line that ends is not announced as a fresh result (no sting, neutral chip)', () => {
+    /* Taken back from a recorded loss, then the player mates the rival: the game
+       stays scored as the loss, so nothing may say "Defeat recorded" / "Match lost". */
+    const chess = new Chess('7k/8/6K1/8/8/8/8/Q7 w - - 0 1')
+    chess.move('Qa8#')
+    const dom = refs()
+    const play = createMountPlayState()
+    play.prevSanLen = 1
+    const sfx = createSfxController({ enabled: false })
+    const sting = vi.spyOn(sfx, 'playEventSfx')
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi(
+      {
+        ...payload(chess),
+        playerColor: 'w',
+        calibration: undefined,
+        sanLog: ['Qa8#'],
+        matchOutcome: 'loss',
+        studyLine: true,
+        boardGuide: STUDY_LINE_GUIDE.loss,
+        aiPersona: 'Amara',
+      },
+      { dom, play, getFlow: () => null, sfx, announcer },
+      cbs,
+    )
+    expect(dom.turnPulseEl.textContent).toBe('Study line')
+    expect(sting).not.toHaveBeenCalledWith('defeat')
+    expect(sting).not.toHaveBeenCalledWith('victory')
+    expect(announcer.say).toHaveBeenCalledTimes(1)
+    const said = announcer.say.mock.calls[0]![0] as string
+    expect(said).toContain(STUDY_LINE_GUIDE.loss)
+    expect(said).not.toMatch(/Match (lost|won|drawn)/)
+    expect(cbs.showRewardBundles).not.toHaveBeenCalled()
   })
 
   it('names a resignation on the status pill and in the outcome announcement', () => {
