@@ -254,6 +254,22 @@ describe('applyChessUi', () => {
     expect(announcer.say.mock.calls[0]![0]).toMatch(/^Black queen d8 to h4, checkmate\. .*Amara\.$/)
   })
 
+  it('a study line that ends again does not reopen the verdict (one game, one verdict)', () => {
+    const chess = new Chess()
+    for (const san of ['f3', 'e5', 'g4', 'Qh4#']) chess.move(san)
+    const dom = refs()
+    const play = createMountPlayState()
+    const ctx = { dom, play, getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer: { say: vi.fn(), clear: vi.fn() } }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    const lost = { ...payload(chess), playerColor: 'w' as const, calibration: undefined, sanLog: ['f3', 'e5', 'g4', 'Qh4#'], matchOutcome: 'loss' as const }
+    applyChessUi(lost, ctx, cbs)
+    expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    /* Taken back, then mated again on a study line: a new ledger, same recorded game. */
+    applyChessUi({ ...lost, ledgerFp: 2, studyLine: true }, ctx, cbs)
+    expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    expect(play.latestResolvedForRecap?.ledgerFp).toBe(1)
+  })
+
   it('names a resignation on the status pill and in the outcome announcement', () => {
     const chess = new Chess('7k/8/8/8/4K3/8/8/R2Q4 b - - 5 42')
     const dom = refs()

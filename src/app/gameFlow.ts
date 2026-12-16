@@ -18,6 +18,7 @@ import {
   reliefLossStreak,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
+import { MENTOR_INSIGHT, STUDY_LINE_GUIDE } from '../data/strings'
 import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
@@ -174,6 +175,8 @@ export type ChessUiPayload = {
   boardGuide: string
   /** The scene's board is finished by this mode's own rules (matches ignore the 50-move and repetition rules). */
   boardOver?: boolean
+  /** Taken back after this game's result was recorded: study only, scored once. */
+  studyLine?: boolean
 }
 
 const recapLessonEngine = createLessonEngine()
@@ -369,6 +372,11 @@ export class GameFlow {
   /** Position (FEN) in which the rival resigned; any undo/reset voids it. */
   private rivalResignedFen: string | null = null
   private lastResolvedOutcomeKey: string | null = null
+  /** This game's recorded result. One game is scored once: a take-back keeps it
+      (the line after is study only); only a fresh game clears it. */
+  private scoredOutcome: MatchOutcome = null
+  /** Taken back after the result was recorded. */
+  private studying = false
   private rivalMemory: Record<string, RivalMemoryEntry> = {}
   private ladder: LadderRating = defaultLadderRating()
   /** Signed rating change from the most recently resolved rated game (for UI). */
@@ -532,6 +540,7 @@ export class GameFlow {
       this.sceneTendencies = { ...snap.sceneTendencies }
       this.lastCoachTip = 'Restored'
       this.sessionRecoveredNotice = true
+      this.restoreScoredOutcome()
       return true
     }
 
@@ -553,7 +562,21 @@ export class GameFlow {
     this.sceneTendencies = { ...snap.sceneTendencies }
     this.lastCoachTip = 'Restored'
     this.sessionRecoveredNotice = true
+    this.restoreScoredOutcome(snap.mode === 'match' && typeof snap.reliefStreak === 'number' && sc.type === 'match' && this.reliefStreakFor(sc.id) > snap.reliefStreak)
     return true
+  }
+
+  /**
+   * One game is scored once across a reload, from fields the save already has:
+   * a saved finished board was recorded before it was saved; a saved match whose
+   * loss streak has grown since it began (only a recorded loss grows it) is a
+   * take-back of that loss. Not inferable without a new field: a take-back from
+   * a recorded draw, or from a duel loss, reloads as an unscored game.
+   */
+  private restoreScoredOutcome(lossSinceStart = false) {
+    const board = this.boardMatchOutcome()
+    this.scoredOutcome = lossSinceStart ? 'loss' : board
+    this.studying = lossSinceStart && board !== 'loss'
   }
 
   currentChapter(): Chapter {
@@ -819,7 +842,8 @@ export class GameFlow {
     this.lastCostliestLine = null
     this.lastCostliestPly = null
     this.pendingCostliest = null
-    this.lastResolvedOutcomeKey = null
+    this.lastResolvedOutcomeKey = this.scoredOutcome = null
+    this.studying = false
     this.rivalResignedFen = null
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
@@ -909,7 +933,8 @@ export class GameFlow {
     this.lastCostliestPly = null
     this.pendingCostliest = null
     this.lastCoachTip = null
-    this.lastResolvedOutcomeKey = null
+    this.lastResolvedOutcomeKey = this.scoredOutcome = null
+    this.studying = false
     this.rivalResignedFen = null
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
@@ -1059,7 +1084,7 @@ export class GameFlow {
       canRestoreStable: this.history.length > 1 && !this.aiThinking,
       canRetry:
         (this.mode === 'duel' || this.mode === 'match') &&
-        (matchOutcome === 'loss' || matchOutcome === 'draw'),
+        (matchOutcome === 'loss' || matchOutcome === 'draw' || this.studying),
       canHint:
         chessy &&
         !this.aiThinking &&
@@ -1073,6 +1098,7 @@ export class GameFlow {
       puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
       boardOver: chessy && this.boardIsOver(),
+      studyLine: this.studying,
     })
   }
 
@@ -1085,20 +1111,28 @@ export class GameFlow {
    */
   private evalUiFen = ''
   private evalUiScore = 0
+  /** The same probe before the display clamp (mate-bound included): move grading reads it. */
+  private evalUiRaw = 0
 
   private evalScoreForUi(fen: string): number {
     if (fen === this.evalUiFen) return this.evalUiScore
     let score: number
     try {
       const result = searchFen(fen, { maxDepth: 3, maxTimeMs: 12, maxNodes: 9000 })
-      const whitePov = this.chess.turn() === 'w' ? result.score : -result.score
-      score = Math.max(-1200, Math.min(1200, whitePov))
+      this.evalUiRaw = this.chess.turn() === 'w' ? result.score : -result.score
+      score = Math.max(-1200, Math.min(1200, this.evalUiRaw))
     } catch {
-      score = materialAndPst(this.chess, 'w')
+      score = this.evalUiRaw = materialAndPst(this.chess, 'w')
     }
     this.evalUiFen = fen
     this.evalUiScore = score
     return score
+  }
+
+  /** Unclamped probe score for grading (shares the eval bar's memo). */
+  private evalScoreForGrading(fen: string): number {
+    this.evalScoreForUi(fen)
+    return this.evalUiRaw
   }
 
   dismissSessionRecoveredNotice() {
@@ -1125,7 +1159,8 @@ export class GameFlow {
     this.lastCostliestPly = null
     this.pendingCostliest = null
     this.rivalResignedFen = null
-    this.lastResolvedOutcomeKey = null
+    this.lastResolvedOutcomeKey = this.scoredOutcome = null
+    this.studying = false
     this.boardSelection = emptyBoardSelection()
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
     if (this.mode === 'calibration') this.calibrationMoves = 0
@@ -1564,17 +1599,17 @@ export class GameFlow {
     }
     const tilt = this.recentLossStreak()
     if (tilt >= 3) {
-      return 'Mentor Insight: stability protocol engaged. Simplify exchanges, castle early, and deny tactical chaos for five moves.'
+      return MENTOR_INSIGHT.tilt
     }
     if (this.sanLog.length < 8) return null
     if (this.tendencies.flankPawnPushes >= 8) {
-      return 'Mentor Insight: you push wing pawns often before center control. Stabilize d/e files first, then expand.'
+      return MENTOR_INSIGHT.flank
     }
     if (this.tendencies.earlyQueenMoves >= 4) {
-      return 'Mentor Insight: early queen development is drawing tempo losses. Let minor pieces build your threats first.'
+      return MENTOR_INSIGHT.queen
     }
     if (this.tendencies.repeatedChecksWithoutGain >= 3) {
-      return 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.'
+      return MENTOR_INSIGHT.checks
     }
     return null
   }
@@ -1592,10 +1627,12 @@ export class GameFlow {
   private recordResolvedOutcomeIfNeeded() {
     if (this.mode !== 'match' && this.mode !== 'duel') return
     const outcome = this.computeMatchOutcome()
-    if (!outcome) return
+    /* One game, one record: a study line after a take-back records nothing. */
+    if (!outcome || this.scoredOutcome) return
     const key = `${this.mode}|${this.sanLog.length}|${this.chess.fen()}|${outcome}`
     if (this.lastResolvedOutcomeKey === key) return
     this.lastResolvedOutcomeKey = key
+    this.scoredOutcome = outcome
 
     const sourceId = this.mode === 'duel'
       ? this.duelSession?.variant.id ?? 'duel'
@@ -1828,7 +1865,7 @@ export class GameFlow {
    * should invite the next attempt, not a menu crawl.
    */
   retryCurrentBattle(): boolean {
-    if (!this.computeMatchOutcome()) return false
+    if (!this.computeMatchOutcome() && !this.studying) return false
     if (this.mode === 'duel') return this.rematchLastDuel()
     if (this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'calibration') {
       this.snapshots.clearPendingSnapshot()
@@ -1967,7 +2004,7 @@ export class GameFlow {
    * the confirming search is a fixed node budget with no wall clock.
    */
   private rivalResignsNow(): boolean {
-    if (this.mode !== 'match' && this.mode !== 'duel') return false
+    if ((this.mode !== 'match' && this.mode !== 'duel') || this.studying) return false
     if (this.chess.turn() === this.playerColor) return false
     const rival = this.playerColor === 'w' ? 'b' : 'w'
     const fen = this.chess.fen()
@@ -2015,7 +2052,15 @@ export class GameFlow {
     return this.chess.isGameOver()
   }
 
+  /** A finished board reads as the game's recorded result: a study line that
+      ends in mate after a take-back from a loss is still that loss (no Advance,
+      no rewards). */
   private computeMatchOutcome(): MatchOutcome {
+    const board = this.boardMatchOutcome()
+    return board && this.scoredOutcome ? this.scoredOutcome : board
+  }
+
+  private boardMatchOutcome(): MatchOutcome {
     if (this.mode !== 'match' && this.mode !== 'duel') return null
     if (this.rivalHasResigned()) return 'win'
     if (this.chess.isCheckmate()) {
@@ -2081,6 +2126,7 @@ export class GameFlow {
     if (this.isPuzzleProofLost()) {
       return 'That move let the proof slip — Take back to try again.'
     }
+    if (this.studying) return STUDY_LINE_GUIDE[this.scoredOutcome as 'loss' | 'draw']
     if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
       /* Only a win advances a match scene: after a loss or draw there is no
          Advance to wait for (playtest: novices waited for one). */
@@ -2231,7 +2277,7 @@ export class GameFlow {
     /* Engine eval before the move (White-positive, memoized — normally a
        cache hit from the last UI emit). */
     const gradedMode = this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'duel'
-    const whiteEvalBefore = gradedMode ? this.evalScoreForUi(this.chess.fen()) : 0
+    const whiteEvalBefore = gradedMode ? this.evalScoreForGrading(this.chess.fen()) : 0
     /* What already hung before the move, and whether the mover was in check:
        only material the move itself offers can make it a sacrifice. */
     const hungBefore = gradedMode ? hangingBeforeMove(this.chess.fen()) : null
@@ -2269,8 +2315,8 @@ export class GameFlow {
        reply, so captures into recaptures grade as losses and sound
        sacrifices stop grading as blunders. The "after" probe doubles as
        the eval-bar value on the next emit. */
-    const whiteEvalAfter = this.evalScoreForUi(this.chess.fen())
-    this.evalTrace.push(whiteEvalAfter)
+    this.evalTrace.push(this.evalScoreForUi(this.chess.fen()))
+    const whiteEvalAfter = this.evalUiRaw
     const threat = findHangingPiece(this.chess, piece.color)
     let playerQuality: MoveQuality = null
     if (gradedMode) {
@@ -2676,7 +2722,8 @@ export class GameFlow {
     this.lastCostliestLine = null
     this.lastCostliestPly = null
     this.pendingCostliest = null
-    this.lastResolvedOutcomeKey = null
+    this.lastResolvedOutcomeKey = this.scoredOutcome = null
+    this.studying = false
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
@@ -2747,6 +2794,9 @@ export class GameFlow {
     this.lastCostliestPly = null
     this.pendingCostliest = null
     this.lastResolvedOutcomeKey = null
+    /* Taking back a recorded loss or draw is allowed (study it), but the game
+       stays scored: what follows is a study line (playtest RP2/BI-3). */
+    this.studying = this.scoredOutcome !== null
     this.lastTacticalPulse = null
     this.lastAiMoveKey = null
     this.boardSelection = emptyBoardSelection()
@@ -2836,7 +2886,7 @@ export class GameFlow {
     if (this.trials.has('full-strength') && this.mode === 'match' && !this.aiThinking && this.matchSceneWonBefore()) {
       return true
     }
-    return this.campaign.canAdvance({
+    return !this.studying && this.campaign.canAdvance({
       aiThinking: this.aiThinking,
       mode: this.mode,
       scene: this.currentScene(),
@@ -2888,7 +2938,8 @@ export class GameFlow {
     this.soundProofCache.clear()
     this.ladder = defaultLadderRating()
     this.lastRatingDelta = 0
-    this.lastResolvedOutcomeKey = null
+    this.lastResolvedOutcomeKey = this.scoredOutcome = null
+    this.studying = false
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
     this.duels.clearLastSetup()
