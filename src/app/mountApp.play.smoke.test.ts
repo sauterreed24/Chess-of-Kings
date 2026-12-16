@@ -359,7 +359,33 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     }
   })
 
-  it('a desktop rival game keeps the dossier just under the lab bar while the board fits (relief handicap seen)', async () => {
+  it('a desktop relief game keeps the dossier just under the lab bar while the board fits (handicap seen)', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    /* 1280x800 at scrollTop 0: the ledger-end reveal alone scrolled the dossier to -42. */
+    const restore = stubLayout(
+      false,
+      new Map([
+        [q('#screen-play'), [124, 800]],
+        [q('#ai-persona'), [297, 327]],
+        [q('#board-stage .board-brass'), [545, 943]],
+        [q('#move-ledger'), [1040, 1078]],
+      ]),
+    )
+    try {
+      const enter = openBoardScene(app)
+      enter()
+      q('#ai-persona').classList.remove('hidden')
+      q('#ai-persona').classList.add('ai-persona--relief')
+      await frames(1)
+      /* Dossier top lands 6 px under the band (124); the marble's bottom (943 - 167 = 776) still fits in 800. */
+      expect(q('#screen-play').scrollTop).toBe(297 - 124 - 6)
+    } finally {
+      restore()
+    }
+  })
+
+  it('a desktop rival game without relief keeps the ledger-end reveal (Hint stays in view)', async () => {
     const app = boot()
     const q = (s: string) => app.querySelector<HTMLElement>(s)!
     /* 1280x800 at scrollTop 0: the ledger-end reveal alone scrolled the dossier to -42. */
@@ -377,8 +403,8 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
       enter()
       q('#ai-persona').classList.remove('hidden')
       await frames(1)
-      /* Dossier top lands 6 px under the band (124); the marble's bottom (943 - 167 = 776) still fits in 800. */
-      expect(q('#screen-play').scrollTop).toBe(297 - 124 - 6)
+      /* No handicap to surface: the ledger end meets the band's bottom, as before. */
+      expect(q('#screen-play').scrollTop).toBe(1078 - 800)
     } finally {
       restore()
     }

@@ -63,7 +63,7 @@ export function boardRevealDelta(
 export function revealBoardIn(
   scroller: HTMLElement,
   board: HTMLElement,
-  head: HTMLElement,
+  head: HTMLElement | null,
   end?: HTMLElement,
   foot = board,
 ): void {
@@ -77,7 +77,7 @@ export function revealBoardIn(
   scroller.scrollTop += boardRevealDelta(
     band,
     { top: at(board).top, bottom: at(foot).bottom },
-    head.classList.contains('hidden') ? undefined : at(head).top,
+    !head || head.classList.contains('hidden') ? undefined : at(head).top,
     end && at(end).bottom - band[1],
   )
 }

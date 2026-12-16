@@ -1311,11 +1311,13 @@ export function mountApp(app: HTMLDivElement) {
       const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
       /* Compact: size the marble first, then reveal the marble itself (not the
          stage, whose captured rows outgrew landscape bands). Desktop keeps the
-         ledger in view. Either way the rival dossier stays under the lab bar
-         while the board still fits, so a rematch-relief handicap is seen. */
+         ledger in view. The rival dossier stays under the lab bar while the
+         board still fits: always on phones, and on desktop in a relief game,
+         so a rematch-relief handicap is seen (elsewhere Hint stays in view). */
+      const relief = aiPersonaEl.classList.contains('ai-persona--relief')
       if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
-        revealBoardIn(playScreen, brass, aiPersonaEl, moveLedger)
+        revealBoardIn(playScreen, brass, relief ? aiPersonaEl : null, moveLedger)
         window.requestAnimationFrame(() => mobileBoardFit.apply())
         return
       }
@@ -1325,7 +1327,7 @@ export function mountApp(app: HTMLDivElement) {
       const foot =
         coachTipEl.parentElement !== boardStage
           ? brass
-          : aiPersonaEl.classList.contains('ai-persona--relief')
+          : relief
             ? (coachTipEl.previousElementSibling as HTMLElement)
             : coachTipEl
       mobileBoardFit.apply(() => revealBoardIn(playScreen, brass, aiPersonaEl, undefined, foot))
