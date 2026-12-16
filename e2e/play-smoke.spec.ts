@@ -91,6 +91,31 @@ test('calibration board registers a pawn move from skip-ahead', async ({ page })
   await expect(page.locator('.duel-row').first()).toBeVisible()
 })
 
+/**
+ * One Advance press. Advance ignores a second press within 400 ms of the last
+ * one (BI-2: a double tap must not skip a passage), so wait for the press to
+ * land (scene, revealed text or Advance state changed), then past that gate.
+ */
+async function advance(page: Page) {
+  const sig = () =>
+    page.evaluate(() => {
+      const q = (sel: string) => document.querySelector(sel)
+      const body = q('#narrative-body')
+      return [
+        q('#play-chapter-title')?.textContent,
+        body?.className,
+        body?.textContent,
+        q('#board-guide')?.textContent,
+        q('#btn-next')?.getAttribute('aria-label'),
+        (q('#btn-next') as HTMLButtonElement | null)?.disabled,
+      ].join('|')
+    })
+  const before = await sig()
+  await page.locator('#btn-next').click()
+  await expect.poll(sig, { message: 'Advance press changed nothing' }).not.toBe(before)
+  await page.waitForTimeout(450)
+}
+
 async function playIfLegal(
   page: import('@playwright/test').Page,
   from: string,
@@ -1494,9 +1519,9 @@ async function enterChapterI(page: Page) {
 }
 
 async function skipToHangingKnight(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Develop your pieces|opening theory|Ancient Laws/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d4"]')).toBeVisible()
 }
 
@@ -1507,9 +1532,9 @@ async function playBxd4(page: Page) {
 }
 
 async function advanceToCastlePuzzle(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/You saw it|forcing moves|tempo/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
 }
 
@@ -1520,9 +1545,9 @@ async function playCastleKingside(page: Page) {
 }
 
 async function advanceToMatePuzzle(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/rooks are now connected|two things at once|tempo matters/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e5"]')).toBeVisible()
 }
 
@@ -1545,39 +1570,39 @@ async function walkChapterITeachingToMate(page: Page) {
 }
 
 async function advanceToAmaraMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Amara|Egyptian symmetry|initiate/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToLukasMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Italian lines|off-book|not going to surprise/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToEdredMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/care about the king|where yours is hiding|It will be/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToMariusMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/king hunt|Then I build|not a trophy case/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToChapterIDemetriosMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/fifth rung|don't lose|Sit down/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToCounterpartMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Counterpart|collective understanding|If you beat it/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e4"]')).toBeVisible()
 }
 
@@ -1590,9 +1615,9 @@ async function enterChapterII(page: Page) {
 
 async function walkChapterIIDrillToMate(page: Page) {
   await enterChapterII(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Romantic Laws|Initiative|gambit/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="g7"]')).toBeVisible()
 }
 
@@ -1604,17 +1629,17 @@ async function playQg8Mate(page: Page) {
 }
 
 async function advanceToRowanMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Rowan|restraint|chandeliers/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/King's Gambit|messy|Fire spreads/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="f4"]')).toBeVisible()
 }
 
 async function advanceToVegaMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/calculate while the board is loud|Bring your king|Open files/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="c4"]')).toBeVisible()
 }
 
@@ -1627,24 +1652,24 @@ async function enterChapterIII(page: Page) {
 
 async function walkChapterIIIDrillToMate(page: Page) {
   await enterChapterIII(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Professor's Law|prophylaxis|Weak squares/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
 }
 
 async function advanceToDemetriosReturnMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Demetrios|waiting again|classical discipline/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Patience is the trap|nothing is on fire|writes law/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToKallistosMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/stop an idea before it is born|outpost arrives|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1657,19 +1682,19 @@ async function enterChapterIV(page: Page) {
 
 async function walkChapterIVDrillsToMate(page: Page) {
   await enterChapterIV(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Fianchetto|Bactrian Frontier/)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="f1"]')).toBeVisible()
   await page.locator('[data-square="f1"]').click()
   await page.locator('[data-square="g2"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="g2"]')).toBeVisible()
   await page.locator('[data-square="g2"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="f3"]')).toBeVisible()
 }
 
@@ -1682,17 +1707,17 @@ async function playBatteryMate(page: Page) {
 }
 
 async function advanceToNysaMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Nysa|frontier/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Take the center|waiting is a frontier|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToCassianMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/I do not need the center|diagonals stay hungry|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1705,34 +1730,34 @@ async function enterChapterV(page: Page) {
 
 async function walkChapterVDrillsToMate(page: Page) {
   await enterChapterV(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Luft|prophylaxis|Discipline colleges/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="h2"]')).toBeVisible()
   await page.locator('[data-square="h2"]').click()
   await page.locator('[data-square="h3"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d1"]')).toBeVisible()
   await page.locator('[data-square="d1"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="a1"]')).toBeVisible()
 }
 
 async function advanceToGageMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Gage|pause/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/pause is not fear|whole machine|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToHeliaMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Advantage that is not converted|ugly facts|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1745,19 +1770,19 @@ async function enterChapterVI(page: Page) {
 
 async function walkChapterVIDrillsToMate(page: Page) {
   await enterChapterVI(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Outpost|ledger|Precision/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="c3"]')).toBeVisible()
   await page.locator('[data-square="c3"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e3"]')).toBeVisible()
   await page.locator('[data-square="e3"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
 }
 
@@ -1769,17 +1794,17 @@ async function playRe8Mate(page: Page) {
 }
 
 async function advanceToPraxMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Prax|public line|hole/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/line is already there|Follow it|ugly lines/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToIotaMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/plus of one pawn|finish it uglier|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1792,19 +1817,19 @@ async function enterChapterVII(page: Page) {
 
 async function walkChapterVIIDrillsToMate(page: Page) {
   await enterChapterVII(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/School switch|Safer wing|Human Synthesis/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e4"]')).toBeVisible()
   await page.locator('[data-square="e4"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
   await page.locator('[data-square="e1"]').click()
   await page.locator('[data-square="c1"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e5"]')).toBeVisible()
 }
 
@@ -1816,17 +1841,17 @@ async function playNf7Mate(page: Page) {
 }
 
 async function advanceToMiraMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Mira|tool|switch/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/school that fits|drop it cheaper|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToSorenMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Play a school|keep the first costume|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1839,19 +1864,19 @@ async function enterChapterVIII(page: Page) {
 
 async function walkChapterVIIIDrillsToMate(page: Page) {
   await enterChapterVIII(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Sovereign exchange|Temporal fork|Alexandrine Board/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d2"]')).toBeVisible()
   await page.locator('[data-square="d2"]').click()
   await page.locator('[data-square="a5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d5"]')).toBeVisible()
   await page.locator('[data-square="d5"]').click()
   await page.locator('[data-square="c7"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="c3"]')).toBeVisible()
 }
 
@@ -1863,17 +1888,17 @@ async function playQxg7Mate(page: Page) {
 }
 
 async function advanceToVossMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Voss|office|exchange/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/office that hangs|budgeting a war|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToElaraMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Two futures|file both|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -1886,19 +1911,19 @@ async function enterChapterIX(page: Page) {
 
 async function walkChapterIXDrillsToMate(page: Page) {
   await enterChapterIX(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Habit census|Compiled school|Apotheosis Engine/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
   await page.locator('[data-square="e2"]').click()
   await page.locator('[data-square="e6"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e4"]')).toBeVisible()
   await page.locator('[data-square="e4"]').click()
   await page.locator('[data-square="d6"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="a1"]')).toBeVisible()
 }
 
@@ -1910,17 +1935,17 @@ async function playRa8Mate(page: Page) {
 }
 
 async function advanceToWrenMatch(page: Page) {
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Wren|census/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/captures you delay|file is wrong|underlined/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
 async function advanceToBramMatch(page: Page) {
   await expect(page.locator('#narrative-body')).toContainText(/Every school you sealed|still a person|Begin/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
 }
 
@@ -2226,7 +2251,7 @@ test('hanging knight goal stays short on the phone instrument', async ({ page })
   await expect(guide).toContainText(/proof sealed/i)
   await expect(page.locator('#live-announcer')).toContainText(/proof sealed/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/You saw it|forcing moves|tempo/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -2899,7 +2924,7 @@ test('Chapter II king hunt solves on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterIIDrillToMate(page)
   await playQg8Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Rowan|restraint|chandeliers/i)
 })
 
@@ -2912,9 +2937,9 @@ test('Chapter II king hunt stays board-first on the phone instrument', async ({ 
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toHaveText(/Chapter II\b/)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Romantic Laws|Initiative|gambit/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="g7"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -2942,7 +2967,7 @@ test('Chapter II king hunt stays board-first on the phone instrument', async ({ 
   await page.locator('[data-square="g8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Rowan|restraint|chandeliers/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -3099,7 +3124,7 @@ test('Chapter III prophylaxis solves on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterIIIDrillToMate(page)
   await playRe8Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Demetrios|waiting again|classical discipline/i)
 })
 
@@ -3112,9 +3137,9 @@ test('Chapter III prophylaxis stays board-first on the phone instrument', async 
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toHaveText(/Chapter III\b/)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Professor's Law|prophylaxis|Weak squares/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -3142,7 +3167,7 @@ test('Chapter III prophylaxis stays board-first on the phone instrument', async 
   await page.locator('[data-square="e8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Demetrios|waiting again|classical discipline/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -3376,7 +3401,7 @@ test('title → chapter → advance opens the lab simulation', async ({ page }) 
   await page.locator('#btn-enter-archive').click()
   await page.locator('.chapter-btn').first().click()
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).not.toBeEmpty()
 })
 
@@ -3535,14 +3560,17 @@ test('run-back and recovery stay tappable on the phone instrument', { timeout: 9
   expect(runBox).toBeTruthy()
   expect(Math.round(runBox!.height)).toBeGreaterThanOrEqual(44)
   await expect(page.locator('#recovery-controls')).toBeVisible()
-  for (const id of ['#btn-recovery-restore', '#btn-recovery-dismiss']) {
-    const btn = page.locator(id)
-    await expect(btn).toBeVisible()
-    expect(await btn.evaluate((el) => getComputedStyle(el).minHeight)).toBe('44px')
-    const box = await btn.boundingBox()
-    expect(box).toBeTruthy()
-    expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44)
-  }
+  /* The strip is plain now: one line and a single OK (the old "Restore Stable"
+     second button is gone, so it cannot reset a restored game by mistake). */
+  await expect(page.locator('#recovery-controls .recovery-badge')).toHaveText('Game restored where you left off.')
+  await expect(page.locator('#btn-recovery-restore')).toHaveCount(0)
+  const dismiss = page.locator('#btn-recovery-dismiss')
+  await expect(dismiss).toBeVisible()
+  await expect(dismiss).toHaveText('OK')
+  expect(await dismiss.evaluate((el) => getComputedStyle(el).minHeight)).toBe('44px')
+  const box = await dismiss.boundingBox()
+  expect(box).toBeTruthy()
+  expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44)
 })
 
 test('file and rank labels stay readable on the phone marble', { timeout: 90_000 }, async ({ page }) => {
@@ -4174,7 +4202,7 @@ test('Chapter IV drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterIVDrillsToMate(page)
   await playBatteryMate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Nysa|frontier/i)
 })
 
@@ -4187,9 +4215,9 @@ test('Chapter IV drills stay board-first on the phone instrument', async ({ page
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toHaveText(/Chapter IV\b/)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Fianchetto|Bactrian Frontier/)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="f1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -4215,7 +4243,7 @@ test('Chapter IV drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="f1"]').click()
   await page.locator('[data-square="g2"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="g2"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -4224,7 +4252,7 @@ test('Chapter IV drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="g2"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="f3"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -4232,7 +4260,7 @@ test('Chapter IV drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="b7"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Nysa|frontier/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -4388,7 +4416,7 @@ test('Chapter V drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterVDrillsToMate(page)
   await playRa8Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Gage|pause/i)
 })
 
@@ -4401,9 +4429,9 @@ test('Chapter V drills stay board-first on the phone instrument', async ({ page 
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toHaveText(/Chapter V\b/)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Luft|prophylaxis|Discipline colleges/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="h2"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -4429,7 +4457,7 @@ test('Chapter V drills stay board-first on the phone instrument', async ({ page 
   await page.locator('[data-square="h2"]').click()
   await page.locator('[data-square="h3"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -4438,7 +4466,7 @@ test('Chapter V drills stay board-first on the phone instrument', async ({ page 
   await page.locator('[data-square="d1"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="a1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -4447,7 +4475,7 @@ test('Chapter V drills stay board-first on the phone instrument', async ({ page 
   await page.locator('[data-square="a8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Gage|pause/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -4603,7 +4631,7 @@ test('Chapter VI drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterVIDrillsToMate(page)
   await playRe8Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Prax|public line|hole/i)
 })
 
@@ -4616,9 +4644,9 @@ test('Chapter VI drills stay board-first on the phone instrument', async ({ page
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toContainText('Chapter VI')
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Outpost|ledger|Precision/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="c3"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -4644,7 +4672,7 @@ test('Chapter VI drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="c3"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e3"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -4653,7 +4681,7 @@ test('Chapter VI drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="e3"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -4661,7 +4689,7 @@ test('Chapter VI drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="e8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Prax|public line|hole/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -4813,7 +4841,7 @@ test('Chapter VII drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterVIIDrillsToMate(page)
   await playNf7Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Mira|tool|switch/i)
 })
 
@@ -4826,9 +4854,9 @@ test('Chapter VII drills stay board-first on the phone instrument', async ({ pag
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toContainText('Chapter VII')
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/School switch|Safer wing|Human Synthesis/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e4"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -4853,7 +4881,7 @@ test('Chapter VII drills stay board-first on the phone instrument', async ({ pag
   await page.locator('[data-square="e4"]').click()
   await page.locator('[data-square="d5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -4861,7 +4889,7 @@ test('Chapter VII drills stay board-first on the phone instrument', async ({ pag
   await page.locator('[data-square="e1"]').click()
   await page.locator('[data-square="c1"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e5"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -4870,7 +4898,7 @@ test('Chapter VII drills stay board-first on the phone instrument', async ({ pag
   await page.locator('[data-square="f7"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Mira|tool|switch/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -5026,7 +5054,7 @@ test('Chapter VIII drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterVIIIDrillsToMate(page)
   await playQxg7Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Voss|office|exchange/i)
 })
 
@@ -5039,9 +5067,9 @@ test('Chapter VIII drills stay board-first on the phone instrument', async ({ pa
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toContainText('Chapter VIII')
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Sovereign exchange|Temporal fork|Alexandrine Board/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d2"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -5066,7 +5094,7 @@ test('Chapter VIII drills stay board-first on the phone instrument', async ({ pa
   await page.locator('[data-square="d2"]').click()
   await page.locator('[data-square="a5"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="d5"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -5075,7 +5103,7 @@ test('Chapter VIII drills stay board-first on the phone instrument', async ({ pa
   await page.locator('[data-square="d5"]').click()
   await page.locator('[data-square="c7"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="c3"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -5083,7 +5111,7 @@ test('Chapter VIII drills stay board-first on the phone instrument', async ({ pa
   await page.locator('[data-square="g7"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Voss|office|exchange/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
@@ -5239,7 +5267,7 @@ test('Chapter IX drills solve on the live board', async ({ page }) => {
   await page.goto('./')
   await walkChapterIXDrillsToMate(page)
   await playRa8Mate(page)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Wren|census/i)
 })
 
@@ -5252,9 +5280,9 @@ test('Chapter IX drills stay board-first on the phone instrument', async ({ page
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await expect(page.locator('#play-chapter-label')).toContainText('Chapter IX')
   await expect(page.locator('#manuscript-panel')).toBeVisible()
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toContainText(/Habit census|Compiled school|Apotheosis Engine/i)
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e2"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#narrative-body')).toBeHidden()
@@ -5279,7 +5307,7 @@ test('Chapter IX drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="e2"]').click()
   await page.locator('[data-square="e6"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="e4"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('.board-tools #btn-next')).toBeVisible()
@@ -5288,7 +5316,7 @@ test('Chapter IX drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="e4"]').click()
   await page.locator('[data-square="d6"]').click()
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('[data-square="a1"]')).toBeVisible()
   await expect(page.locator('#manuscript-panel')).toBeHidden()
   await expect(page.locator('#turn-pulse')).toBeHidden()
@@ -5296,7 +5324,7 @@ test('Chapter IX drills stay board-first on the phone instrument', async ({ page
   await page.locator('[data-square="a8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
-  await page.locator('#btn-next').click()
+  await advance(page)
   await expect(page.locator('#narrative-body')).toBeVisible()
   await expect(page.locator('#narrative-body')).toContainText(/Wren|census/i)
   await expect(page.locator('#manuscript-panel')).toBeVisible()
