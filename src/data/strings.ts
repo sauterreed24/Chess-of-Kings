@@ -171,6 +171,46 @@ export const DOSSIER_ECHO_EMPTY =
 
 export const KEYBOARD_HELP_HEADING = 'Keyboard atlas'
 
+/** Keyboard help sheet (static markup; lives here so the index chunk stays lean). */
+export const KEYBOARD_HELP_HTML = `<div class="reward-sheet reward-sheet--kbdhelp">
+         <div class="reward-hero">
+           <span class="reward-hero__sigil" aria-hidden="true">⌨</span>
+           <div>
+             <p class="section-heading">${KEYBOARD_HELP_HEADING}</p>
+             <p class="reward-hero__copy">Every shortcut available without leaving the keyboard.</p>
+           </div>
+         </div>
+         <div class="kbd-help-grid" aria-label="Keyboard shortcuts">
+           <dl>
+             <dt><kbd>Enter</kbd> · <kbd>Space</kbd></dt>
+             <dd>Advance the current scene (when not focused on the board).</dd>
+             <dt><kbd>Esc</kbd></dt>
+             <dd>Close this overlay; otherwise exit the lab to the chapters index.</dd>
+             <dt><kbd>?</kbd></dt>
+             <dd>Open or close this help overlay.</dd>
+           </dl>
+           <dl>
+             <dt><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></dt>
+             <dd>Move focus on the chess board, one square at a time.</dd>
+             <dt><kbd>Home</kbd> · <kbd>End</kbd></dt>
+             <dd>Jump to the near corners (a8 / h1).</dd>
+             <dt><kbd>Enter</kbd> · <kbd>Space</kbd></dt>
+             <dd>Activate the focused square (select piece, then a target).</dd>
+           </dl>
+           <dl>
+             <dt>Promotion: <kbd>←</kbd> <kbd>→</kbd></dt>
+             <dd>Cycle Queen → Rook → Bishop → Knight.</dd>
+             <dt><kbd>Enter</kbd></dt>
+             <dd>Confirm the focused promotion piece.</dd>
+             <dt><kbd>Esc</kbd></dt>
+             <dd>Cancel the promotion (no move is made).</dd>
+           </dl>
+         </div>
+         <div class="echo-controls">
+           <button type="button" class="primary" id="btn-kbdhelp-close">Close</button>
+         </div>
+       </div>`
+
 export const CONFIRM_COPY = {
   dailyCalculus: {
     title: 'Leave the current passage?',
