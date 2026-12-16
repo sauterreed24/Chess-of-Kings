@@ -41,6 +41,7 @@ import {
   APOTHEOSIS_OPENED_COPY,
   RIBBON_LABELS,
   STORAGE_FAILURE_MESSAGE,
+  CAMPAIGN_FINISHED_COPY,
 } from '../data/strings'
 import { syncTitleActionGroups } from './titleActions'
 import { createMountPlayState, type MountDomRefs, type MountRuntime } from './mountContext'
@@ -431,25 +432,26 @@ export function mountApp(app: HTMLDivElement) {
     },
     onCampaignFinished() {
       const pending = flow.consumePendingRewards()
+      const C = CAMPAIGN_FINISHED_COPY
       const msg = flow.chapter9Complete
-        ? 'Chapters I–IX are sealed. Daily Calculus and the Duel Archive remain open — mastery is the plateau, not a wall.'
+        ? C.ch9
         : flow.chapter8Complete
-          ? 'Chapters I–VIII are sealed. The Apotheosis Engine should have opened — resume the chronicle if the vestibule stalled.'
+          ? C.ch8
           : flow.chapter7Complete
-          ? 'Chapters I–VII are sealed. The Alexandrine Board should have opened — resume the chronicle if the vestibule stalled.'
-          : flow.chapter6Complete
-          ? 'Chapters I–VI are sealed. The Human Synthesis should have opened — resume the chronicle if the vestibule stalled.'
-          : flow.chapter5Complete
-          ? 'Chapters I–V are sealed. The Silicon Threshold should have opened — resume the chronicle if the vestibule stalled.'
-          : flow.chapter4Complete
-            ? 'Chapters I–IV are sealed. The Machine of Discipline should have opened — resume the chronicle if the vestibule stalled.'
-            : flow.chapter3Complete
-              ? 'Chapters I–III are sealed. The Paradox Masters should have opened — resume the chronicle if the vestibule stalled.'
-              : flow.chapter2Complete
-                ? 'Chapters I and II are sealed. Further ages are not yet compiled for this build — your chronicle is marked.'
-                : flow.chapter1Complete === true
-                  ? 'Chapter I sealed. Further ages are not built into this version — your chronicle is marked.'
-                  : 'Bookmark updated.'
+            ? C.ch7
+            : flow.chapter6Complete
+              ? C.ch6
+              : flow.chapter5Complete
+                ? C.ch5
+                : flow.chapter4Complete
+                  ? C.ch4
+                  : flow.chapter3Complete
+                    ? C.ch3
+                    : flow.chapter2Complete
+                      ? C.ch2
+                      : flow.chapter1Complete === true
+                        ? C.ch1
+                        : C.other
       pendingChapterPrompt = { completedTitle: msg, nextTitle: null }
       closeLab()
       showTitle()
