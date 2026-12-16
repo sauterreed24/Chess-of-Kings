@@ -252,6 +252,43 @@ describe('one game is scored once (playtest RP2, BI-3)', () => {
     expect(again.f.matchHistory).toHaveLength(2)
   })
 
+  it('Reset after a reloaded loss starts a fresh, scored game that survives another reload', async () => {
+    const { flow, f } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    expect(f.matchHistory.map((h) => h.outcome)).toEqual(['loss'])
+    const lostSnap = JSON.parse(JSON.stringify(buildInProgressSnapshot(f.snapshotBuildContext())))
+
+    /* Reload the finished loss, then Start over (Reset). */
+    const mid = atAmara(JSON.parse(JSON.stringify(f.matchHistory)))
+    mid.f.snapshots.setPendingSnapshot(lostSnap)
+    mid.f.refreshScene()
+    expect(mid.last().matchOutcome).toBe('loss')
+    expect(mid.last().sessionRecovered).toBe(true)
+    mid.flow.resetChessScene()
+    /* The "Game restored where you left off." strip must not sit over an empty board. */
+    expect(mid.last().sessionRecovered).toBe(false)
+    expect(mid.last().studyLine).toBe(false)
+    await playF3(mid.flow)
+    const freshSnap = JSON.parse(JSON.stringify(buildInProgressSnapshot(mid.f.snapshotBuildContext())))
+
+    /* Reload the fresh game mid-play: not a study line of the old loss. */
+    const again = atAmara(JSON.parse(JSON.stringify(mid.f.matchHistory)))
+    again.f.snapshots.setPendingSnapshot(freshSnap)
+    again.f.refreshScene()
+    expect(again.flow.chess.fen()).toBe(FOOLS_FEN)
+    expect(again.last().studyLine).toBe(false)
+    expect(again.last().boardGuide).not.toBe(STUDY_LINE_GUIDE.loss)
+    /* A win there counts. */
+    const rated = again.flow.getLadderRating().rated
+    setPosition(again.flow, WIN_FEN)
+    again.flow.tryPlayerMove('a1', 'a8')
+    expect(again.flow.chess.isCheckmate()).toBe(true)
+    expect(again.last().matchOutcome).toBe('win')
+    expect(again.f.matchHistory.map((h) => h.outcome)).toEqual(['loss', 'win'])
+    expect(again.flow.getLadderRating().rated).toBe(rated + 1)
+  })
+
   it('a reload of a finished loss, then Take back, is study (the save was written after the record)', async () => {
     /* A duel: no relief streak to read, so this is the finished-board rule alone. */
     const { flow, f } = makeFlow()

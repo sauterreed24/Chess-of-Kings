@@ -2719,6 +2719,7 @@ export class GameFlow {
     this.pendingCostliest = null
     this.lastResolvedOutcomeKey = this.scoredOutcome = null
     this.studying = false
+    this.sessionRecoveredNotice = false /* a fresh board is no longer the restored game */
     this.lastTacticalPulse = null
     this.boardSelection = emptyBoardSelection()
     this.sceneTendencies = { flankPawnPushes: 0, earlyQueenMoves: 0, repeatedChecksWithoutGain: 0 }
