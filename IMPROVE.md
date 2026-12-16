@@ -193,6 +193,29 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 9 (Pass 158) — one round (in progress)
+- Baseline: main = `s8-default-*` code; quick tune `s9-quick-base` (walls 0, skill gap 0.84, ramp 0.30,
+  unfinished 0/143). Quick mode took 436 s, not ~2 min.
+- Played: 5 lens playtests (novice phone, returning player, keyboard/SR/small screens, feel/look/content,
+  break-it) + a verifier each → 49 findings, 46 verified real (`s9/playtest.json` in the session
+  scratchpad). Known K1–K12 rechecked: all still present except the eval-bar minus sign (fixed).
+- Candidates and predictions (written before building):
+  1. score-integrity (bug): one game scored once — take back after a recorded loss then mate again
+     recorded the game twice (rating hit twice; a later win would count); `!` on moves in lost
+     positions (eval clamp ±1200 → loss 0 → "good"). Predict: double records 1 → 0; `!`-or-better from
+     positions ≤ −5 pawns many → 0; C11 no worse.
+  2. no-one-tap-loss (bug/a11y, first minutes): Reset and "Restore Stable" wipe a live game in one tap
+     (Reset even stretches into Take back's spot while the rival thinks); double-tap Advance skips a
+     passage (the pieces primer); focus falls to body after every Advance. Predict: one-tap wipes 3 → 0,
+     skips 1 → 0, focus BODY 4/4 → button 4/4, C14 0 px.
+  3. visible-feedback (bug/readability): a 3-loss "stability protocol" line hides every coach tip and
+     the Hint reason all game; the relief note is clipped off the 1-line dossier on phones (handicap
+     hidden); calibration says "Proof sealed" and "Black to move". Predict: all three visible/fixed.
+  4. mate-moment (feel/sound): the verdict sheet covers the board 40 ms after the mating move (piece
+     still flying, drawn over the sheet); victory sting and reward chime clash. Predict: sheet at
+     0.6–0.9 s with the final position seen; cues ≥ 250 ms apart.
+  5. TRIAL coach-up (bold, readability layout): on phones the coach line and Hint/Take back sit under
+     the board instead of below the fold. Predict: visible without scrolling no → yes; C14 0 px.
 ### Session 8 (Pass 157, v0.5.149) — owner asked: fix the unfinished Iota games and the Kallistos wall (gain: holdout unfinished 8→1; Kallistos traced to sampling; third-try trial 100→125/132)
 - Iota: all six unfinished games were one deterministic game — skilled bot up R+P v B, lost the pawn,
   shuffled R v B (a textbook draw) to the cap; no 50-move rule, Iota 1.7 pawns down so no
