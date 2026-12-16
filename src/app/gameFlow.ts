@@ -693,9 +693,11 @@ export class GameFlow {
     return this.history.length > 0
   }
 
-  /** Reset would throw away a live game: the player has moved and the board is not over. */
+  /** Reset would throw away a live game: a match or duel (a result at stake;
+      puzzles, calibration and free play just start over), the player has
+      moved, and the board is not over. */
   resetNeedsConfirm(): boolean {
-    return this.hasUndoablePlayerMove() && !this.isSceneTerminalForCurrentMode()
+    return (this.mode === 'match' || this.mode === 'duel') && this.hasUndoablePlayerMove() && !this.isSceneTerminalForCurrentMode()
   }
 
   resumeRecoverableSession(): boolean {

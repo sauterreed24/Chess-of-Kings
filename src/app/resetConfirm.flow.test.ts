@@ -58,6 +58,36 @@ describe('Reset asks before it throws a live game away (RP4, KS9-3)', () => {
     expect(flow.resetNeedsConfirm()).toBe(false)
   })
 
+  it('does not ask in a puzzle whose proof slipped: nothing is at stake (UI-3)', async () => {
+    const flow = setup(START)
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(1, PLAYABLE_CHAPTERS[1]!.scenes.findIndex((s) => s.id === 'c1-puzzle-mate'))
+    flow.tryPlayerMove('e5' as never, 'a5' as never) /* not mate: the proof slips */
+    await vi.advanceTimersByTimeAsync(3000)
+    /* Qa5+ Kc8: no mate left on the board, the guide says Take back. */
+    expect(flow.chess.history()).toEqual(['Qa5+', 'Kc8'])
+    expect(flow.chess.isCheckmate()).toBe(false)
+    expect(flow.resetNeedsConfirm()).toBe(false)
+  })
+
+  it('does not ask on a calibration board', async () => {
+    const flow = setup(START)
+    flow.highestUnlockedChapter = 1
+    flow.jumpToScene(0, PLAYABLE_CHAPTERS[0]!.scenes.findIndex((s) => s.id === 'pr-calibration'))
+    flow.tryPlayerMove('e2' as never, 'e4' as never)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(flow.chess.history()).toHaveLength(2)
+    expect(flow.resetNeedsConfirm()).toBe(false)
+  })
+
+  it('asks in a live duel', async () => {
+    const flow = setup(START)
+    expect(flow.startDuel('alexion', 'alexion-mentor', 'w')).toBe(true)
+    flow.tryPlayerMove('e2' as never, 'e4' as never)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(flow.resetNeedsConfirm()).toBe(true)
+  })
+
   it('does not ask once the game is over', async () => {
     const flow = setup(MATE_IN_ONE)
     flow.tryPlayerMove('h5' as never, 'f7' as never)
