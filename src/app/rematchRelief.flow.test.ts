@@ -34,6 +34,7 @@ import type { ChessUiPayload } from './gameFlow'
 import { buildInProgressSnapshot } from './persistence/SnapshotManager'
 import type { SnapshotBuildContext } from './persistence/SnapshotManager'
 import type { TrialId } from './trials'
+import { buildRewardOverlayHtml } from './ui/showRewardBundles'
 
 type Outcome = 'win' | 'loss' | 'draw'
 
@@ -337,6 +338,55 @@ describe('rematch relief in the campaign', () => {
     pureTwo.history.push(entry('c6-match-prax', 'loss', 99))
     const midGame = (pureTwo.flow as unknown as { tuneProfileForMatch: Tune }).tuneProfileForMatch(base, scene)
     expect(midGame.thinkTimeMs).toBe(before)
+  })
+})
+
+describe('the verdict sheet names rematch relief (playtest RP1)', () => {
+  const MATED_PLAYER = '7K/6q1/6k1/8/8/8/8/8 w - - 0 1'
+  const MATED_RIVAL = '7k/6Q1/6K1/8/8/8/8/8 b - - 0 1'
+  const finish = (flow: GameFlow, fen: string) => {
+    flow.chess.load(fen)
+    ;(flow as unknown as { recordResolvedOutcomeIfNeeded(): void }).recordResolvedOutcomeIfNeeded()
+  }
+
+  it('a first loss says the next try is eased to relief I', () => {
+    const { flow, history, persona } = flowAt('c1-match-amara', [])
+    finish(flow, MATED_PLAYER)
+    expect(history.at(-1)?.outcome).toBe('loss')
+    expect(flow.reliefVerdictLine()).toBe('Next try: Amara plays at rematch relief I.')
+    expect(buildRewardOverlayHtml(flow, [], null)).toContain(
+      '<p class="reward-hero__copy">Next try: Amara plays at rematch relief I.</p>',
+    )
+    /* And Run it back really plays there. */
+    expect(flow.retryCurrentBattle()).toBe(true)
+    expect(persona()).toMatch(/^Amara \(rematch relief I: /)
+    expect(flow.reliefVerdictLine()).toBeNull()
+  })
+
+  it('a second straight loss says the third try plays at relief III', () => {
+    const { flow, persona } = flowAt('c1-match-amara', ['loss'])
+    finish(flow, MATED_PLAYER)
+    expect(flow.reliefVerdictLine()).toBe('Next try: Amara plays at rematch relief III.')
+    flow.retryCurrentBattle()
+    expect(persona()).toMatch(/rematch relief III/)
+  })
+
+  it('a win at relief says so; a win as authored adds nothing', () => {
+    const eased = flowAt('c1-match-edred', ['loss', 'loss'])
+    finish(eased.flow, MATED_RIVAL)
+    expect(eased.flow.reliefVerdictLine()).toBe('This game: Edred played at rematch relief III.')
+    expect(buildRewardOverlayHtml(eased.flow, [], null)).toContain('This game: Edred played at rematch relief III.')
+    const fresh = flowAt('c1-match-edred', [])
+    finish(fresh.flow, MATED_RIVAL)
+    expect(fresh.flow.reliefVerdictLine()).toBeNull()
+    expect(buildRewardOverlayHtml(fresh.flow, [], null)).not.toMatch(/relief/)
+  })
+
+  it('trial full-strength: the seal card names the relief win, so the line stays out', () => {
+    const { flow } = flowAt('c1-match-edred', ['loss', 'loss'], ['full-strength'])
+    finish(flow, MATED_RIVAL)
+    expect(flow.fullStrengthOffer()?.step).toBe(3)
+    expect(flow.reliefVerdictLine()).toBeNull()
   })
 })
 

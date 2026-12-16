@@ -16,6 +16,7 @@ import {
   rematchRelief,
   rematchReliefNote,
   reliefLossStreak,
+  reliefStepLabel,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
 import { isDeadDrawFen } from './ai/deadDraw'
@@ -1414,9 +1415,28 @@ export class GameFlow {
       `early-relief` adds one here, at read time only, so the snapshot keeps
       the real loss streak. */
   private effectiveReliefStreak(): number {
-    if (this.boardAtFullStrength) return 0
-    if (this.matchReliefStreak === 2) return 3
-    return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
+    return this.boardAtFullStrength ? 0 : this.easedStreak(this.matchReliefStreak)
+  }
+
+  private easedStreak(streak: number): number {
+    if (streak === 2) return 3
+    return this.trials.has('early-relief') ? streak + 1 : streak
+  }
+
+  /** Verdict-sheet line (playtest RP1): after a loss or draw, the relief the
+      next try plays at; after a win, the relief it came at (the trial's seal
+      card says that itself). Null when no relief applies. */
+  reliefVerdictLine(): string | null {
+    const sc = this.mode === 'match' ? this.matchScene : null
+    const outcome = sc ? this.computeMatchOutcome() : null
+    if (!sc || !outcome) return null
+    const next = outcome !== 'win'
+    const step = next
+      ? rematchRelief(this.easedStreak(this.reliefStreakFor(sc.id))).step
+      : this.fullStrengthOffer() ? 0 : this.boardReliefStep()
+    if (!step) return null
+    const at = reliefStepLabel(step, this.reliefTrialLabel())
+    return next ? `Next try: ${sc.opponentName} plays at ${at}.` : `This game: ${sc.opponentName} played at ${at}.`
   }
 
   /** Dossier label when a trial sets the relief step (null: plain rematch relief). */
