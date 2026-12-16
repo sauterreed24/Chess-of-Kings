@@ -98,6 +98,21 @@ describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
   })
   afterEach(() => vi.useRealTimers())
 
+  it('a double tap on a passage still writing itself reveals it and does not skip it', () => {
+    const { app, next, progress } = bootStory()
+    expect(progress.textContent).toContain('Passage 1')
+    expect(app.querySelector('.spoken-char')).not.toBeNull()
+    expect(q(app, '.btn-advance-label').textContent).toBe('Reveal')
+    next.click() /* reveals the animated text */
+    expect(q(app, '.btn-advance-label').textContent).toBe('Advance')
+    wait(120)
+    next.click() /* the second half of the double tap */
+    expect(progress.textContent).toContain('Passage 1')
+    wait(500)
+    next.click()
+    expect(progress.textContent).toContain('Passage 2')
+  })
+
   it('a wall-clock step back does not lock Advance (the gate is monotonic)', () => {
     const { next, progress } = bootStory()
     next.click() /* reveal */
