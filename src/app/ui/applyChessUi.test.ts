@@ -554,10 +554,10 @@ describe('applyChessUi', () => {
       expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
     })
 
-    it('drops a waiting sheet when the board is reset before it opens (no stale sheet)', () => {
+    it('drops a waiting recap when the board is reset before it opens (no stale sheet)', () => {
       vi.useFakeTimers()
-      const { rt, cbs, p, flow } = rig(444)
-      applyChessUi(p, rt, cbs)
+      const { rt, cbs, p, flow } = rig(444, [])
+      applyChessUi({ ...p, matchOutcome: 'loss' }, rt, cbs)
       /* Reset tapped: the position changes before the batched repaint lands. */
       flow.chess.reset()
       vi.advanceTimersByTime(2000)
@@ -565,6 +565,36 @@ describe('applyChessUi', () => {
       applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }, rt, cbs)
       vi.advanceTimersByTime(2000)
       expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+
+    it('a dropped sheet keeps its rewards: they show on the next render, once (review state-3)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, flow, play } = rig(444)
+      applyChessUi(p, rt, cbs)
+      expect(flow.consumePendingRewards).toHaveBeenCalledTimes(1)
+      flow.chess.reset()
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      expect(play.heldRewards).toHaveLength(1)
+      const reset = { ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }
+      applyChessUi(reset, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toEqual([{ sourceId: 'ch1-amara', sourceLabel: 'Amara', rewards: [] }])
+      applyChessUi(reset, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    })
+
+    it('a render while the sheet waits keeps its rewards and its beat', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p } = rig(444)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(500)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(300)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toHaveLength(1)
     })
   })
 

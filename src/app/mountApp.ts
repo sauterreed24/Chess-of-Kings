@@ -212,16 +212,17 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
   const closeRewardOverlay = () => rewardOverlayCtl.close()
-  /* Only routes that leave the board (or change its position) drop a verdict
-     sheet still waiting for the final move to land; closing the keyboard
-     help over the board must not. */
-  const cancelPendingSheet = () => {
+  /* A verdict sheet still waiting for the final move to land: a changed
+     position (Undo, Reset, a new scene) drops it, and its rewards show on
+     the next render; leaving the board parks it until the board is back
+     (openLab). Closing the keyboard help over the board does neither. */
+  const cancelPendingSheet = (park = false) => {
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
-    play.pendingSheet = null
+    if (!park) play.pendingSheet = null
   }
   const leaveBoardOverlays = () => {
-    cancelPendingSheet()
+    cancelPendingSheet(true)
     closeRewardOverlay()
   }
   const openRewardOverlay = (
@@ -611,6 +612,7 @@ export function mountApp(app: HTMLDivElement) {
     syncTitleButtons()
     focusWithoutScroll(btnVestibule)
     mobileBoardFit.apply()
+    play.pendingSheet?.()
   }
 
   function closeLab() {

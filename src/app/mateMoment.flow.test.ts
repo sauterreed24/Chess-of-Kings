@@ -124,8 +124,8 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(scroll).toHaveBeenCalledTimes(1)
   })
 
-  it('drops the waiting sheet when the player leaves the board during the beat', async () => {
-    const { app, sheetOpen, mate } = bootAtMate()
+  it('parks the waiting sheet when the player leaves during the beat; it opens, rewards and all, on return', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
     await mate()
     app.querySelector<HTMLButtonElement>('#btn-title')!.click()
     /* Leaving a live board asks first; confirm it within the beat. */
@@ -134,7 +134,31 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(app.querySelector('#lab-overlay')?.classList.contains('lab-overlay--active')).toBe(false)
     expect(app.querySelector('#confirm-overlay')?.classList.contains('hidden')).toBe(true)
     await vi.advanceTimersByTimeAsync(3000)
+    /* Not over the title screen. */
     expect(sheetOpen()).toBe(false)
+    /* Back to the same board: the verdict and its rewards are still owed. */
+    app.querySelector<HTMLButtonElement>('#btn-resume')!.click()
+    app.querySelector<HTMLButtonElement>('.chapter-btn[data-idx="1"]')!.click()
+    expect(app.querySelector('#lab-overlay')?.classList.contains('lab-overlay--active')).toBe(true)
+    await vi.advanceTimersByTimeAsync(20)
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.textContent).toContain('Victory over Amara')
+    expect(overlay.textContent).toContain('New files')
+    expect(overlay.contains(document.activeElement)).toBe(true)
+  })
+
+  it('Reset during the beat still shows the rewards the win earned', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    await vi.advanceTimersByTimeAsync(200)
+    app.querySelector<HTMLButtonElement>('#btn-reset')!.click()
+    await vi.advanceTimersByTimeAsync(2000)
+    /* The board is back at the start: the queen is home on d1. */
+    expect(app.querySelector<HTMLElement>('[data-square="d1"]')?.dataset.piece).toBe('wq')
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.textContent).toContain('Victory over Amara')
+    expect(overlay.textContent).toContain('New files')
+    expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
   })
 
   it('does not stack the sheet with a leave-board confirm opened during the beat; Stay then shows it', async () => {

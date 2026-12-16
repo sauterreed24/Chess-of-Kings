@@ -394,7 +394,8 @@ export function applyChessUi(
   }
   if (spokenMove) announcer.say(spokenMove)
 
-  const rewards = flowRef?.consumePendingRewards() ?? []
+  /* Rewards a dropped sheet held come back here; a sheet still waiting keeps its own. */
+  const rewards = [...(play.pendingSheet ? [] : play.heldRewards.splice(0)), ...(flowRef?.consumePendingRewards() ?? [])]
   let sheet: RewardBundle[] | null = null
   if (rewards.length) {
     const key = p.matchOutcome ? `${p.matchOutcome}|${p.ledgerFp}` : `reward|${p.ledgerFp}`
@@ -417,16 +418,19 @@ export function applyChessUi(
        board (playtest: it opened mid-flight, under the flying piece). Under
        reduced motion nothing flies, so it opens at once. A changed position
        (Reset, Undo) or leaving the board drops a waiting sheet; another open
-       dialog defers it, so the two never stack or fight over focus. */
+       dialog defers it, so the two never stack or fight over focus. A
+       dropped sheet's rewards stay held for the next render. */
     const wait = landedBeatMs(flowRef?.board)
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
     play.pendingSheet = null
+    /* A sheet replaced while waiting hands its rewards on. */
+    const bundles = [...play.heldRewards.splice(0), ...sheet]
     if (!wait) {
-      callbacks.showRewardBundles(sheet)
+      callbacks.showRewardBundles(bundles)
     } else {
       const key = play.recapShownForKey
-      const bundles = sheet
+      play.heldRewards = bundles
       const open = (): boolean => {
         window.clearTimeout(play.sheetTimer)
         play.sheetTimer = 0
@@ -439,6 +443,7 @@ export function applyChessUi(
           return true
         }
         play.pendingSheet = null
+        play.heldRewards = []
         callbacks.showRewardBundles(bundles)
         return true
       }
