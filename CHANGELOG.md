@@ -18,7 +18,7 @@ Pass 157 — games that end, and what the Kallistos wall was:
 - **Dead draw** — a pawnless ending neither side can win (rook v bishop, minor v minor, queen v queen…) is a draw after ten quiet moves, unless a check, a mate in one or a winning capture is on the board. Lone kings, and long wins such as queen v two minors, play on. Ends the holdout games the skilled bot and Iota played past move 150. Final over the board (no take-back); the pill, announcement and board guide say why.
 - **A lone king facing a rook resigns** — after three turns, confirmed by the same fixed search as other resignations.
 - **No "Proof sealed" in a live match** — past 100 quiet plies the UI no longer applies chess's 50-move rule (the board guide, chip and Hint follow the match's own rules).
-- **Trial** — `?try=third-try-relief`: the third try against a rival plays at rematch relief III (off by default). The "Kallistos wall" was a 2-series sample; with 6 series per rival the club bot clears 100/132 series within 3 tries, 125/132 with the trial.
+- **Third-try relief** — after two straight losses to a rival, the third try plays at rematch relief III (was II; first and second tries unchanged). Built as a trial and switched on by the owner. The "Kallistos wall" was a 2-series sample; with 6 series per rival the club bot clears 100/132 series within 3 tries, 125/132 with third-try relief.
 - Docs: [`docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md`](docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md).
 
 ## [0.5.148] — 2026-12-15

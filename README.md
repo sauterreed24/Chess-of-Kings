@@ -111,7 +111,7 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ## What's new in this release (v0.5.149)
 
-**Pass 157 — games that end** — a pawnless ending neither side can win is now a dead draw after ten quiet moves (rook against bishop no longer runs forever), a rival left with a lone king against a rook resigns, a long match no longer reads "Proof sealed" past 100 quiet plies, and an off-by-default trial makes the third try against a rival easier (`?try=third-try-relief`). See [`docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md`](docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md).
+**Pass 157 — games that end** — a pawnless ending neither side can win is now a dead draw after ten quiet moves (rook against bishop no longer runs forever), a rival left with a lone king against a rook resigns, a long match no longer reads "Proof sealed" past 100 quiet plies, and after two straight losses the third try against a rival plays at rematch relief III. See [`docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md`](docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md).
 
 ## Previous release (v0.5.148)
 

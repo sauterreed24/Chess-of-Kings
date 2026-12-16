@@ -64,8 +64,8 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 ## Backlog (top first)
 0. **Third tries are hard for club players** (session 8): with 6 series per rival the club bot
    clears 100/132 series within 3 tries; Helia 2/6, Kallistos/Vega/Ch. I boss/Iota/Soren 3/6. The
-   2-series C1 picks one of them by chance (the "Kallistos wall" was that). Trial `third-try-relief`
-   → 125/132, walls 0 — owner decision (see Decisions).
+   2-series C1 picks one of them by chance (the "Kallistos wall" was that). Third-try relief (relief
+   III on the third try) → 125/132, walls 0 — **shipped on by default** (owner approved).
 0c. **C1 sample size**: 2 series cannot tell a 50% rival from a 75% one. When judging walls, run
    `EVAL_BOTS=club EVAL_SERIES=6 npm run eval -- --label club6-x` (~28 min) and compare with
    `eval/results/club6-tune.json`.
@@ -180,14 +180,10 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 |---|---|---|---|
 | full-strength | `?try=full-strength` | After a campaign win with relief, the verdict sheet offers "Rematch at full strength" (as authored, also overriding early-relief) for a "court seal"; any unrelieved win reads "Full-strength seal". A won match scene can always be advanced (campaign mode only). Nothing new saved. | Bots never press it: evaluator numbers identical on and off (s4-fullstrength-tune). Compare: does the seal make you want to replay a beaten rival? |
 | rival-voice | `?try=rival-voice` | The rival speaks mid-game in their own lines when, across your move and their reply, material swings a minor piece+ (or you blunder); ≤ 1 line per 6 plies, no repeats. Text only. | Off → on, quick tune (`s7-quick-off-tune` vs `s7-rivalvoice-tune`): every check identical (text only). Compare: does the rival feel alive, or is it noise? |
-| third-try-relief | `?try=third-try-relief` | After two straight losses to a rival, the third try plays at rematch relief III (plain relief reaches III on the fourth). Tries 1–2 untouched. Dossier: "third-try relief (trial) III". | Club, 6 series, tune (`club6-tune` → `club6-thirdtry-tune`): series cleared within 3 tries 100→125 of 132; walls 1→0; Kallistos 3/6→6/6, Helia 2/6→6/6; all 239 first/second-try games identical. Compare: does a third try feel like a fair second wind, or a gift? |
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
-- **Switch `third-try-relief` on by default?** Recommended: yes. It only changes a third try after two
-  losses, removes every 3-try wall in the 6-series sample (100→125 of 132 series cleared), and
-  leaves first and second tries identical. Cost: a player who loses twice gets a noticeably easier
-  third game (relief III: shallower, looser rival); the dossier says so. Try it: `?try=third-try-relief`.
+- (none open from session 8: the owner switched third-try relief on by default and approved the merge.)
 
 ## Checks for me (need a human or a real device)
 - Session 7: do the victory/defeat/solved/slip sound cues feel right (volume, length)? Does the

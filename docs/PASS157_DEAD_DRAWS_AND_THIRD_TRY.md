@@ -1,8 +1,10 @@
 ---
-overview: "v0.5.149 (Pass 157): matches that could never end now end (a dead draw rule for pawnless no-win endings; a lone king facing a rook resigns), and the 'Kallistos wall' traced to a 2-series sample; a third-try relief trial measured."
+overview: "v0.5.149 (Pass 157): matches that could never end now end (a dead draw rule for pawnless no-win endings; a lone king facing a rook resigns), and the 'Kallistos wall' traced to a 2-series sample; the third try against a rival now plays at rematch relief III (measured as a trial, switched on by the owner)."
 ---
 
 # Pass 157 — Games that end, and what the Kallistos wall really was (v0.5.149)
+
+**Status:** third-try relief shipped on by default (owner approved after the trial below).
 
 Follow-up to session 7 (Pass 156). The owner asked to fix two things the session-7 scorecard showed:
 the unfinished games against Iota (holdout C5 = 8/297) and the Kallistos wall (tune C1 = 1).
@@ -70,10 +72,10 @@ clears it within 3 tries in fewer than half its series — 0 of 2 by default. Me
 About half of the later rivals take a club-strength player more than three tries, and which one the
 2-series check calls a wall is chance. Trimming Kallistos alone would move the wall to Helia.
 
-**Trial `third-try-relief`** (`?try=third-try-relief`, off by default): the third try in a row against
-a rival (two losses) and later plays at rematch relief III (its easiest step) instead of II. Tries one
-and two are unchanged. The dossier says "third-try relief (trial) III". Applied at read time only;
-nothing is saved.
+**Third-try relief** (built as trial `third-try-relief`; the owner switched it on by default, so the
+trial id is retired and a stored copy is ignored): the third try in a row against a rival (two
+losses) and later plays at rematch relief III (its easiest step) instead of II. Tries one and two are
+unchanged. The dossier says "rematch relief III". Applied at read time only; nothing new is saved.
 
 Club, 6 series, tune, trial off → on (`eval/results/club6-tune.json` → `club6-thirdtry-tune.json`;
 both runs used the first version of the dead-draw rule):
@@ -88,7 +90,8 @@ both runs used the first version of the dead-draw rule):
 
 Prediction written before the run: the ~50% rivals rise to 75–85%, Helia to ≥ 3/6, first tries
 unchanged. Met (larger than predicted). It is a balance change for every rival's third try, so it is
-a trial: the owner decides whether third tries should be this much easier.
+a trial: the owner decides whether third tries should be this much easier. **Owner verdict: on by
+default.**
 
 ## Full evaluation (trials off; `eval/results/s8-final-*.json` vs `s7-final-*.json`)
 
@@ -127,4 +130,4 @@ locked, drawn board without recording the draw.
 `ai/deadDraw.test.ts` (incl. the review's counterexamples), `deadDraw.flow.test.ts` (draw recorded once,
 no take-back), `ai/resignation.test.ts` and `resignation.flow.test.ts` (lone-king leg),
 `lossGuide.test.ts` and `ui/applyChessUi.test.ts` (dead-draw wording; a live match past 100 quiet
-plies), `rematchRelief.flow.test.ts` (trial). Each was checked to fail with its feature removed.
+plies), `rematchRelief.flow.test.ts` (third try at relief III), `trials.test.ts` (the retired trial id is dropped). Each was checked to fail with its feature removed.
