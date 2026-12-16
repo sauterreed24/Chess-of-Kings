@@ -114,6 +114,8 @@ export function buildRewardOverlayHtml(
     outcomeHeading ??
     (bundles.length ? 'Rewards Inscribed' : isLossOrDraw ? 'Result Inscribed' : 'Verdict Inscribed')
   const heroTone = outcome ? ` reward-hero--${outcome}` : ''
+  /* Rematch relief, said openly: the next try's step, or the step a win came at. */
+  const relief = flow.reliefVerdictLine?.() ?? null
   const heroCopy = bundles.length
     ? 'New files, the hinge of the match, and the next seal.'
     : isLossOrDraw
@@ -138,6 +140,7 @@ export function buildRewardOverlayHtml(
           <div>
             <p class="section-heading">${escapeHtml(heroHeading)}</p>
             <p class="reward-hero__copy">${heroCopy}</p>
+            ${relief ? `<p class="reward-hero__copy">${escapeHtml(relief)}</p>` : ''}
           </div>
         </div>
         ${recap}

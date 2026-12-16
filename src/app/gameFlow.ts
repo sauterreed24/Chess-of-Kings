@@ -16,9 +16,9 @@ import {
   rematchRelief,
   rematchReliefNote,
   reliefLossStreak,
+  reliefStepLabel,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
-import { MENTOR_INSIGHT, STUDY_LINE_GUIDE } from '../data/strings'
 import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
@@ -45,6 +45,7 @@ import type {
   RivalMemoryEntry,
 } from '../types'
 import { ledgerContentFingerprint } from './ledgerFingerprint'
+import { BOARD_GUIDE, MENTOR_PREGAME, STUDY_LINE_GUIDE } from '../data/strings'
 import { loadSave, type LastScreen } from './storage'
 import { devWarn } from './devLog'
 import {
@@ -1166,7 +1167,9 @@ export class GameFlow {
         tuned.searchDepth < authored.searchDepth,
         this.reliefTrialLabel(),
       )
-      return `${this.matchScene.opponentName} · ${base.label} · ${conversionSchoolNoun(tuned.conversionPersona)}${relief ? ` (${relief})` : ''}`
+      /* Relief right after the name: the steady header clamps this line, and
+         a handicap must never be the part that is cut (playtest NP4). */
+      return `${this.matchScene.opponentName}${relief ? ` (${relief})` : ''} · ${base.label} · ${conversionSchoolNoun(tuned.conversionPersona)}`
     }
     return null
   }
@@ -1411,9 +1414,28 @@ export class GameFlow {
       `early-relief` adds one here, at read time only, so the snapshot keeps
       the real loss streak. */
   private effectiveReliefStreak(): number {
-    if (this.boardAtFullStrength) return 0
-    if (this.matchReliefStreak === 2) return 3
-    return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
+    return this.boardAtFullStrength ? 0 : this.easedStreak(this.matchReliefStreak)
+  }
+
+  private easedStreak(streak: number): number {
+    if (streak === 2) return 3
+    return this.trials.has('early-relief') ? streak + 1 : streak
+  }
+
+  /** Verdict-sheet line (playtest RP1): after a loss or draw, the relief the
+      next try plays at; after a win, the relief it came at (the trial's seal
+      card says that itself). Null when no relief applies. */
+  reliefVerdictLine(): string | null {
+    const sc = this.mode === 'match' ? this.matchScene : null
+    const outcome = sc ? this.computeMatchOutcome() : null
+    if (!sc || !outcome) return null
+    const next = outcome !== 'win'
+    const step = next
+      ? rematchRelief(this.easedStreak(this.reliefStreakFor(sc.id))).step
+      : this.fullStrengthOffer() ? 0 : this.boardReliefStep()
+    if (!step) return null
+    const at = reliefStepLabel(step, this.reliefTrialLabel())
+    return next ? `Next try: ${sc.opponentName} plays at ${at}.` : `This game: ${sc.opponentName} played at ${at}.`
   }
 
   /** Dossier label when a trial sets the relief step (null: plain rematch relief). */
@@ -1562,21 +1584,20 @@ export class GameFlow {
         })
       }
     }
-    const tilt = this.recentLossStreak()
-    if (tilt >= 3) {
-      return MENTOR_INSIGHT.tilt
-    }
-    if (this.sanLog.length < 8) return null
-    if (this.tendencies.flankPawnPushes >= 8) {
-      return MENTOR_INSIGHT.flank
-    }
-    if (this.tendencies.earlyQueenMoves >= 4) {
-      return MENTOR_INSIGHT.queen
-    }
-    if (this.tendencies.repeatedChecksWithoutGain >= 3) {
-      return MENTOR_INSIGHT.checks
-    }
+    /* Pre-game only (playtest NP2): once the player has moved or asked for a
+       Hint, the Hint explanation and per-move coach tips own the coach slot. */
+    if (this.playerHasMoved() || this.lastCoachTip?.startsWith('Hint — ')) return null
+    if (this.recentLossStreak() >= 3) return MENTOR_PREGAME.stability
+    if (this.tendencies.flankPawnPushes >= 8) return MENTOR_PREGAME.flank
+    if (this.tendencies.earlyQueenMoves >= 4) return MENTOR_PREGAME.queen
+    if (this.tendencies.repeatedChecksWithoutGain >= 3) return MENTOR_PREGAME.checks
     return null
+  }
+
+  /** True once the player has made a move in this game. */
+  private playerHasMoved(): boolean {
+    const firstToMove = this.history[0]?.split(' ')[1] ?? 'w'
+    return this.sanLog.length > (firstToMove === this.playerColor ? 0 : 1)
   }
 
   private replaySliceFromLog(turningPointIdx: number): { sans: string[]; startFen: string } {
@@ -2081,15 +2102,14 @@ export class GameFlow {
   }
 
   private boardGuideText(scene: Scene): string {
-    const defaultGuide =
-      'Select piece. Targets glow; captures bronze, check crimson.'
+    const defaultGuide = BOARD_GUIDE.idle
     const chessy = this.mode === 'duel' || this.sceneUsesBoard(scene)
     if (!chessy) return defaultGuide
     if (this.isPuzzleSpent()) {
-      return 'Proof spent — no proof from this position. Reset to try again.'
+      return BOARD_GUIDE.spent
     }
     if (this.isPuzzleProofLost()) {
-      return 'That move let the proof slip — Take back to try again.'
+      return BOARD_GUIDE.slipped
     }
     if (this.studying) return STUDY_LINE_GUIDE[this.scoredOutcome as 'loss' | 'draw']
     if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
@@ -2108,10 +2128,13 @@ export class GameFlow {
         if (this.canAdvance()) return `Match ${what} — your earlier win stands. Advance, or Run it back.`
         return `Match ${what} — only a win advances. Run it back to try again.`
       }
-      return 'Proof sealed. Continue when Advance appears.'
+      return BOARD_GUIDE.sealed
+    }
+    if (this.mode === 'calibration' && this.calibrationSolved()) {
+      return `All ${this.calibrationScene?.minMovesByPlayer ?? ''} ${BOARD_GUIDE.recorded}`
     }
     if (this.aiThinking) {
-      return 'Opponent calculating - board resolves after reply.'
+      return BOARD_GUIDE.thinking
     }
     if (this.chess.turn() !== this.playerColor && this.mode !== 'freeplay') {
       const opp = this.playerColor === 'w' ? 'Black' : 'White'

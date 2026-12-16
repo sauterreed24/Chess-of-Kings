@@ -237,9 +237,21 @@ export const STUDY_LINE_GUIDE = {
   draw: 'Study line — this game is already scored as a draw. Run it back for a new game.',
 } as const
 
-/** Mentor Insight lines read from the player's standing habits (kept here, out of the app chunk). */
-export const MENTOR_INSIGHT = {
-  tilt: 'Mentor Insight: stability protocol engaged. Simplify exchanges, castle early, and deny tactical chaos for five moves.',
+/** Fixed board-guide lines (GameFlow.boardGuideText). */
+export const BOARD_GUIDE = {
+  /** After "All N", once the calibration moves are in (playtest NP5: it read "Black to move"). */
+  recorded: 'moves recorded — tap Advance to continue.',
+  idle: 'Select piece. Targets glow; captures bronze, check crimson.',
+  spent: 'Proof spent — no proof from this position. Reset to try again.',
+  slipped: 'That move let the proof slip — Take back to try again.',
+  sealed: 'Proof sealed. Continue when Advance appears.',
+  thinking: 'Opponent calculating - board resolves after reply.',
+} as const
+
+/** Pre-game mentor lines (shown before the player's first move; then the
+ *  per-move coach tips and Hint explanations own the coach slot). */
+export const MENTOR_PREGAME = {
+  stability: 'Mentor Insight: after a hard run, play it steady. Castle early, trade when ahead, and deny tactical chaos.',
   flank: 'Mentor Insight: you push wing pawns often before center control. Stabilize d/e files first, then expand.',
   queen: 'Mentor Insight: early queen development is drawing tempo losses. Let minor pieces build your threats first.',
   checks: 'Mentor Insight: forcing checks without gain can surrender initiative. Pair checks with concrete follow-up.',

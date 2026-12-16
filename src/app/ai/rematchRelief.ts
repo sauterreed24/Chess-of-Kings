@@ -72,7 +72,12 @@ export function rematchReliefNote(
   label = 'rematch relief',
 ): string | null {
   if (relief.step === 0) return null
-  return `${label} ${ROMAN[relief.step]}: ${depthReduced ? 'calculates shallower' : 'plays looser'}`
+  return `${reliefStepLabel(relief.step, label)}: ${depthReduced ? 'calculates shallower' : 'plays looser'}`
+}
+
+/** "rematch relief III" (or the trial's label) for a step of 1–3. */
+export function reliefStepLabel(step: number, label = 'rematch relief'): string {
+  return `${label} ${ROMAN[step] ?? step}`
 }
 
 /**
