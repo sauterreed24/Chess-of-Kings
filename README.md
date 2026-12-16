@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.149)
+## What's new in this release (v0.5.150)
+
+**Pass 158 — honest score, safe taps** — each game is scored once (taking back a loss makes the rest a study line that cannot change your record), no more `!` marks on moves in lost positions, Reset asks before wiping a live game, a double tap no longer skips a story passage, the rematch-relief note and the Hint reason stay visible, the verdict sheet lets the final move land before it opens, and an off-by-default trial lifts the coach line and Hint/Take back under the board on phones (`?try=coach-up`). See [`docs/PASS158_HONEST_SCORE_SAFE_TAPS.md`](docs/PASS158_HONEST_SCORE_SAFE_TAPS.md).
+
+## Previous release (v0.5.149)
 
 **Pass 157 — games that end** — a pawnless ending neither side can win is now a dead draw after ten quiet moves (rook against bishop no longer runs forever), a rival left with a lone king against a rook resigns, a long match no longer reads "Proof sealed" past 100 quiet plies, and after two straight losses the third try against a rival plays at rematch relief III. See [`docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md`](docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md).
 
