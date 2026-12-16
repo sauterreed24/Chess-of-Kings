@@ -385,7 +385,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     }
   })
 
-  it('a desktop rival game without relief keeps the ledger-end reveal (Hint stays in view)', async () => {
+  it('a desktop rival game without relief keeps the ledger-end reveal (the ledger end meets the fold)', async () => {
     const app = boot()
     const q = (s: string) => app.querySelector<HTMLElement>(s)!
     /* 1280x800 at scrollTop 0: the ledger-end reveal alone scrolled the dossier to -42. */
@@ -403,7 +403,8 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
       enter()
       q('#ai-persona').classList.remove('hidden')
       await frames(1)
-      /* No handicap to surface: the ledger end meets the band's bottom, as before. */
+      /* No handicap to surface: the ledger end meets the band's bottom, as before
+         (the Hint row sits just below it, at or past the fold, as on main). */
       expect(q('#screen-play').scrollTop).toBe(1078 - 800)
     } finally {
       restore()

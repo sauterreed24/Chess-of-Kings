@@ -1295,10 +1295,11 @@ export function mountApp(app: HTMLDivElement) {
     window.requestAnimationFrame(() => {
       const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
       /* Compact: size the marble first, then reveal the marble itself (not the
-         stage, whose captured rows outgrew landscape bands). Desktop keeps the
-         ledger in view. The rival dossier stays under the lab bar while the
-         board still fits: always on phones, and on desktop in a relief game,
-         so a rematch-relief handicap is seen (elsewhere Hint stays in view). */
+         stage, whose captured rows outgrew landscape bands). Desktop brings the
+         ledger's end to the fold (the Hint row sits just below it). The rival
+         dossier stays under the lab bar while the board still fits: always on
+         phones, and on desktop in a relief game, so a rematch-relief handicap
+         is seen (elsewhere the ledger-end reveal is kept as it was). */
       const relief = aiPersonaEl.classList.contains('ai-persona--relief')
       if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
