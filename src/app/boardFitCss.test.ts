@@ -62,4 +62,15 @@ describe('compact board fit CSS', () => {
     expect(ruleBody('.screen-play--board-scene .instrument-header', land)).toMatch(/margin-top:\s*1\.2rem/)
     expect(CSS.indexOf('.screen-play--board-scene .instrument-header {', land)).toBeLessThan(CSS.indexOf('\n  }\n', land))
   })
+
+  it('coach-up: the lifted tip is a fixed two-line box that keeps its space while hidden', () => {
+    const body = ruleBody('.board-stage > .coach-tip')
+    expect(body).toMatch(/-webkit-line-clamp:\s*2/)
+    expect(body).toMatch(/overflow:\s*hidden/)
+    expect(body).toMatch(/height:\s*2\.9em/)
+    expect(body).toMatch(/line-height:\s*1\.45/)
+    const hidden = ruleBody('.board-stage > .coach-tip.hidden')
+    expect(hidden).toMatch(/display:\s*-webkit-box\s*!important/)
+    expect(hidden).toMatch(/visibility:\s*hidden/)
+  })
 })

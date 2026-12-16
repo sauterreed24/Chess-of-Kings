@@ -4062,6 +4062,14 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
 .instrument-header--steady ~ .board-stage .captured-row { min-height: 2.3rem; }
 /* Trial coach-up (phones): Hint/Take back lifted under the board. */
 .board-stage > :is(.board-tools, .coach-tip) { margin-top: 0.3rem; }
+/* The lifted tip is a fixed two-line box: it fits short phones, and the tray
+   below never shifts as tips come and go (hidden keeps its space). The live
+   region still carries the full text to screen readers. */
+.board-stage > .coach-tip {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  height: 2.9em; padding: 0 0.6rem; font-size: 0.78rem; line-height: 1.45;
+}
+.board-stage > .coach-tip.hidden { display: -webkit-box !important; visibility: hidden; }
 /* Verdict sheet says who won at a glance. */
 .reward-hero[class*='--'] .section-heading { font-size: 1.02rem; letter-spacing: 0.14em; }
 .reward-hero--win .section-heading { color: var(--gold-bright); }

@@ -436,6 +436,58 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     }
   })
 
+  /* Trial coach-up lifts Hint/Take back and the coach tip under the board (applyChessUi on
+     phone rival games); here they are lifted by hand, as syncCoachUp would. */
+  function liftCoachUp(app: HTMLElement) {
+    const tip = app.querySelector<HTMLElement>('#coach-tip')!
+    tip.setAttribute('data-coach-up', '')
+    app.querySelector('#captured-bot')!.before(app.querySelector('.board-tools')!, tip)
+  }
+  const liftedRects = (q: (s: string) => HTMLElement) =>
+    new Map<Element, [number, number]>([
+      [q('#screen-play'), [59, 640]],
+      [q('#ai-persona'), [125, 150]],
+      [q('#board-stage .board-brass'), [380, 650]],
+      [q('.board-tools'), [656, 700]],
+      [q('#coach-tip'), [706, 745]],
+    ])
+
+  it('coach-up trial: the reveal fits the lifted Hint row and coach tip, not only the marble', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    const restore = stubLayout(true, liftedRects(q))
+    try {
+      const enter = openBoardScene(app)
+      enter()
+      liftCoachUp(app)
+      q('#ai-persona').classList.remove('hidden')
+      await frames(3)
+      /* The tip's bottom meets the fold (745 - 105 = 640); the marble alone asked for 10. */
+      expect(q('#coach-tip').parentElement).toBe(q('#board-stage'))
+      expect(q('#screen-play').scrollTop).toBe(745 - 640)
+    } finally {
+      restore()
+    }
+  })
+
+  it('coach-up trial in a relief game: the dossier outranks the tip, the Hint row still fits', async () => {
+    const app = boot()
+    const q = (s: string) => app.querySelector<HTMLElement>(s)!
+    const restore = stubLayout(true, liftedRects(q))
+    try {
+      const enter = openBoardScene(app)
+      enter()
+      liftCoachUp(app)
+      q('#ai-persona').classList.remove('hidden')
+      q('#ai-persona').classList.add('ai-persona--relief')
+      await frames(3)
+      /* Dossier at 125 - 60 = 65 (6 px under the bar), Hint row bottom 700 - 60 = 640. */
+      expect(q('#screen-play').scrollTop).toBe(60)
+    } finally {
+      restore()
+    }
+  })
+
   it('shows storage failure banner when streak persist fails at boot', () => {
     const original = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {

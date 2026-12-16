@@ -1319,7 +1319,16 @@ export function mountApp(app: HTMLDivElement) {
         window.requestAnimationFrame(() => mobileBoardFit.apply())
         return
       }
-      mobileBoardFit.apply(() => revealBoardIn(playScreen, brass, aiPersonaEl))
+      /* Trial coach-up: Hint/Take back and the tip lifted under the board must
+         fit too; in a relief game the dossier (the surfaced handicap) outranks
+         the tip, so only the tools row must. */
+      const foot =
+        coachTipEl.parentElement !== boardStage
+          ? brass
+          : aiPersonaEl.classList.contains('ai-persona--relief')
+            ? (coachTipEl.previousElementSibling as HTMLElement)
+            : coachTipEl
+      mobileBoardFit.apply(() => revealBoardIn(playScreen, brass, aiPersonaEl, undefined, foot))
     })
   }
 

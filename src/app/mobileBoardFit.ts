@@ -58,8 +58,15 @@ export function boardRevealDelta(
 
 /** Scrolls `scroller` by `boardRevealDelta`, measured at rest (a sliding lab
  *  sheet is discounted). `head` counts only while shown; `end` (desktop) asks
- *  for that element's bottom at the band's bottom instead of the marble 'nearest'. */
-export function revealBoardIn(scroller: HTMLElement, board: HTMLElement, head: HTMLElement, end?: HTMLElement): void {
+ *  for that element's bottom at the band's bottom instead of the marble
+ *  'nearest'; `foot` (default the marble) is the last thing that must fit. */
+export function revealBoardIn(
+  scroller: HTMLElement,
+  board: HTMLElement,
+  head: HTMLElement,
+  end?: HTMLElement,
+  foot = board,
+): void {
   const ty = pendingTranslateY(scroller)
   const at = (e: HTMLElement): Span => {
     const r = e.getBoundingClientRect()
@@ -69,7 +76,7 @@ export function revealBoardIn(scroller: HTMLElement, board: HTMLElement, head: H
   const band: [number, number] = [Math.max(0, s.top), Math.min(window.visualViewport?.height ?? window.innerHeight, s.bottom)]
   scroller.scrollTop += boardRevealDelta(
     band,
-    at(board),
+    { top: at(board).top, bottom: at(foot).bottom },
     head.classList.contains('hidden') ? undefined : at(head).top,
     end && at(end).bottom - band[1],
   )

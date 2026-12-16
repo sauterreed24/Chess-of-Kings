@@ -40,11 +40,15 @@ await p.waitForTimeout(2500)
 const dismiss = await p.$('#btn-recovery-dismiss')
 if (dismiss && (await dismiss.isVisible())) { await dismiss.click(); await p.waitForTimeout(400) }
 /* The rival dossier (where a rematch-relief handicap is surfaced) must open in
-   view: its top at or below the top of the scroll band under the lab bar. */
-const dossierBelowBarPx = await p.evaluate(() => {
+   view: its top at or below the top of the scroll band under the lab bar.
+   With the coach-up trial's lifted tip, only a relief dossier must (the tip
+   comes first otherwise). */
+const [dossierBelowBarPx, dossierRequired] = await p.evaluate(() => {
   const d = document.querySelector('#ai-persona')
   const band = Math.max(0, document.querySelector('#screen-play')?.getBoundingClientRect().top ?? 0)
-  return d && !d.classList.contains('hidden') ? Math.round(d.getBoundingClientRect().top - band) : null
+  if (!d || d.classList.contains('hidden')) return [null, false]
+  const lifted = document.querySelector('#coach-tip')?.parentElement?.id === 'board-stage'
+  return [Math.round(d.getBoundingClientRect().top - band), !lifted || d.classList.contains('ai-persona--relief')]
 })
 await p.evaluate(() => {
   window.__view = []
@@ -93,7 +97,7 @@ for (let i = 0; i < N; i++) {
 const range = (xs) => Math.round(Math.max(...xs) - Math.min(...xs))
 const view = await p.evaluate(() => window.__view)
 const page = await p.evaluate(() => window.__page)
-const out = { check: 'C14 board stability', viewport: `${vw}x${vh}`, moves: played, unverified, boardTop: Math.round(view[0]), viewRangePx: range(view), pageRangePx: range(page), dossierBelowBarPx, target: '0 px, all moves verified, dossier in view' }
+const out = { check: 'C14 board stability', viewport: `${vw}x${vh}`, moves: played, unverified, boardTop: Math.round(view[0]), viewRangePx: range(view), pageRangePx: range(page), dossierBelowBarPx, dossierRequired, target: '0 px, all moves verified, dossier in view' }
 console.log(JSON.stringify(out))
 await b.close()
-process.exit(out.viewRangePx <= 2 && out.pageRangePx <= 2 && unverified === 0 && played === N && (dossierBelowBarPx ?? 0) >= 0 ? 0 : 1)
+process.exit(out.viewRangePx <= 2 && out.pageRangePx <= 2 && unverified === 0 && played === N && (!dossierRequired || dossierBelowBarPx >= 0) ? 0 : 1)
