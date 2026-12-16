@@ -63,6 +63,12 @@ Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as 
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
+00. **Do first next session (owner asked, 2026-12-16): the optional "scored" snapshot field.** An
+   unfinished study line taken back from a recorded *draw* or *duel loss* reloads as an unscored game
+   (a later win there counts and advances). Add an optional in-progress snapshot field (e.g.
+   `scored?: 'loss' | 'draw' | 'win'`) written with the snapshot and read in `restoreScoredOutcome`;
+   older saves without it keep today's inference, older app versions ignore it. Tests: draw → take
+   back → reload unfinished → win does not count (match and duel); old save shapes still load.
 0. **Third tries are hard for club players** (session 8): with 6 series per rival the club bot
    clears 100/132 series within 3 tries; Helia 2/6, Kallistos/Vega/Ch. I boss/Iota/Soren 3/6. The
    2-series C1 picks one of them by chance (the "Kallistos wall" was that). Third-try relief (relief
@@ -234,10 +240,9 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
-- **coach-up trial** (session 9): keep it off, make it the default, or drop it?
-- **Optional save field** (session 9): an unfinished study line taken back from a recorded *draw* or
-  *duel loss* reloads as an unscored game (a later win there counts). Closing it needs one optional
-  snapshot field (older versions ignore it; nothing breaks). Add it next session?
+- **coach-up trial** (session 9): keep it off, make it the default, or drop it? (open)
+- *(Decided 2026-12-16: the owner approved merging Pass 158 and asked for the optional save field
+  next session — now Backlog item 00.)*
 
 ## Checks for me (need a human or a real device)
 - Session 9: does the ~0.75 s beat before the verdict sheet feel right after a mate, and the reward
@@ -472,6 +477,8 @@ Round 2
   evaluator artifacts from steering a round (two did this session).
 
 ## Playtest notes (from the owner, dated)
+- 2026-12-16 (session 9): "Yes merge, and add the save field next session" — Pass 158 merged (#183);
+  the optional scored snapshot field is Backlog 00. Trial coach-up has no verdict yet.
 - 2026-12-16: "Yes merge, and switch third-try relief on by default" — trial `third-try-relief` kept
   (now default, switch removed); Pass 157 merged (#182). Earlier verdicts: session-2 decisions all
   approved. Open trials (full-strength, rival-voice, early-relief) have no verdict yet.
