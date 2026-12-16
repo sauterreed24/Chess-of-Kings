@@ -2,9 +2,10 @@ import { Chess } from 'chess.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAnnouncer } from '../a11y/announcer'
 import { createSfxController } from '../audio/sfx'
-import type { ChessUiPayload } from '../gameFlow'
+import type { ChessUiPayload, GameFlow } from '../gameFlow'
 import { PHONE_LAB_NAV_QUERY } from '../labModal'
 import { createMountPlayState, type MountDomRefs } from '../mountContext'
+import { getShellMarkup } from '../shellMarkup'
 import { applyChessUi } from './applyChessUi'
 
 function node<T extends HTMLElement>(tag: keyof HTMLElementTagNameMap = 'div'): T {
@@ -433,7 +434,7 @@ describe('applyChessUi', () => {
     const rt = {
       dom,
       play: createMountPlayState(),
-      getFlow: () => ({ board: { setCheckSquare }, getSelectedPieceSkin: () => 'classic-royal', consumePendingRewards: () => [] }) as never,
+      getFlow: () => ({ trials: new Set(), board: { setCheckSquare }, getSelectedPieceSkin: () => 'classic-royal', consumePendingRewards: () => [] }) as never,
       sfx: createSfxController({ enabled: false }),
       announcer: createAnnouncer(node()),
     }
@@ -898,6 +899,7 @@ describe('applyChessUi', () => {
       play,
       getFlow: () =>
         ({
+          trials: new Set(),
           getSelectedPieceSkin: () => skin,
           consumePendingRewards: () => [],
         }) as unknown as import('../gameFlow').GameFlow,
@@ -911,5 +913,73 @@ describe('applyChessUi', () => {
     skin = 'alexandrine-ornate'
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
     expect(dom.capturedBot.innerHTML).toContain('--piece-stroke:#6b4e14')
+  })
+})
+
+describe('applyChessUi — trial coach-up', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  function phoneRivalTurn(trials: string[], aiPersona: string | null) {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === PHONE_LAB_NAV_QUERY, media: query }))
+    document.body.innerHTML = `<div id="app">${getShellMarkup()}</div>`
+    const chess = new Chess()
+    chess.move('e4')
+    chess.move('e5')
+    const dom = refs()
+    dom.coachTipEl = document.querySelector<HTMLParagraphElement>('#coach-tip')!
+    const flow = {
+      trials: new Set(trials),
+      board: null,
+      getSelectedPieceSkin: () => 'classic-royal',
+      consumePendingRewards: () => [],
+    } as unknown as GameFlow
+    applyChessUi(
+      {
+        ...payload(chess),
+        calibration: undefined,
+        status: 'White to move.',
+        sanLog: ['e4', 'e5'],
+        sanQuality: [null, null],
+        canUndo: true,
+        canHint: true,
+        coachTip: 'Developed — Amara symmetry punishes a half-built army.',
+        aiPersona,
+        boardGuide: 'Open the center',
+      },
+      {
+        dom,
+        play: createMountPlayState(),
+        getFlow: () => flow,
+        sfx: createSfxController({ enabled: false }),
+        announcer: createAnnouncer(node()),
+      },
+      { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() },
+    )
+    return dom
+  }
+
+  it('lifts the coach line and Hint/Take back under the board in a phone rival game', () => {
+    const dom = phoneRivalTurn(['coach-up'], 'Amara (Novice Court)')
+    const tray = document.querySelector('#captured-bot')!
+    expect(tray.previousElementSibling).toBe(dom.coachTipEl)
+    expect(dom.coachTipEl.previousElementSibling?.classList.contains('board-tools')).toBe(true)
+    expect(dom.coachTipEl.textContent).toContain('Developed')
+    expect(dom.coachTipEl.classList.contains('hidden')).toBe(false)
+  })
+
+  it('trial off: the same rival game keeps the authored shell order', () => {
+    const dom = phoneRivalTurn([], 'Amara (Novice Court)')
+    expect(document.querySelector('#lesson-note')?.nextElementSibling).toBe(dom.coachTipEl)
+    expect(document.querySelector('.board-tools')?.nextElementSibling?.classList.contains('instrument-toggles')).toBe(true)
+    expect(dom.coachTipEl.hasAttribute('data-coach-up')).toBe(false)
+  })
+
+  it('trial on but no rival (puzzle or lesson board): nothing moves', () => {
+    const dom = phoneRivalTurn(['coach-up'], null)
+    expect(document.querySelector('#lesson-note')?.nextElementSibling).toBe(dom.coachTipEl)
+    expect(document.querySelector('#captured-bot')?.previousElementSibling?.classList.contains('board-stage__inner')).toBe(true)
   })
 })

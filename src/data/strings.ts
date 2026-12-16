@@ -264,6 +264,20 @@ export function confirmCopyForLabExit(dest: LabExitDest, inDuel: boolean) {
   return CONFIRM_COPY.leaveLabToChapters
 }
 
+/** Title-screen note when the chronicle bookmark closes (mountApp onCampaignFinished). */
+export const CAMPAIGN_FINISHED_COPY = {
+  ch9: 'Chapters I–IX are sealed. Daily Calculus and the Duel Archive remain open — mastery is the plateau, not a wall.',
+  ch8: 'Chapters I–VIII are sealed. The Apotheosis Engine should have opened — resume the chronicle if the vestibule stalled.',
+  ch7: 'Chapters I–VII are sealed. The Alexandrine Board should have opened — resume the chronicle if the vestibule stalled.',
+  ch6: 'Chapters I–VI are sealed. The Human Synthesis should have opened — resume the chronicle if the vestibule stalled.',
+  ch5: 'Chapters I–V are sealed. The Silicon Threshold should have opened — resume the chronicle if the vestibule stalled.',
+  ch4: 'Chapters I–IV are sealed. The Machine of Discipline should have opened — resume the chronicle if the vestibule stalled.',
+  ch3: 'Chapters I–III are sealed. The Paradox Masters should have opened — resume the chronicle if the vestibule stalled.',
+  ch2: 'Chapters I and II are sealed. Further ages are not yet compiled for this build — your chronicle is marked.',
+  ch1: 'Chapter I sealed. Further ages are not built into this version — your chronicle is marked.',
+  other: 'Bookmark updated.',
+} as const
+
 export const STORAGE_FAILURE_MESSAGE =
   'Progress could not be saved in this browser. Check storage settings or exit private mode.'
 
