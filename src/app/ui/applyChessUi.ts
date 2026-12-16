@@ -322,7 +322,8 @@ export function applyChessUi(
     }
   }
 
-  if (p.matchOutcome) play.latestResolvedForRecap = p
+  /* A study line's end is not a new verdict: the game was scored once. */
+  if (p.matchOutcome && !p.studyLine) play.latestResolvedForRecap = p
 
   /* Announce a terminal outcome at most once per scene. The key
    * combines outcome + ledger fingerprint so a new game on the same
@@ -379,7 +380,7 @@ export function applyChessUi(
     const key = p.matchOutcome ? `${p.matchOutcome}|${p.ledgerFp}` : `reward|${p.ledgerFp}`
     play.recapShownForKey = key
     callbacks.showRewardBundles(rewards)
-  } else if (p.matchOutcome && play.latestResolvedForRecap) {
+  } else if (p.matchOutcome && !p.studyLine && play.latestResolvedForRecap) {
     const key = `${p.matchOutcome}|${p.ledgerFp}`
     if (key !== play.recapShownForKey) {
       play.recapShownForKey = key

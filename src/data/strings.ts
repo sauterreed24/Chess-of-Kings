@@ -225,6 +225,12 @@ export const STORAGE_FAILURE_MESSAGE =
 export const FALLBACK_LESSON =
   'Hold the ancient laws: center first, develop minors, castle early, then ask what hangs.'
 
+/** Board guide after a take-back from a recorded result: one game is scored once. */
+export const STUDY_LINE_GUIDE = {
+  loss: 'Study line — this game is already scored as a loss. Run it back for a new game.',
+  draw: 'Study line — this game is already scored as a draw. Run it back for a new game.',
+} as const
+
 /** Mentor Insight lines read from the player's standing habits (kept here, out of the app chunk). */
 export const MENTOR_INSIGHT = {
   tilt: 'Mentor Insight: stability protocol engaged. Simplify exchanges, castle early, and deny tactical chaos for five moves.',
