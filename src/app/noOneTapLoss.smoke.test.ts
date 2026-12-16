@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONFIRM_COPY } from '../data/strings'
 import { mountApp } from './mountApp'
 
@@ -77,38 +77,55 @@ describe('no single tap throws a game away (RP4, KS9-3)', () => {
   })
 })
 
+function bootStory() {
+  const app = document.createElement('div')
+  document.body.appendChild(app)
+  mountApp(app)
+  q<HTMLButtonElement>(app, '#btn-enter-archive').click()
+  q<HTMLButtonElement>(app, '.chapter-btn').click()
+  return { app, next: q<HTMLButtonElement>(app, '#btn-next'), progress: q<HTMLElement>(app, '#scene-progress') }
+}
+
 describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
+  /* Fake timers move performance.now() (the gate's monotonic clock) only when
+     the test advances them, so the gaps between presses are exact. */
+  const wait = (ms: number) => vi.advanceTimersByTime(ms)
   beforeEach(() => {
     localStorage.clear()
     document.body.innerHTML = ''
     vi.restoreAllMocks()
+    vi.useFakeTimers()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('a wall-clock step back does not lock Advance (the gate is monotonic)', () => {
+    const { next, progress } = bootStory()
+    next.click() /* reveal */
+    wait(500)
+    vi.setSystemTime(Date.now() - 3_600_000) /* NTP correction / user sets the clock back */
+    next.click()
+    expect(progress.textContent).toContain('Passage 2')
+    wait(500)
+    next.click()
+    expect(progress.textContent).toContain('Passage 3')
   })
 
   it('ignores a second press right after a scene change, keeps focus on Advance', () => {
-    const realNow = Date.now.bind(Date)
-    let skew = 0
-    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew)
-    const app = document.createElement('div')
-    document.body.appendChild(app)
-    mountApp(app)
-    q<HTMLButtonElement>(app, '#btn-enter-archive').click()
-    q<HTMLButtonElement>(app, '.chapter-btn').click()
-    const next = q<HTMLButtonElement>(app, '#btn-next')
-    const progress = q<HTMLElement>(app, '#scene-progress')
+    const { app, next, progress } = bootStory()
 
     next.click() /* reveal passage 1 */
-    skew += 500
+    wait(500)
     next.focus()
     next.click()
     expect(progress.textContent).toContain('Passage 2')
     expect(document.activeElement).toBe(next)
-    skew += 120
+    wait(120)
     next.click() /* the second half of a double tap */
     expect(progress.textContent).toContain('Passage 2')
     expect(saved().completedSceneIds ?? []).not.toContain('pr-codex-pieces')
 
     /* A reader who presses Enter once per passage still moves on. */
-    skew += 500
+    wait(500)
     next.blur()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     expect(progress.textContent).toContain('Passage 3')
@@ -117,7 +134,7 @@ describe('a double tap on Advance moves one passage (BI-2, KS9-1)', () => {
     const tag = q<HTMLElement>(app, '#scene-tag')
     next.focus()
     for (let i = 0; i < 8 && !tag.textContent?.startsWith('Calibration'); i += 1) {
-      skew += 500
+      wait(500)
       next.click()
     }
     expect(next.disabled).toBe(true)

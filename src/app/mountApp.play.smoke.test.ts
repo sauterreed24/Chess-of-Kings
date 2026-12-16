@@ -15,12 +15,12 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
   })
 
   /* Advance ignores a press within 400 ms of the last (double-tap guard, BI-2):
-     step the clock past it before each scripted press. */
-  const realNow = Date.now.bind(Date)
+     step its monotonic clock past it before each scripted press. */
+  const realNow = performance.now.bind(performance)
   let skew = 0
   function press(next: HTMLButtonElement) {
     skew += 500
-    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew)
+    vi.spyOn(performance, 'now').mockImplementation(() => realNow() + skew)
     next.click()
   }
 

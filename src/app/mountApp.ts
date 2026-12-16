@@ -1262,7 +1262,8 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   /* A double tap must not skip the passage the first tap opened (BI-2): ignore
-     Advance for a moment after it changed the scene or revealed its text. */
+     Advance for a moment after it changed the scene or revealed its text.
+     performance.now() is monotonic: a wall-clock step back must not lock Advance. */
   let advanceAt = -1e9
   /* Advance keeps focus; when the new scene disables it (a proof to make), the
      scene heading takes focus instead of <body> (KS9-1). */
@@ -1273,8 +1274,9 @@ export function mountApp(app: HTMLDivElement) {
     return h
   }
   function advanceOrReveal() {
-    if (!flow.canAdvance() || Date.now() - advanceAt < 400) return
-    advanceAt = Date.now()
+    const now = performance.now()
+    if (!flow.canAdvance() || now - advanceAt < 400) return
+    advanceAt = now
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
