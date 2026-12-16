@@ -19,6 +19,8 @@ export type RewardOverlayController = {
   replaceInner: (html: string, setup?: (root: HTMLDivElement) => void) => void
   reveal: () => void
   isOpen: () => boolean
+  /** True for 400 ms after the sheet opens: a held or doubled Escape must not close it unseen. */
+  openedJustNow: () => boolean
   /** Replace cleanup callback (runs previous cleanup first). */
   setCleanup: (cleanup: (() => void) | null) => void
 }
@@ -38,6 +40,7 @@ export function createRewardOverlayController(
   const trap = createFocusTrap(el)
   let onCleanup: (() => void) | null = null
   let focusBeforeOpen: HTMLElement | null = null
+  let openedAt = -Infinity
 
   const runCleanup = () => {
     if (!onCleanup) return
@@ -80,6 +83,7 @@ export function createRewardOverlayController(
       el.innerHTML = html
       el.classList.remove('hidden')
       el.setAttribute('aria-hidden', 'false')
+      if (wasHidden) openedAt = performance.now()
       onCleanup = cleanup ?? null
       setup?.(el)
       onOpenChange?.(true)
@@ -114,6 +118,10 @@ export function createRewardOverlayController(
 
     isOpen() {
       return !el.classList.contains('hidden')
+    },
+
+    openedJustNow() {
+      return performance.now() - openedAt < 400
     },
 
     setCleanup(cleanup: (() => void) | null) {

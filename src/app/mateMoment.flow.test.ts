@@ -142,6 +142,25 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(app.querySelector('#confirm-overlay')?.classList.contains('hidden')).toBe(true)
   })
 
+  it('a second or held Escape does not close the sheet the first Escape opened; a later one does', async () => {
+    const { overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    await vi.advanceTimersByTimeAsync(100)
+    const esc = (repeat = false) => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat }))
+    esc()
+    expect(sheetOpen()).toBe(true)
+    await vi.advanceTimersByTimeAsync(60)
+    esc()
+    esc(true)
+    expect(sheetOpen()).toBe(true)
+    await vi.advanceTimersByTimeAsync(400)
+    esc(true)
+    expect(sheetOpen()).toBe(true)
+    esc()
+    expect(sheetOpen()).toBe(false)
+    expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(0)
+  })
+
   it('Reset during the beat opens the sheet over the mated board; the board is not reset', async () => {
     const { app, overlay, sheetOpen, mate } = bootAtMate()
     await mate()
@@ -167,6 +186,8 @@ describe('the mating move lands before the verdict sheet', () => {
     ['Chapters', '#btn-chapters'],
     ['Duel', '#btn-duel'],
     ['a board square', '[data-square="e2"]'],
+    /* A finished grid takes no pointer events: a real tap lands on the frame. */
+    ['the board frame under a locked grid', '#board-stage .board-brass'],
   ])('%s during the beat opens the sheet over the same board and does nothing else', async (_name, sel) => {
     const { app, overlay, sheetOpen, mate } = bootAtMate()
     await mate()

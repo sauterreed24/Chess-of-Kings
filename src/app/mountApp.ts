@@ -1443,6 +1443,7 @@ export function mountApp(app: HTMLDivElement) {
     isConfirmOpen: () => confirmDialogCtl.isOpen(),
     closeConfirm: () => confirmDialogCtl.close(),
     isRewardOverlayOpen: () => rewardOverlayCtl.isOpen(),
+    rewardOverlayJustOpened: () => rewardOverlayCtl.openedJustNow(),
     isLabActive: () => labOverlay.classList.contains('lab-overlay--active'),
     closeRewardOverlay,
     exitLab: () => {
@@ -1586,11 +1587,12 @@ export function mountApp(app: HTMLDivElement) {
     flow.requestHint()
   })
   /* A square tapped (or pressed) during the landing beat opens the waiting
-     verdict sheet; the board never sees that press. */
+     verdict sheet; the board never sees that press. A finished grid takes no
+     pointer events (.chess-grid--locked), so a tap lands on the brass frame. */
   boardStage.addEventListener(
     'click',
     (e) => {
-      if (!(e.target instanceof Element) || !e.target.closest('[data-square]')) return
+      if (!(e.target instanceof Element) || !e.target.closest('.board-brass, [data-square]')) return
       if (!revealPendingSheet()) return
       e.preventDefault()
       e.stopPropagation()
