@@ -225,8 +225,16 @@ export const STORAGE_FAILURE_MESSAGE =
 export const FALLBACK_LESSON =
   'Hold the ancient laws: center first, develop minors, castle early, then ask what hangs.'
 
-/** Board guide once the calibration moves are in, after "All N" (playtest NP5: it read "Black to move"). */
-export const CALIBRATION_DONE_GUIDE = 'moves recorded — tap Advance to continue.'
+/** Fixed board-guide lines (GameFlow.boardGuideText). */
+export const BOARD_GUIDE = {
+  /** After "All N", once the calibration moves are in (playtest NP5: it read "Black to move"). */
+  recorded: 'moves recorded — tap Advance to continue.',
+  idle: 'Select piece. Targets glow; captures bronze, check crimson.',
+  spent: 'Proof spent — no proof from this position. Reset to try again.',
+  slipped: 'That move let the proof slip — Take back to try again.',
+  sealed: 'Proof sealed. Continue when Advance appears.',
+  thinking: 'Opponent calculating - board resolves after reply.',
+} as const
 
 /** Pre-game mentor lines (shown before the player's first move; then the
  *  per-move coach tips and Hint explanations own the coach slot). */

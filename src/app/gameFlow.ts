@@ -45,7 +45,7 @@ import type {
   RivalMemoryEntry,
 } from '../types'
 import { ledgerContentFingerprint } from './ledgerFingerprint'
-import { CALIBRATION_DONE_GUIDE, MENTOR_PREGAME } from '../data/strings'
+import { BOARD_GUIDE, MENTOR_PREGAME } from '../data/strings'
 import { loadSave, type LastScreen } from './storage'
 import { devWarn } from './devLog'
 import {
@@ -2093,15 +2093,14 @@ export class GameFlow {
   }
 
   private boardGuideText(scene: Scene): string {
-    const defaultGuide =
-      'Select piece. Targets glow; captures bronze, check crimson.'
+    const defaultGuide = BOARD_GUIDE.idle
     const chessy = this.mode === 'duel' || this.sceneUsesBoard(scene)
     if (!chessy) return defaultGuide
     if (this.isPuzzleSpent()) {
-      return 'Proof spent — no proof from this position. Reset to try again.'
+      return BOARD_GUIDE.spent
     }
     if (this.isPuzzleProofLost()) {
-      return 'That move let the proof slip — Take back to try again.'
+      return BOARD_GUIDE.slipped
     }
     if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
       /* Only a win advances a match scene: after a loss or draw there is no
@@ -2119,13 +2118,13 @@ export class GameFlow {
         if (this.canAdvance()) return `Match ${what} — your earlier win stands. Advance, or Run it back.`
         return `Match ${what} — only a win advances. Run it back to try again.`
       }
-      return 'Proof sealed. Continue when Advance appears.'
+      return BOARD_GUIDE.sealed
     }
     if (this.mode === 'calibration' && this.calibrationSolved()) {
-      return `All ${this.calibrationScene?.minMovesByPlayer ?? ''} ${CALIBRATION_DONE_GUIDE}`
+      return `All ${this.calibrationScene?.minMovesByPlayer ?? ''} ${BOARD_GUIDE.recorded}`
     }
     if (this.aiThinking) {
-      return 'Opponent calculating - board resolves after reply.'
+      return BOARD_GUIDE.thinking
     }
     if (this.chess.turn() !== this.playerColor && this.mode !== 'freeplay') {
       const opp = this.playerColor === 'w' ? 'Black' : 'White'
