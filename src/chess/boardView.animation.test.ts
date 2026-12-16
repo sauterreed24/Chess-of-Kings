@@ -157,6 +157,23 @@ describe('BoardView piece-movement physics', () => {
     root.remove()
   })
 
+  it('reports how long until the move has landed (0 when still, under reduced motion, or after a plain redraw)', () => {
+    const { view, root, chess } = mount()
+    expect(view.settleMs()).toBe(0)
+    const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move
+    view.draw(chess, m1, { mode: 'free' })
+    /* Carry (280 ms) plus settle (180 ms). */
+    expect(view.settleMs()).toBeGreaterThan(400)
+    expect(view.settleMs()).toBeLessThanOrEqual(460)
+    view.draw(chess, null, { mode: 'free' })
+    expect(view.settleMs()).toBe(0)
+    document.documentElement.classList.add('force-reduced-motion')
+    const m2 = chess.move({ from: 'e7', to: 'e5' }) as Move
+    view.draw(chess, m2, { mode: 'free' })
+    expect(view.settleMs()).toBe(0)
+    root.remove()
+  })
+
   it('cancels a stale flight cleanup when a new draw supersedes it', async () => {
     const { view, root, chess } = mount()
     const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move

@@ -1,0 +1,138 @@
+/**
+ * The mating move lands before the verdict sheet covers the board
+ * (playtest FLC-1). Drives the mounted app through a real Qxf7# against
+ * Amara with board motion stubbed on (jsdom has no layout or WAAPI).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Chess } from 'chess.js'
+import { mountApp } from './mountApp'
+import { loadSave } from './storage'
+
+const FILES = 'abcdefgh'
+let originalRect: typeof Element.prototype.getBoundingClientRect
+let originalAnimate: typeof Element.prototype.animate | undefined
+
+function seedAmaraBeforeMate() {
+  const chess = new Chess()
+  const history = [chess.fen()]
+  for (const san of ['e4', 'e5', 'Bc4', 'Nc6', 'Qh5', 'Nf6']) {
+    chess.move(san)
+    history.push(chess.fen())
+  }
+  localStorage.setItem(
+    'calculus-of-kings-progress-v3',
+    JSON.stringify({
+      version: 3,
+      chapterIndex: 1,
+      sceneIndex: 8,
+      highestUnlockedChapter: 1,
+      lastScreen: 'play',
+      completedSceneIds: ['c1-before-amara'],
+      completedPuzzleIds: [],
+      unlockedDuelVariantIds: ['alexion-mentor'],
+      cosmetics: { unlockedPieceSkins: ['classic-royal'], selectedPieceSkin: 'classic-royal' },
+      matchHistory: [],
+      ladder: { rating: 800, peak: 800, rated: 0 },
+      inProgress: {
+        mode: 'match',
+        chapterIndex: 1,
+        sceneIndex: 8,
+        fen: chess.fen(),
+        history,
+        sanLog: chess.history(),
+        sanQuality: chess.history().map(() => null),
+        playerColor: 'w',
+        calibrationMoves: 0,
+        scriptedMoveIndex: 6,
+        sceneTendencies: { flankPawnPushes: 0, earlyQueenMoves: 1, repeatedChecksWithoutGain: 0 },
+      },
+    }),
+  )
+}
+
+function bootAtMate() {
+  seedAmaraBeforeMate()
+  const app = document.createElement('div')
+  document.body.appendChild(app)
+  mountApp(app)
+  app.querySelector<HTMLButtonElement>('#btn-chapters')?.click()
+  app.querySelector<HTMLButtonElement>('#btn-resume-recovered')?.click()
+  expect(app.querySelector<HTMLElement>('[data-square="h5"]')?.dataset.piece).toBe('wq')
+  const overlay = app.querySelector<HTMLElement>('#reward-overlay')!
+  const sheetOpen = () => !overlay.classList.contains('hidden')
+  const mate = async () => {
+    app.querySelector<HTMLButtonElement>('[data-square="h5"]')!.click()
+    app.querySelector<HTMLButtonElement>('[data-square="f7"]')!.click()
+    /* The batched repaint (rAF). */
+    await vi.advanceTimersByTimeAsync(20)
+  }
+  return { app, overlay, sheetOpen, mate }
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+  vi.useFakeTimers()
+  originalRect = Element.prototype.getBoundingClientRect
+  originalAnimate = Element.prototype.animate
+  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+    const sq = (this as HTMLElement).dataset?.square
+    const x = sq ? FILES.indexOf(sq[0]!) * 40 : 0
+    const y = sq ? (8 - Number(sq[1])) * 40 : 0
+    return { width: 40, height: 40, left: x, top: y, right: x + 40, bottom: y + 40, x, y, toJSON() {} } as DOMRect
+  }
+  Element.prototype.animate = function (): Animation {
+    return { onfinish: null, cancel() {}, finish() {} } as unknown as Animation
+  }
+})
+
+afterEach(() => {
+  Element.prototype.getBoundingClientRect = originalRect
+  if (originalAnimate) Element.prototype.animate = originalAnimate
+  else delete (Element.prototype as { animate?: unknown }).animate
+  vi.useRealTimers()
+})
+
+describe('the mating move lands before the verdict sheet', () => {
+  it('records the win at once, shows the mated board, then opens the sheet a beat later', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    /* Result is already recorded (a reload now still finds it). */
+    expect(loadSave()?.matchHistory?.at(-1)?.outcome).toBe('win')
+    expect(app.querySelector<HTMLElement>('[data-square="f7"]')?.dataset.piece).toBe('wq')
+    /* The queen is still in flight: nothing may cover the board yet. */
+    expect(document.querySelector('.piece-fly')).not.toBeNull()
+    expect(sheetOpen()).toBe(false)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(sheetOpen()).toBe(false)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.textContent).toContain('Victory over Amara')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
+  })
+
+  it('keeps the board in view during the beat: Advance is scrolled to only after the move lands', async () => {
+    const { app, mate } = bootAtMate()
+    const scroll = vi.fn()
+    app.querySelector<HTMLButtonElement>('#btn-next')!.scrollIntoView = scroll
+    await mate()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(scroll).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(scroll).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops the waiting sheet when the player leaves the board during the beat', async () => {
+    const { app, sheetOpen, mate } = bootAtMate()
+    await mate()
+    app.querySelector<HTMLButtonElement>('#btn-title')!.click()
+    /* Leaving a live board asks first; confirm it within the beat. */
+    app.querySelector<HTMLButtonElement>('#confirm-overlay:not(.hidden) #btn-confirm-ok')?.click()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(app.querySelector('#lab-overlay')?.classList.contains('lab-overlay--active')).toBe(false)
+    expect(app.querySelector('#confirm-overlay')?.classList.contains('hidden')).toBe(true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(sheetOpen()).toBe(false)
+  })
+})

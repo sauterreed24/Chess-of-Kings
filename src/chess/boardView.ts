@@ -132,6 +132,8 @@ export class BoardView {
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
   private lastPieceSig = new Map<Square, string>()
   private lastSelectionSig = ''
+  /** performance.now() when the last move's carry and settle finish (0 = none). */
+  private settleAt = 0
 
   constructor(opts: BoardViewOptions) {
     this.root = opts.root
@@ -562,6 +564,7 @@ export class BoardView {
       }
     }
 
+    this.settleAt = 0
     if (doFly && last) this.animateMove(last, captureSnapshot, lean)
 
     this.selected = null
@@ -630,6 +633,12 @@ export class BoardView {
       if (rookFlight) flights.push(rookFlight)
     }
     for (const flight of flights) this.spawnFlight(flight, gen, lean)
+    if (flights.length) this.settleAt = performance.now() + (lean ? FLY_MS_LEAN : FLY_MS + LAND_MS)
+  }
+
+  /** Milliseconds until the last move has visibly landed (0 when nothing is moving). */
+  settleMs(): number {
+    return Math.max(0, this.settleAt - performance.now())
   }
 
   private spawnFlight(flight: Flight, gen: number, lean: boolean) {

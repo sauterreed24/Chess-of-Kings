@@ -17,6 +17,8 @@ export type MountPlayState = {
   prevPuzzleSlipped: boolean
   announcedOutcomeKey: string
   recapShownForKey: string
+  /** Verdict sheet waiting for the final move to land (0 = none). */
+  sheetTimer: number
   latestResolvedForRecap: ChessUiPayload | null
   lastAdvanceSig: string
   advanceWasReady: boolean
@@ -35,6 +37,7 @@ export function createMountPlayState(): MountPlayState {
     prevPuzzleSlipped: false,
     announcedOutcomeKey: '',
     recapShownForKey: '',
+    sheetTimer: 0,
     latestResolvedForRecap: null,
     lastAdvanceSig: '',
     advanceWasReady: false,
