@@ -124,7 +124,6 @@ export function mountApp(app: HTMLDivElement) {
   const turnPulseEl = app.querySelector<HTMLSpanElement>('#turn-pulse')!
   const moveCounterEl = app.querySelector<HTMLSpanElement>('#move-counter')!
   const recoveryControls = app.querySelector<HTMLDivElement>('#recovery-controls')!
-  const btnRecoveryRestore = app.querySelector<HTMLButtonElement>('#btn-recovery-restore')!
   const btnRecoveryDismiss = app.querySelector<HTMLButtonElement>('#btn-recovery-dismiss')!
   const aiPersonaEl = app.querySelector<HTMLParagraphElement>('#ai-persona')!
   const aiFlavorEl = app.querySelector<HTMLParagraphElement>('#ai-flavor')!
@@ -250,7 +249,6 @@ export function mountApp(app: HTMLDivElement) {
     boardGuide,
     mobileBoardGuide,
     recoveryControls,
-    btnRecoveryRestore,
     btnUndo,
     btnRunBack,
     moveLedger,
@@ -353,9 +351,7 @@ export function mountApp(app: HTMLDivElement) {
     syncPhoneHitTarget(btnMoveGuard, matchTogglesOn)
     syncPhoneHitTarget(btnUndo, !btnUndo.hidden)
     syncPhoneHitTarget(btnRunBack, !btnRunBack.hidden)
-    const recoveryOn = !recoveryControls.classList.contains('hidden')
-    syncPhoneHitTarget(btnRecoveryRestore, recoveryOn)
-    syncPhoneHitTarget(btnRecoveryDismiss, recoveryOn)
+    syncPhoneHitTarget(btnRecoveryDismiss, !recoveryControls.classList.contains('hidden'))
     for (const el of chapterQuickActions.querySelectorAll<HTMLElement>('.chapter-quick-actions__btn')) {
       syncPhoneHitTarget(el, !chapterQuickActions.classList.contains('hidden'))
     }
@@ -1530,12 +1526,12 @@ export function mountApp(app: HTMLDivElement) {
     storageFailureBanner.classList.add('hidden')
   })
   if (streakBoot.persistOk === false) showStorageFailureBanner()
+  /* A button that hides itself must not drop focus to <body>: hand it to the board. */
+  const focusBoard = () =>
+    boardStage.querySelector<HTMLElement>('[data-square][tabindex="0"]')?.focus({ preventScroll: true })
   btnRecoveryDismiss.addEventListener('click', () => {
     flow.dismissSessionRecoveredNotice()
-  })
-  btnRecoveryRestore.addEventListener('click', () => {
-    flow.restoreStablePosition()
-    updateAdvance(flow)
+    focusBoard()
   })
   btnNext.addEventListener('click', advanceOrReveal)
   btnSkipAhead.addEventListener('click', async () => {
@@ -1555,7 +1551,15 @@ export function mountApp(app: HTMLDivElement) {
     sfx.playEventSfx('advance')
     if (flow.retryCurrentBattle()) updateAdvance(flow)
   })
-  btnReset.addEventListener('click', () => { flow.resetChessScene(); updateAdvance(flow) })
+  btnReset.addEventListener('click', async () => {
+    if (flow.resetNeedsConfirm() && !(await confirmDialogCtl.open(CONFIRM_COPY.resetBoard))) {
+      btnReset.focus()
+      return
+    }
+    flow.resetChessScene()
+    updateAdvance(flow)
+    focusBoard() /* Reset hides on the empty board */
+  })
   btnHint.addEventListener('click', () => { sfx.playEventSfx('advance'); flow.requestHint() })
 
   let advanceTicker = 0

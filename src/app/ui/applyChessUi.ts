@@ -190,15 +190,8 @@ export function applyChessUi(
   play.prevPuzzleSlipped = p.puzzleSlipped
   dom.boardGuide.textContent = p.boardGuide
   dom.mobileBoardGuide.textContent = p.boardGuide
-  if (p.sessionRecovered) {
-    dom.recoveryControls.classList.remove('hidden')
-    dom.btnRecoveryRestore.disabled = !p.canRestoreStable
-  } else {
-    dom.recoveryControls.classList.add('hidden')
-  }
-  const recoveryDismiss = dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss')
-  syncPhoneHitTarget(dom.btnRecoveryRestore, p.sessionRecovered)
-  syncPhoneHitTarget(recoveryDismiss, p.sessionRecovered)
+  dom.recoveryControls.classList.toggle('hidden', !p.sessionRecovered)
+  syncPhoneHitTarget(dom.recoveryControls.querySelector<HTMLElement>('#btn-recovery-dismiss'), p.sessionRecovered)
   syncIdleInstrumentHeader(dom)
 
   dom.btnUndo.disabled = !p.canUndo

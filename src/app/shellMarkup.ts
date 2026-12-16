@@ -173,9 +173,8 @@ export function getShellMarkup(): string {
                     <p class="ai-flavor hidden" id="ai-flavor"></p>
                     <p class="tactical-pulse hidden" id="tactical-pulse"></p>
                     <div class="recovery-controls hidden" id="recovery-controls">
-                      <span class="recovery-badge">Recovered Session</span>
-                      <button type="button" class="ghost ghost--sound" id="btn-recovery-restore">Restore Stable</button>
-                      <button type="button" class="ghost ghost--sound" id="btn-recovery-dismiss">Dismiss</button>
+                      <span class="recovery-badge">Game restored where you left off.</span>
+                      <button type="button" class="ghost ghost--sound" id="btn-recovery-dismiss">OK</button>
                     </div>
                   </div>
                   <div class="calibration-rail hidden" id="calibration-rail" aria-label="Calibration progress">

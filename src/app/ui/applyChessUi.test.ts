@@ -54,7 +54,6 @@ function refs(): MountDomRefs {
     boardGuide: node<HTMLParagraphElement>('p'),
     mobileBoardGuide: node<HTMLParagraphElement>('p'),
     recoveryControls,
-    btnRecoveryRestore: node<HTMLButtonElement>('button'),
     btnUndo: node<HTMLButtonElement>('button'),
     btnRunBack: node<HTMLButtonElement>('button'),
     btnHint: node<HTMLButtonElement>('button'),
@@ -105,7 +104,6 @@ function payload(chess: Chess): ChessUiPayload {
     aiFlavor: null,
     tacticalPulse: null,
     sessionRecovered: false,
-    canRestoreStable: false,
     boardGuide: 'Calibration complete.',
   }
 }
@@ -635,7 +633,6 @@ describe('applyChessUi', () => {
         canUndo: false,
         canRetry: true,
         sessionRecovered: true,
-        canRestoreStable: true,
         sanLog: ['f3', 'e5', 'g4', 'Qh4'],
         sanQuality: [null, null, null, null],
         canHint: false,
@@ -645,7 +642,6 @@ describe('applyChessUi', () => {
     )
     expect(dom.btnRunBack.hidden).toBe(false)
     expect(dom.btnRunBack.style.minHeight).toBe('44px')
-    expect(dom.btnRecoveryRestore.style.minHeight).toBe('44px')
     expect(dismiss.style.minHeight).toBe('44px')
     expect(dom.recoveryControls.classList.contains('hidden')).toBe(false)
   })
