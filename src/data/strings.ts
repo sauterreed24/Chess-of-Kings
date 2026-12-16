@@ -225,5 +225,8 @@ export const STORAGE_FAILURE_MESSAGE =
 export const FALLBACK_LESSON =
   'Hold the ancient laws: center first, develop minors, castle early, then ask what hangs.'
 
+/** Board guide once the calibration moves are in, after "All N" (playtest NP5: it read "Black to move"). */
+export const CALIBRATION_DONE_GUIDE = 'moves recorded — tap Advance to continue.'
+
 export type StatusLabel = (typeof STATUS_LABELS)[keyof typeof STATUS_LABELS]
 export type AnnounceKey = keyof typeof ANNOUNCE_TEMPLATES

@@ -44,6 +44,7 @@ import type {
   RivalMemoryEntry,
 } from '../types'
 import { ledgerContentFingerprint } from './ledgerFingerprint'
+import { CALIBRATION_DONE_GUIDE } from '../data/strings'
 import { loadSave, type LastScreen } from './storage'
 import { devWarn } from './devLog'
 import {
@@ -2098,6 +2099,9 @@ export class GameFlow {
         return `Match ${what} — only a win advances. Run it back to try again.`
       }
       return 'Proof sealed. Continue when Advance appears.'
+    }
+    if (this.mode === 'calibration' && this.calibrationSolved()) {
+      return `All ${this.calibrationScene?.minMovesByPlayer ?? ''} ${CALIBRATION_DONE_GUIDE}`
     }
     if (this.aiThinking) {
       return 'Opponent calculating - board resolves after reply.'
