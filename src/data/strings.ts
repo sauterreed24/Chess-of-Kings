@@ -362,3 +362,31 @@ export const TACTICAL_PULSE_COPY = {
   brilliant: 'Brilliant: initiative granted. Keep asking forcing questions.',
   liability: 'Liability appeared. Count checks, captures, loose pieces.',
 } as const
+
+/** Verdict sheet hero lines (bundles earned / a loss or draw / a win with no bundle). */
+export const VERDICT_SHEET_COPY = {
+  rewards: 'New files, the hinge of the match, and the next seal.',
+  lossOrDraw: 'The court records the verdict, your rating movement, and the next training focus.',
+  win: 'The court records the hinge of the match and the next seal.',
+  firstRated: 'Play one more rated simulation to reveal your risk, tempo, and finish pattern.',
+} as const
+
+/** Title-screen line naming how far the chronicle is inscribed. */
+export const MVP_FLAG_COPY = {
+  c9: 'Chapters I–IX are inscribed. Daily Calculus and the Duel Archive remain open.',
+  c9r: 'Chapter IX reflection is inscribed. Finish the rehearsal to claim the last seal.',
+  c8: 'Chapters I–VIII are inscribed. Chapter IX — The Apotheosis Engine — is open.',
+  c8r: 'Chapter VIII reflection is inscribed. Finish the rehearsal to claim the stratarchic seal.',
+  c7: 'Chapters I–VII are inscribed. Chapter VIII — The Alexandrine Board — is open.',
+  c7r: 'Chapter VII reflection is inscribed. Finish the rehearsal to claim the synthesis seal.',
+  c6: 'Chapters I–VI are inscribed. Chapter VII — The Human Synthesis — is open.',
+  c6r: 'Chapter VI reflection is inscribed. Finish the rehearsal to claim the ledger seal.',
+  c5: 'Chapters I–V are inscribed. Chapter VI — The Silicon Threshold — is open.',
+  c5r: 'Chapter V reflection is inscribed. Finish the rehearsal to claim the discipline seal.',
+  c4: 'Chapters I–IV are inscribed. Chapter V — The Machine of Discipline — is open.',
+  c4r: 'Chapter IV reflection is inscribed. Finish the rehearsal to claim the paradox seal.',
+  c3: 'Chapters I–III are inscribed. Chapter IV — The Paradox Masters — is open.',
+  c3r: 'Chapter III reflection is inscribed. Finish the rehearsal to claim the classical seal.',
+  c2: 'Chapters I and II are inscribed in your save. Resume reopens the chronicle.',
+  c1: 'Chapter I is inscribed in your save. Resume opens your chapter ledger.',
+} as const

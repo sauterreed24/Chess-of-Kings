@@ -42,6 +42,7 @@ import {
   RIBBON_LABELS,
   STORAGE_FAILURE_MESSAGE,
   CAMPAIGN_FINISHED_COPY,
+  MVP_FLAG_COPY,
 } from '../data/strings'
 import { syncTitleActionGroups } from './titleActions'
 import { createMountPlayState, type MountDomRefs, type MountRuntime } from './mountContext'
@@ -496,39 +497,24 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function syncMvpFlag() {
-    mvpFlag.textContent = flow.chapter9Complete
-      ? 'Chapters I–IX are inscribed. Daily Calculus and the Duel Archive remain open.'
-      : flow.chapter9ReflectionComplete
-        ? 'Chapter IX reflection is inscribed. Finish the rehearsal to claim the last seal.'
-        : flow.chapter8Complete
-          ? 'Chapters I–VIII are inscribed. Chapter IX — The Apotheosis Engine — is open.'
-          : flow.chapter8ReflectionComplete
-        ? 'Chapter VIII reflection is inscribed. Finish the rehearsal to claim the stratarchic seal.'
-        : flow.chapter7Complete
-          ? 'Chapters I–VII are inscribed. Chapter VIII — The Alexandrine Board — is open.'
-          : flow.chapter7ReflectionComplete
-        ? 'Chapter VII reflection is inscribed. Finish the rehearsal to claim the synthesis seal.'
-        : flow.chapter6Complete
-          ? 'Chapters I–VI are inscribed. Chapter VII — The Human Synthesis — is open.'
-          : flow.chapter6ReflectionComplete
-        ? 'Chapter VI reflection is inscribed. Finish the rehearsal to claim the ledger seal.'
-        : flow.chapter5Complete
-          ? 'Chapters I–V are inscribed. Chapter VI — The Silicon Threshold — is open.'
-          : flow.chapter5ReflectionComplete
-            ? 'Chapter V reflection is inscribed. Finish the rehearsal to claim the discipline seal.'
-            : flow.chapter4Complete
-              ? 'Chapters I–IV are inscribed. Chapter V — The Machine of Discipline — is open.'
-              : flow.chapter4ReflectionComplete
-                ? 'Chapter IV reflection is inscribed. Finish the rehearsal to claim the paradox seal.'
-                : flow.chapter3Complete
-                  ? 'Chapters I–III are inscribed. Chapter IV — The Paradox Masters — is open.'
-                  : flow.chapter3ReflectionComplete
-                    ? 'Chapter III reflection is inscribed. Finish the rehearsal to claim the classical seal.'
-                    : flow.chapter2Complete
-                      ? 'Chapters I and II are inscribed in your save. Resume reopens the chronicle.'
-                      : flow.chapter1Complete
-                        ? 'Chapter I is inscribed in your save. Resume opens your chapter ledger.'
-                        : ''
+    const M = MVP_FLAG_COPY
+    mvpFlag.textContent = flow.chapter9Complete ? M.c9
+      : flow.chapter9ReflectionComplete ? M.c9r
+      : flow.chapter8Complete ? M.c8
+      : flow.chapter8ReflectionComplete ? M.c8r
+      : flow.chapter7Complete ? M.c7
+      : flow.chapter7ReflectionComplete ? M.c7r
+      : flow.chapter6Complete ? M.c6
+      : flow.chapter6ReflectionComplete ? M.c6r
+      : flow.chapter5Complete ? M.c5
+      : flow.chapter5ReflectionComplete ? M.c5r
+      : flow.chapter4Complete ? M.c4
+      : flow.chapter4ReflectionComplete ? M.c4r
+      : flow.chapter3Complete ? M.c3
+      : flow.chapter3ReflectionComplete ? M.c3r
+      : flow.chapter2Complete ? M.c2
+      : flow.chapter1Complete ? M.c1
+      : ''
   }
 
   function syncTitleRating() {

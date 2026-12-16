@@ -1,7 +1,7 @@
 import type { ChessUiPayload } from '../gameFlow'
 import type { GameFlow } from '../gameFlow'
 import type { RewardBundle } from '../../types'
-import { ANNOUNCE_TEMPLATES } from '../../data/strings'
+import { ANNOUNCE_TEMPLATES, VERDICT_SHEET_COPY } from '../../data/strings'
 import { escapeHtml } from '../htmlEscape'
 import {
   dynamicTrainingTitle,
@@ -117,14 +117,14 @@ export function buildRewardOverlayHtml(
   /* Rematch relief, said openly: the next try's step, or the step a win came at. */
   const relief = flow.reliefVerdictLine?.() ?? null
   const heroCopy = bundles.length
-    ? 'New files, the hinge of the match, and the next seal.'
+    ? VERDICT_SHEET_COPY.rewards
     : isLossOrDraw
-      ? 'The court records the verdict, your rating movement, and the next training focus.'
-      : 'The court records the hinge of the match and the next seal.'
+      ? VERDICT_SHEET_COPY.lossOrDraw
+      : VERDICT_SHEET_COPY.win
   const hist = flow.getMatchHistory()
   const deltaLines = last
     ? performanceDeltaLines(hist, last).map((line) => `<li>${escapeHtml(line)}</li>`).join('')
-    : '<li>Play one more rated simulation to reveal your risk, tempo, and finish pattern.</li>'
+    : `<li>${VERDICT_SHEET_COPY.firstRated}</li>`
   const trainingTitle = dynamicTrainingTitle(last?.timestamp ?? Date.now())
   const cards = html
     .split('</div>')
