@@ -40,11 +40,11 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 
 | # | Check (kind) | Target | Session start tune / holdout | Now tune / holdout |
 |---|---|---|---|---|
-| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness). 2 series = noisy; 6-series club run is the reference | 0 | 1 / 0 (Kallistos) | 1 / 0 (same Kallistos games). 6-series club: 1 (Helia), 100/132 series cleared; trial `third-try-relief` 0, 125/132 |
+| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness). 2 series = noisy; 6-series club run is the reference | 0 | 1 / 0 (Kallistos) | **0 / 0** with third-try relief on by default (`s8-default-*`; was 1 / 0, Kallistos). 6-series club: 100 → 125/132 series cleared, walls 1 (Helia) → 0 |
 | C2 | Skill gap: skilled − novice first-try score (skill matters) | ≥ 0.50 | 0.84 / 0.72 | 0.84 / 0.74 |
 | C3 | Ramp: Spearman(order, first-try difficulty) (pacing) | ≥ 0.50 | 0.21 / 0.50 | 0.21 / 0.51 ✗ (tune) |
-| C4 | Comebacks: decisive club/skilled games won from ≥1.5 pawns down (tension) | 0.20–0.50 | 0.27 / 0.21 | 0.27 / 0.21 |
-| C5 | Unfinished: no result in 300 plies | 0 | 0 / 8 | **0 / 1** (Soren × novice: K+B+P v K, bot never pushes the pawn) |
+| C4 | Comebacks: decisive club/skilled games won from ≥1.5 pawns down (tension) | 0.20–0.50 | 0.27 / 0.21 | 0.20 / 0.19 (third-try relief; within ±0.06 noise, holdout just under the band — watch) |
+| C5 | Unfinished: no result in 300 plies | 0 | 0 / 8 | **0 / 0** (Soren × novice's K+B+P v K game no longer comes up with relief III on the third try; the bot limit remains) |
 | C6 | Puzzles: clear rate skilled / club / novice | 1.00 / ≥0.80 | 1/1/1 | 1/1/1 (guard) |
 | C7 | Pacing: words to first rival; club match plies p50 | p50 40–140 | 1419 w; 78 | 1419 w; 78 |
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
@@ -56,7 +56,7 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122 (deep judge: 1 of 13 / 1 of 21 sampled already lost, 0 / 2 cost ≥ 1 pawn) |
 | C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390) | 0 px | 62 px | **0 / 0 / 0 px** |
 
-Session 8 (Pass 157) start = `s7-final-*`, now = `s8-final-*` (C10–C14 unchanged from session 7).
+Session 8 (Pass 157) start = `s7-final-*`, now = `s8-default-*` (third-try relief on; `s8-final-*` = same code with it off). C10–C14 within noise of session 7.
 Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
 Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as listed above.
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
@@ -212,6 +212,9 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   also found an older bug, fixed: the UI used chess.js `isGameOver()` (50-move rule), so a live match
   past 100 quiet plies read "Proof sealed" with a dead Hint.
 - Full eval: tune identical on every check; holdout unfinished 8 → 1, skill gap 0.72 → 0.74.
+- Owner verdict: third-try relief ON by default (trial id retired). Full eval with it on
+  (`s8-final-*` → `s8-default-*`): walls 1 → 0 / 0 → 0; unfinished 0 / 1 → 0 / 0; skill gap and ramp
+  unchanged; comebacks 0.24 → 0.20 / 0.21 → 0.19 (noise ±0.06; holdout now just under the 0.20 band).
   Bundle: index JS 101,335 of 101,376 B — 41 B headroom; the next main-chunk change needs a move.
 - Process: (1) replay counts doubled because `s7-baseline-tune` and `s7-final-tune` hold the same
   games; a mid-session number was wrong (4 lost wins, really 3). (2) My first dead-draw rule ignored

@@ -112,6 +112,20 @@ unfinished); Voss × novice — win by resignation at ply 259 (was unfinished). 
 fails tune series 0 and 1, which is the sampling issue in section 3, not a change. `quality:gate`
 passes (1,179 tests); index JS 101,335 B of the 101,376 B budget (41 B headroom).
 
+## Full evaluation with third-try relief on (`s8-final-*` → `s8-default-*`)
+
+| Check | Tune | Holdout |
+|---|---|---|
+| C1 walls | **1 → 0** | 0 → 0 |
+| C2 skill gap | 0.84 → 0.84 | 0.74 → 0.74 |
+| C3 ramp | 0.21 → 0.21 | 0.51 → 0.51 |
+| C4 comebacks | 0.24 → 0.20 | 0.21 → 0.19 |
+| C5 unfinished | 0 → 0 | **1 → 0** |
+| C10 recap / C11 ledger / C12 slip | within noise (different third-try games) | within noise |
+
+Comebacks fell a little (fewer long third-try fights); holdout sits just under the 0.20 band, inside
+the ±0.06 noise. Worth watching, not acting on alone.
+
 ## Independent review
 
 A fresh agent reviewed the commits from code alone (with sabotage runs). Resignation: no defects (120
