@@ -97,9 +97,9 @@ describe('rematch relief in the campaign', () => {
     expect(persona()).not.toMatch(/rematch relief/)
   })
 
-  it('two straight losses surface relief II in the court dossier', () => {
+  it('two straight losses: the third try plays at relief III, said in the court dossier', () => {
     const { persona } = flowAt('c1-match-edred', ['loss', 'loss'])
-    expect(persona()).toMatch(/\(rematch relief II: calculates shallower\)$/)
+    expect(persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
   })
 
   it('a rival already on the depth floor is labelled honestly', () => {
@@ -117,26 +117,21 @@ describe('rematch relief in the campaign', () => {
     expect(searched.length).toBe(before)
   })
 
-  it('trial third-try-relief: the third try plays at step III; tries one and two are unchanged', () => {
-    expect(flowAt('c1-match-edred', [], ['third-try-relief']).persona()).not.toMatch(/relief/)
-    expect(flowAt('c1-match-edred', ['loss'], ['third-try-relief']).persona()).toMatch(
-      /\(rematch relief I: calculates shallower\)$/,
-    )
-    expect(flowAt('c1-match-edred', ['loss', 'loss'], ['third-try-relief']).persona()).toMatch(
-      /\(third-try relief \(trial\) III: calculates shallower\)$/,
-    )
-    /* From the fourth try plain relief is at III anyway: the trial claims nothing. */
-    expect(flowAt('c1-match-edred', ['loss', 'loss', 'loss'], ['third-try-relief']).persona()).toMatch(
+  it('third-try relief: tries one and two are unchanged, the third and later play at step III', () => {
+    expect(flowAt('c1-match-edred', []).persona()).not.toMatch(/relief/)
+    expect(flowAt('c1-match-edred', ['loss']).persona()).toMatch(/\(rematch relief I: calculates shallower\)$/)
+    expect(flowAt('c1-match-edred', ['loss', 'loss']).persona()).toMatch(/\(rematch relief III: calculates shallower\)$/)
+    expect(flowAt('c1-match-edred', ['loss', 'loss', 'loss']).persona()).toMatch(
       /\(rematch relief III: calculates shallower\)$/,
     )
-    expect(flowAt('c1-match-edred', ['loss', 'loss', 'win'], ['third-try-relief']).persona()).not.toMatch(/relief/)
+    expect(flowAt('c1-match-edred', ['loss', 'loss', 'win']).persona()).not.toMatch(/relief/)
   })
 
   it('trial full-strength: a relief win offers a full-strength rematch that never blocks Advance', () => {
     const { flow, history, persona } = flowAt('c1-match-edred', ['loss', 'loss'], ['full-strength'])
-    expect(persona()).toMatch(/rematch relief II/)
-    flow.chess.load('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1') /* the rival is mated: a win at relief II */
-    expect(flow.fullStrengthOffer()).toEqual({ rival: 'Edred', step: 2, early: false })
+    expect(persona()).toMatch(/rematch relief III/) /* the third try */
+    flow.chess.load('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1') /* the rival is mated: a win at relief III */
+    expect(flow.fullStrengthOffer()).toEqual({ rival: 'Edred', step: 3, early: false })
     expect(flow.fullStrengthSeal()).toBeNull()
     history.push(entry('c1-match-edred', 'win', 9)) /* recorded as the game does */
 
@@ -163,16 +158,6 @@ describe('rematch relief in the campaign', () => {
     const f = flow as unknown as { mode: string }
     f.mode = 'duel' /* a duel started from the archive while this scene is current */
     expect(flow.canAdvance()).toBe(false)
-  })
-
-  it('with third-try-relief on too, the full-strength rematch still plays as authored', () => {
-    const { flow, history, persona } = flowAt('c1-match-edred', ['loss', 'loss'], ['full-strength', 'third-try-relief'])
-    expect(persona()).toMatch(/third-try relief \(trial\) III/)
-    flow.chess.load('7k/6Q1/6K1/8/8/8/8/8 b - - 0 1')
-    expect(flow.fullStrengthOffer()?.step).toBe(3)
-    history.push(entry('c1-match-edred', 'win', 9))
-    expect(flow.rematchAtFullStrength()).toBe(true)
-    expect(persona()).not.toMatch(/relief/)
   })
 
   it('with early-relief on too, the full-strength rematch still plays as authored', () => {
@@ -217,7 +202,7 @@ describe('rematch relief in the campaign', () => {
       expect(flow.chess.history().length).toBeLessThan(plies)
       expect(persona()).toMatch(/rematch relief I:/)
       flow.resetChessScene()
-      expect(persona()).toMatch(/rematch relief II:/)
+      expect(persona()).toMatch(/rematch relief III:/)
     } finally {
       vi.useRealTimers()
     }
@@ -247,7 +232,7 @@ describe('rematch relief in the campaign', () => {
       expect(again.flow.chess.fen()).toBe(snap!.fen)
       expect(again.persona()).toMatch(/rematch relief I:/)
       again.flow.resetChessScene()
-      expect(again.persona()).toMatch(/rematch relief II:/)
+      expect(again.persona()).toMatch(/rematch relief III:/)
     } finally {
       vi.useRealTimers()
     }

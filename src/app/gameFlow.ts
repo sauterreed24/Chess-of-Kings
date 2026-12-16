@@ -1405,23 +1405,19 @@ export class GameFlow {
     return reliefLossStreak(this.matchHistory.filter((h) => h.opponentId === matchId).map((h) => h.outcome))
   }
 
-  /** The streak the rival plays at. Trial `early-relief` adds one here, at
-      read time only, so the snapshot keeps the real loss streak. Trial
-      `third-try-relief` plays the third try (after two losses) at step III,
-      which plain relief reaches only on the fourth. */
+  /** The streak the rival plays at. The third try (after two straight
+      losses) plays at step III, not II: one step short of a wall, the relief
+      a player needs most (Pass 157; tries one and two are unchanged). Trial
+      `early-relief` adds one here, at read time only, so the snapshot keeps
+      the real loss streak. */
   private effectiveReliefStreak(): number {
     if (this.boardAtFullStrength) return 0
-    if (this.thirdTryReliefActive()) return 3
+    if (this.matchReliefStreak === 2) return 3
     return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
-  }
-
-  private thirdTryReliefActive(): boolean {
-    return this.trials.has('third-try-relief') && this.matchReliefStreak === 2
   }
 
   /** Dossier label when a trial sets the relief step (null: plain rematch relief). */
   private reliefTrialLabel(): string | undefined {
-    if (this.thirdTryReliefActive()) return 'third-try relief (trial)'
     return this.trials.has('early-relief') ? 'early relief (trial)' : undefined
   }
 
