@@ -13,6 +13,7 @@
  * returned them (not the eval bar's ±12-pawn display clamp).
  */
 import type { MoveQuality } from './gameFlow'
+import { MATE, MATE_BOUND } from '../chess/engine'
 
 export interface MoveGradeInput {
   /** Engine eval of the position before the move, mover's perspective. */
@@ -48,6 +49,16 @@ const BRILLIANT_CEILING_CP = 500
    keeps the bar's cap: converting a won game is not nitpicked. */
 const GRADE_FLOOR_CP = -3000
 const GRADE_CAP_CP = 1200
+/* Once lost, the 3-ply probe is at its noisiest (deep re-search, s9 review):
+   a '?'/'??' there needs confirmation, else it is capped at '?!'. Confirmed:
+   the move allows mate next move, or — while the probe still reads a material
+   score — it hangs material (findHangingPiece's floor), drops >= 1.2 pawns, or
+   the position is not yet deeply lost (above -8, where small drops still
+   hold up). A longer mate the probe first finds after the move was usually
+   forced already, just past its horizon before it. */
+const LOST_CONFIRM_DROP_CP = 120
+const LOST_CONFIRM_HANG_CP = 160
+const LOST_DEEP_CP = -800
 
 export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality> {
   const before = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povBefore))
@@ -64,6 +75,15 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
      move is an inaccuracy, not a demoralizing "blunder". */
   if ((quality === 'mistake' || quality === 'blunder') && after >= WINNING_MERCY_CP) {
     quality = 'inaccuracy'
+  }
+
+  if ((quality === 'mistake' || quality === 'blunder') && before <= -BRILLIANT_CEILING_CP) {
+    const mateNext = input.povAfter <= 1 - MATE
+    const scoredAfter = input.povAfter >= -MATE_BOUND
+    const held = before > LOST_DEEP_CP || input.offeredGain >= LOST_CONFIRM_HANG_CP || loss >= LOST_CONFIRM_DROP_CP
+    if (!mateNext && !(scoredAfter && held)) {
+      quality = 'inaccuracy'
+    }
   }
 
   /* Once the game is lost, "lost nothing more" is not praise: no '!' (a shallow

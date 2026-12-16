@@ -43,10 +43,28 @@ describe('gradeMoveByEval', () => {
     /* The bar shows both as -12.0; the probe sees the knight go. */
     expect(gradeMoveByEval({ povBefore: -1500, povAfter: -1830, offeredGain: 0 })).toBe('blunder')
     expect(gradeMoveByEval({ povBefore: -1400, povAfter: -1550, offeredGain: 0 })).toBe('mistake')
-    /* Walking into mate from a lost position. */
-    expect(gradeMoveByEval({ povBefore: -1500, povAfter: -29997, offeredGain: 0 })).toBe('blunder')
+    /* Walking into mate on the next move from a lost position. */
+    expect(gradeMoveByEval({ povBefore: -1500, povAfter: -29999, offeredGain: 0 })).toBe('blunder')
     /* The winning side keeps the bar's cap: no nitpicking a won conversion. */
     expect(gradeMoveByEval({ povBefore: 29990, povAfter: 1500, offeredGain: 0 })).toBe('good')
+  })
+
+  it("in a lost position '?'/'??' needs confirmation, else '?!' (deep check: the probe is noisy there)", () => {
+    /* A small drop with nothing hung is within the probe's noise once lost. */
+    expect(gradeMoveByEval({ povBefore: -1400, povAfter: -1500, offeredGain: 0 })).toBe('inaccuracy')
+    expect(gradeMoveByEval({ povBefore: -900, povAfter: -1000, offeredGain: 0 })).toBe('inaccuracy')
+    /* Between -5 and -8 a small drop still holds up (deep check). */
+    expect(gradeMoveByEval({ povBefore: -600, povAfter: -700, offeredGain: 0 })).toBe('mistake')
+    /* Confirmed by a hung piece, or by a drop of 1.2 pawns or more. */
+    expect(gradeMoveByEval({ povBefore: -1400, povAfter: -1500, offeredGain: 320 })).toBe('mistake')
+    expect(gradeMoveByEval({ povBefore: -1400, povAfter: -1530, offeredGain: 0 })).toBe('mistake')
+    expect(gradeMoveByEval({ povBefore: -1400, povAfter: -1700, offeredGain: 0 })).toBe('blunder')
+    /* A mate the 3-ply probe first sees after the move was usually forced already. */
+    expect(gradeMoveByEval({ povBefore: -1500, povAfter: -29997, offeredGain: 0 })).toBe('inaccuracy')
+    expect(gradeMoveByEval({ povBefore: -1500, povAfter: -29995, offeredGain: 320 })).toBe('inaccuracy')
+    /* Not lost: the ordinary bands apply unchanged. */
+    expect(gradeMoveByEval({ povBefore: -300, povAfter: -400, offeredGain: 0 })).toBe('mistake')
+    expect(gradeMoveByEval({ povBefore: -300, povAfter: -29997, offeredGain: 0 })).toBe('blunder')
   })
 
   it('a forced escape from check is never brilliant (review: fork with check)', () => {
