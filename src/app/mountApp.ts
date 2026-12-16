@@ -414,6 +414,7 @@ export function mountApp(app: HTMLDivElement) {
       showRewardBundles,
       maybeShowPendingChapterPrompt,
       revealBoardScene,
+      sheetBlocked: () => confirmDialogCtl.isOpen() || rewardOverlayCtl.isOpen(),
     })
   }
 

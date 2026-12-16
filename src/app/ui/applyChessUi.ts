@@ -15,6 +15,8 @@ export type ApplyChessUiCallbacks = {
   showRewardBundles: (bundles: RewardBundle[]) => void
   maybeShowPendingChapterPrompt: () => void
   revealBoardScene: () => void
+  /** Another dialog has the floor (a leave-board confirm, the keyboard help). */
+  sheetBlocked?: () => boolean
 }
 
 /**
@@ -413,9 +415,9 @@ export function applyChessUi(
   if (sheet) {
     /* Let the final move land and sit a beat before the sheet covers the
        board (playtest: it opened mid-flight, under the flying piece). Under
-       reduced motion nothing flies, so it opens at once. Reset, Undo,
-       Advance or leaving the board (not closing the keyboard help) drops a
-       waiting sheet. */
+       reduced motion nothing flies, so it opens at once. A changed position
+       (Reset, Undo) or leaving the board drops a waiting sheet; another open
+       dialog defers it, so the two never stack or fight over focus. */
     const wait = landedBeatMs(flowRef?.board)
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
@@ -424,10 +426,13 @@ export function applyChessUi(
     } else {
       const key = play.recapShownForKey
       const bundles = sheet
-      play.sheetTimer = window.setTimeout(() => {
+      const open = () => {
         play.sheetTimer = 0
-        if (play.recapShownForKey === key && getFlow()?.chess.fen() === p.fen) callbacks.showRewardBundles(bundles)
-      }, wait)
+        if (play.recapShownForKey !== key || getFlow()?.chess.fen() !== p.fen) return
+        if (callbacks.sheetBlocked?.()) play.sheetTimer = window.setTimeout(open, 150)
+        else callbacks.showRewardBundles(bundles)
+      }
+      play.sheetTimer = window.setTimeout(open, wait)
     }
   }
 

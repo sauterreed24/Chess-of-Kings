@@ -137,6 +137,26 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(sheetOpen()).toBe(false)
   })
 
+  it('does not stack the sheet with a leave-board confirm opened during the beat; Stay then shows it', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    const confirm = app.querySelector<HTMLElement>('#confirm-overlay')!
+    expect(confirm.classList.contains('hidden')).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    /* The confirm keeps the floor and the focus; the sheet waits behind it. */
+    expect(confirm.classList.contains('hidden')).toBe(false)
+    expect(sheetOpen()).toBe(false)
+    expect(confirm.contains(document.activeElement)).toBe(true)
+    app.querySelector<HTMLButtonElement>('#btn-confirm-cancel')!.click()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(confirm.classList.contains('hidden')).toBe(true)
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
+    expect(overlay.textContent).toContain('Victory over Amara')
+    expect(overlay.contains(document.activeElement)).toBe(true)
+  })
+
   it('keeps the waiting sheet when the keyboard help opens and closes during the beat', async () => {
     const { overlay, sheetOpen, mate } = bootAtMate()
     await mate()
