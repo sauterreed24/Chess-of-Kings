@@ -171,4 +171,19 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(overlay.textContent).toContain('Victory over Amara')
   })
 
+  it('an Advance press during the beat opens the recap at once instead of skipping it', async () => {
+    const { app, overlay, sheetOpen, mate } = bootAtMate()
+    await mate()
+    await vi.advanceTimersByTimeAsync(300)
+    const next = app.querySelector<HTMLButtonElement>('#btn-next')!
+    const progress = app.querySelector<HTMLElement>('#scene-progress')!.textContent
+    expect(next.disabled).toBe(false)
+    next.click()
+    expect(sheetOpen()).toBe(true)
+    expect(overlay.textContent).toContain('Victory over Amara')
+    expect(app.querySelector<HTMLElement>('#scene-progress')!.textContent).toBe(progress)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
+  })
+
 })

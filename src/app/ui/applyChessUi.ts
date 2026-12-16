@@ -421,17 +421,28 @@ export function applyChessUi(
     const wait = landedBeatMs(flowRef?.board)
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
+    play.pendingSheet = null
     if (!wait) {
       callbacks.showRewardBundles(sheet)
     } else {
       const key = play.recapShownForKey
       const bundles = sheet
-      const open = () => {
+      const open = (): boolean => {
+        window.clearTimeout(play.sheetTimer)
         play.sheetTimer = 0
-        if (play.recapShownForKey !== key || getFlow()?.chess.fen() !== p.fen) return
-        if (callbacks.sheetBlocked?.()) play.sheetTimer = window.setTimeout(open, 150)
-        else callbacks.showRewardBundles(bundles)
+        if (play.recapShownForKey !== key || getFlow()?.chess.fen() !== p.fen) {
+          play.pendingSheet = null
+          return false
+        }
+        if (callbacks.sheetBlocked?.()) {
+          play.sheetTimer = window.setTimeout(open, 150)
+          return true
+        }
+        play.pendingSheet = null
+        callbacks.showRewardBundles(bundles)
+        return true
       }
+      play.pendingSheet = open
       play.sheetTimer = window.setTimeout(open, wait)
     }
   }

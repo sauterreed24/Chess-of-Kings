@@ -218,6 +218,7 @@ export function mountApp(app: HTMLDivElement) {
   const cancelPendingSheet = () => {
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
+    play.pendingSheet = null
   }
   const leaveBoardOverlays = () => {
     cancelPendingSheet()
@@ -1292,6 +1293,8 @@ export function mountApp(app: HTMLDivElement) {
     const now = performance.now()
     if (!flow.canAdvance() || now - advanceAt < 400) return
     advanceAt = now
+    /* The recap is owed: Advance during the landing beat opens it now, never skips it. */
+    if (play.pendingSheet?.()) return
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
