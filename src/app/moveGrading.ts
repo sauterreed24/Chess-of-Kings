@@ -9,7 +9,8 @@
  *  - a sound sacrifice — material offered while the engine still
  *    approves — finally earns 'brilliant' instead of 'blunder'.
  *
- * All scores are centipawns from the mover's perspective.
+ * All scores are centipawns from the mover's perspective, as the probe
+ * returned them (not the eval bar's ±12-pawn display clamp).
  */
 import type { MoveQuality } from './gameFlow'
 
@@ -39,11 +40,19 @@ export interface MoveGradeInput {
 const WINNING_MERCY_CP = 350
 /** Material offer large enough to read as a real sacrifice. */
 const SACRIFICE_GAIN_CP = 150
-/** No 'brilliant' once the game is already decided. */
+/** No 'brilliant' once the game is already decided; no '!' at all once lost. */
 const BRILLIANT_CEILING_CP = 500
+/* Grading range. The losing side is graded down to a floor below any material
+   count (mate-bound scores land there), so a piece hung at -15 still shows as
+   lost material instead of 0 under the bar's ±1200 clamp. The winning side
+   keeps the bar's cap: converting a won game is not nitpicked. */
+const GRADE_FLOOR_CP = -3000
+const GRADE_CAP_CP = 1200
 
 export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality> {
-  const loss = Math.max(0, input.povBefore - input.povAfter)
+  const before = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povBefore))
+  const after = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povAfter))
+  const loss = Math.max(0, before - after)
   let quality: NonNullable<MoveQuality>
   if (loss <= 10) quality = 'good'
   else if (loss <= 40) quality = 'ok'
@@ -53,8 +62,14 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
 
   /* Mercy rule: when the position stays completely winning, a sloppy
      move is an inaccuracy, not a demoralizing "blunder". */
-  if ((quality === 'mistake' || quality === 'blunder') && input.povAfter >= WINNING_MERCY_CP) {
+  if ((quality === 'mistake' || quality === 'blunder') && after >= WINNING_MERCY_CP) {
     quality = 'inaccuracy'
+  }
+
+  /* Once the game is lost, "lost nothing more" is not praise: no '!' (a shallow
+     probe that has given up sees every king walk as equal — playtest NP1/RP3). */
+  if (quality === 'good' && (before <= -BRILLIANT_CEILING_CP || after <= -BRILLIANT_CEILING_CP)) {
+    return 'ok'
   }
 
   /* Sound sacrifice: near-best by the engine while offering real
@@ -67,9 +82,7 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
     quality === 'good' &&
     !input.inCheckBefore &&
     input.offeredGain - (input.offeredBefore ?? 0) >= SACRIFICE_GAIN_CP &&
-    input.povBefore < BRILLIANT_CEILING_CP &&
-    input.povBefore > -BRILLIANT_CEILING_CP &&
-    input.povAfter > -BRILLIANT_CEILING_CP
+    before < BRILLIANT_CEILING_CP
   ) {
     quality = 'brilliant'
   }

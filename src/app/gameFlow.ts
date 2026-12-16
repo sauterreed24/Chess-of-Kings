@@ -1085,20 +1085,28 @@ export class GameFlow {
    */
   private evalUiFen = ''
   private evalUiScore = 0
+  /** The same probe before the display clamp (mate-bound included): move grading reads it. */
+  private evalUiRaw = 0
 
   private evalScoreForUi(fen: string): number {
     if (fen === this.evalUiFen) return this.evalUiScore
     let score: number
     try {
       const result = searchFen(fen, { maxDepth: 3, maxTimeMs: 12, maxNodes: 9000 })
-      const whitePov = this.chess.turn() === 'w' ? result.score : -result.score
-      score = Math.max(-1200, Math.min(1200, whitePov))
+      this.evalUiRaw = this.chess.turn() === 'w' ? result.score : -result.score
+      score = Math.max(-1200, Math.min(1200, this.evalUiRaw))
     } catch {
-      score = materialAndPst(this.chess, 'w')
+      score = this.evalUiRaw = materialAndPst(this.chess, 'w')
     }
     this.evalUiFen = fen
     this.evalUiScore = score
     return score
+  }
+
+  /** Unclamped probe score for grading (shares the eval bar's memo). */
+  private evalScoreForGrading(fen: string): number {
+    this.evalScoreForUi(fen)
+    return this.evalUiRaw
   }
 
   dismissSessionRecoveredNotice() {
@@ -2231,7 +2239,7 @@ export class GameFlow {
     /* Engine eval before the move (White-positive, memoized — normally a
        cache hit from the last UI emit). */
     const gradedMode = this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'duel'
-    const whiteEvalBefore = gradedMode ? this.evalScoreForUi(this.chess.fen()) : 0
+    const whiteEvalBefore = gradedMode ? this.evalScoreForGrading(this.chess.fen()) : 0
     /* What already hung before the move, and whether the mover was in check:
        only material the move itself offers can make it a sacrifice. */
     const hungBefore = gradedMode ? hangingBeforeMove(this.chess.fen()) : null
@@ -2269,8 +2277,8 @@ export class GameFlow {
        reply, so captures into recaptures grade as losses and sound
        sacrifices stop grading as blunders. The "after" probe doubles as
        the eval-bar value on the next emit. */
-    const whiteEvalAfter = this.evalScoreForUi(this.chess.fen())
-    this.evalTrace.push(whiteEvalAfter)
+    this.evalTrace.push(this.evalScoreForUi(this.chess.fen()))
+    const whiteEvalAfter = this.evalUiRaw
     const threat = findHangingPiece(this.chess, piece.color)
     let playerQuality: MoveQuality = null
     if (gradedMode) {
