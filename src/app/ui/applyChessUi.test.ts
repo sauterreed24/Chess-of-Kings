@@ -456,6 +456,8 @@ describe('applyChessUi', () => {
         chess,
         getSelectedPieceSkin: () => 'classic-royal',
         consumePendingRewards: vi.fn(() => rewards.splice(0)),
+        /* GameFlow always carries its (possibly empty) playtest trial set. */
+        trials: new Set<string>(),
       }
       const announcer = { say: vi.fn(), clear: vi.fn() }
       const play = createMountPlayState()
