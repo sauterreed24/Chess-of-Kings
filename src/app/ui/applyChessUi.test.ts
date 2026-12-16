@@ -554,10 +554,10 @@ describe('applyChessUi', () => {
       expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
     })
 
-    it('drops a waiting sheet when the board is reset before it opens (no stale sheet)', () => {
+    it('drops a waiting recap when the board is reset before it opens (no stale sheet)', () => {
       vi.useFakeTimers()
-      const { rt, cbs, p, flow } = rig(444)
-      applyChessUi(p, rt, cbs)
+      const { rt, cbs, p, flow } = rig(444, [])
+      applyChessUi({ ...p, matchOutcome: 'loss' }, rt, cbs)
       /* Reset tapped: the position changes before the batched repaint lands. */
       flow.chess.reset()
       vi.advanceTimersByTime(2000)
@@ -565,6 +565,51 @@ describe('applyChessUi', () => {
       applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }, rt, cbs)
       vi.advanceTimersByTime(2000)
       expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+
+    it('a sheet kept off its timer opens once over its own board, with its rewards (defensive)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, play } = rig(444)
+      applyChessUi(p, rt, cbs)
+      /* A route that skipped the reveal (unload, say) stops the timer but keeps the sheet. */
+      window.clearTimeout(play.sheetTimer)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+      expect(play.pendingSheet!()).toBe(true)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toEqual([{ sourceId: 'ch1-amara', sourceLabel: 'Amara', rewards: [] }])
+      expect(play.pendingSheet).toBeNull()
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(2000)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+    })
+
+    it('a kept sheet never opens over a different game, then or on any later render (review: Amara over a duel)', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p, flow, play } = rig(444)
+      applyChessUi(p, rt, cbs)
+      window.clearTimeout(play.sheetTimer)
+      /* A fresh game takes the board. */
+      flow.chess.reset()
+      const fresh = { ...payload(flow.chess), calibration: undefined, sanLog: [], ledgerFp: 8 }
+      applyChessUi(fresh, rt, cbs)
+      expect(play.pendingSheet?.() ?? false).toBe(false)
+      expect(play.pendingSheet).toBeNull()
+      flow.chess.move('e4')
+      applyChessUi({ ...payload(flow.chess), calibration: undefined, sanLog: flow.chess.history(), ledgerFp: 9 }, rt, cbs)
+      vi.advanceTimersByTime(3000)
+      expect(cbs.showRewardBundles).not.toHaveBeenCalled()
+    })
+
+    it('a render while the sheet waits keeps its rewards and its beat', () => {
+      vi.useFakeTimers()
+      const { rt, cbs, p } = rig(444)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(500)
+      applyChessUi(p, rt, cbs)
+      vi.advanceTimersByTime(300)
+      expect(cbs.showRewardBundles).toHaveBeenCalledTimes(1)
+      expect(cbs.showRewardBundles.mock.calls[0]![0]).toHaveLength(1)
     })
   })
 

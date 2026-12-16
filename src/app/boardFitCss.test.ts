@@ -56,11 +56,26 @@ describe('compact board fit CSS', () => {
     expect(body).toMatch(/line-height:\s*1\.3/)
   })
 
-  it('landscape phones start the dossier level with the marble, so a relief note is not under the lab bar', () => {
+  it('landscape phones start the dossier level with the marble and pay for it inside the header, so Hint keeps its place (layout-1)', () => {
     const land = CSS.indexOf('@media (max-width: 960px) and (orientation: landscape)')
     expect(land).toBeGreaterThan(0)
-    expect(ruleBody('.screen-play--board-scene .instrument-header', land)).toMatch(/margin-top:\s*1\.2rem/)
-    expect(CSS.indexOf('.screen-play--board-scene .instrument-header {', land)).toBeLessThan(CSS.indexOf('\n  }\n', land))
+    const end = CSS.indexOf('\n  }\n', land)
+    const at = CSS.indexOf('.screen-play--board-scene .instrument-header {', land)
+    expect(at).toBeGreaterThan(land)
+    expect(at).toBeLessThan(end)
+    const rem = (body: string, prop: string) => Number(new RegExp(`${prop}:\\s*([\\d.]+)rem`).exec(body)?.[1] ?? NaN)
+    const base = ruleBody('.screen-play--board-scene .instrument-header')
+    const landscapeRule = ruleBody('.screen-play--board-scene .instrument-header', land)
+    /* The drop that clears the lab bar (C14's dossier check, every rival game)… */
+    const drop = rem(landscapeRule, 'margin-top')
+    expect(drop).toBeGreaterThan(0)
+    /* …is repaid inside the header (its three row gaps, margin and padding), so
+       Hint does not sink (measured 4px higher than before the drop at 667x375). */
+    const repaid =
+      (rem(base, 'gap') - rem(landscapeRule, 'gap')) * 3 +
+      (rem(base, 'margin-bottom') - rem(landscapeRule, 'margin-bottom')) +
+      (rem(base, 'padding-bottom') - rem(landscapeRule, 'padding-bottom'))
+    expect(repaid).toBeGreaterThanOrEqual(drop)
   })
 
   it('coach-up: the lifted tip is a fixed two-line box that keeps its space while hidden', () => {

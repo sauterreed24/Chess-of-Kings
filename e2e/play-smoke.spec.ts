@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 test('calibration board registers a pawn move from skip-ahead', async ({ page }) => {
   await page.goto('./')
@@ -114,6 +114,17 @@ async function advance(page: Page) {
   await page.locator('#btn-next').click()
   await expect.poll(sig, { message: 'Advance press changed nothing' }).not.toBe(before)
   await page.waitForTimeout(450)
+}
+
+/**
+ * One press on a verdict or chapter sheet button. The sheet ignores presses
+ * for 400 ms after it opens (the second half of a double tap must not close it
+ * unseen), so wait past that guard once the button shows, then press it.
+ */
+async function pressSheetButton(page: Page, button: Locator) {
+  await expect(button).toBeVisible({ timeout: 15_000 })
+  await page.waitForTimeout(450)
+  await button.click()
 }
 
 async function playIfLegal(
@@ -3552,8 +3563,8 @@ test('run-back and recovery stay tappable on the phone instrument', { timeout: 9
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/, { timeout: 15_000 })
   const close = page.locator('#btn-reward-close')
   const runBack = page.locator('#btn-run-back')
-  await expect(close).toBeVisible({ timeout: 15_000 })
-  await close.click()
+  await pressSheetButton(page, close)
+  await expect(close).toBeHidden()
   await expect(runBack).toBeVisible()
   expect(await runBack.evaluate((el) => getComputedStyle(el).minHeight)).toBe('44px')
   const runBox = await runBack.boundingBox()

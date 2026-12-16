@@ -42,12 +42,13 @@ import {
   RIBBON_LABELS,
   STORAGE_FAILURE_MESSAGE,
   CAMPAIGN_FINISHED_COPY,
+  MVP_FLAG_COPY,
 } from '../data/strings'
 import { syncTitleActionGroups } from './titleActions'
 import { createMountPlayState, type MountDomRefs, type MountRuntime } from './mountContext'
 import { applyChessUi as applyChessUiImpl, landedBeatMs } from './ui/applyChessUi'
 import { renderScene as renderSceneUi } from './ui/renderScene'
-import { showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
+import { openedJustNow, showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
 import { renderDuelUi as renderDuelUiUi } from './ui/renderDuelUi'
 import { COMPACT_MEDIA_QUERY, createMobileBoardFitController, revealBoardIn } from './mobileBoardFit'
 import {
@@ -212,16 +213,21 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
   const closeRewardOverlay = () => rewardOverlayCtl.close()
-  /* Only routes that leave the board (or change its position) drop a verdict
-     sheet still waiting for the final move to land; closing the keyboard
-     help over the board must not. */
+  /* The verdict sheet waits out a ~0.75 s landing beat. The beat can be
+     skipped, never lost: every input that would act on the board or leave
+     it opens the waiting sheet over this board at once and is consumed
+     (revealPendingSheet), as Advance does. A new scene drops it. */
   const cancelPendingSheet = () => {
     window.clearTimeout(play.sheetTimer)
     play.sheetTimer = 0
     play.pendingSheet = null
   }
+  /* Defensive only (unload, a route that skipped revealPendingSheet): the
+     waiting sheet is kept, not run. openLab offers it again, and it opens
+     only if the board still shows its own final position. */
   const leaveBoardOverlays = () => {
-    cancelPendingSheet()
+    window.clearTimeout(play.sheetTimer)
+    play.sheetTimer = 0
     closeRewardOverlay()
   }
   const openRewardOverlay = (
@@ -495,39 +501,24 @@ export function mountApp(app: HTMLDivElement) {
   }
 
   function syncMvpFlag() {
-    mvpFlag.textContent = flow.chapter9Complete
-      ? 'Chapters I–IX are inscribed. Daily Calculus and the Duel Archive remain open.'
-      : flow.chapter9ReflectionComplete
-        ? 'Chapter IX reflection is inscribed. Finish the rehearsal to claim the last seal.'
-        : flow.chapter8Complete
-          ? 'Chapters I–VIII are inscribed. Chapter IX — The Apotheosis Engine — is open.'
-          : flow.chapter8ReflectionComplete
-        ? 'Chapter VIII reflection is inscribed. Finish the rehearsal to claim the stratarchic seal.'
-        : flow.chapter7Complete
-          ? 'Chapters I–VII are inscribed. Chapter VIII — The Alexandrine Board — is open.'
-          : flow.chapter7ReflectionComplete
-        ? 'Chapter VII reflection is inscribed. Finish the rehearsal to claim the synthesis seal.'
-        : flow.chapter6Complete
-          ? 'Chapters I–VI are inscribed. Chapter VII — The Human Synthesis — is open.'
-          : flow.chapter6ReflectionComplete
-        ? 'Chapter VI reflection is inscribed. Finish the rehearsal to claim the ledger seal.'
-        : flow.chapter5Complete
-          ? 'Chapters I–V are inscribed. Chapter VI — The Silicon Threshold — is open.'
-          : flow.chapter5ReflectionComplete
-            ? 'Chapter V reflection is inscribed. Finish the rehearsal to claim the discipline seal.'
-            : flow.chapter4Complete
-              ? 'Chapters I–IV are inscribed. Chapter V — The Machine of Discipline — is open.'
-              : flow.chapter4ReflectionComplete
-                ? 'Chapter IV reflection is inscribed. Finish the rehearsal to claim the paradox seal.'
-                : flow.chapter3Complete
-                  ? 'Chapters I–III are inscribed. Chapter IV — The Paradox Masters — is open.'
-                  : flow.chapter3ReflectionComplete
-                    ? 'Chapter III reflection is inscribed. Finish the rehearsal to claim the classical seal.'
-                    : flow.chapter2Complete
-                      ? 'Chapters I and II are inscribed in your save. Resume reopens the chronicle.'
-                      : flow.chapter1Complete
-                        ? 'Chapter I is inscribed in your save. Resume opens your chapter ledger.'
-                        : ''
+    const M = MVP_FLAG_COPY
+    mvpFlag.textContent = flow.chapter9Complete ? M.c9
+      : flow.chapter9ReflectionComplete ? M.c9r
+      : flow.chapter8Complete ? M.c8
+      : flow.chapter8ReflectionComplete ? M.c8r
+      : flow.chapter7Complete ? M.c7
+      : flow.chapter7ReflectionComplete ? M.c7r
+      : flow.chapter6Complete ? M.c6
+      : flow.chapter6ReflectionComplete ? M.c6r
+      : flow.chapter5Complete ? M.c5
+      : flow.chapter5ReflectionComplete ? M.c5r
+      : flow.chapter4Complete ? M.c4
+      : flow.chapter4ReflectionComplete ? M.c4r
+      : flow.chapter3Complete ? M.c3
+      : flow.chapter3ReflectionComplete ? M.c3r
+      : flow.chapter2Complete ? M.c2
+      : flow.chapter1Complete ? M.c1
+      : ''
   }
 
   function syncTitleRating() {
@@ -592,6 +583,13 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
 
+  /** Opens a verdict sheet still waiting out the landing beat, over the board
+   *  it belongs to. True when the caller's input is spent on that (the sheet
+   *  opened, or waits for an open dialog to close). */
+  function revealPendingSheet(): boolean {
+    return play.pendingSheet?.() === true
+  }
+
   function openLab() {
     leaveBoardOverlays()
     flow.setLastScreen('play')
@@ -611,6 +609,9 @@ export function mountApp(app: HTMLDivElement) {
     syncTitleButtons()
     focusWithoutScroll(btnVestibule)
     mobileBoardFit.apply()
+    /* Defensive: a sheet kept by leaveBoardOverlays opens only over its own
+       final position; on any other board it drops itself. */
+    play.pendingSheet?.()
   }
 
   function closeLab() {
@@ -642,6 +643,7 @@ export function mountApp(app: HTMLDivElement) {
 
   function closeLabIfActive(dest: LabExitDest): boolean | Promise<boolean> {
     if (!labOverlay.classList.contains('lab-overlay--active')) return true
+    if (revealPendingSheet()) return false
     const ok = confirmLeaveLabIfNeeded(dest)
     if (ok === false) return false
     if (ok === true) {
@@ -649,7 +651,8 @@ export function mountApp(app: HTMLDivElement) {
       return true
     }
     return ok.then((confirmed) => {
-      if (!confirmed) return false
+      /* A verdict that landed while the confirm was open is shown first. */
+      if (!confirmed || revealPendingSheet()) return false
       closeLab()
       return true
     })
@@ -1043,10 +1046,7 @@ export function mountApp(app: HTMLDivElement) {
          ${body}
        </div>`,
       (root) => {
-        /* The primary button opens under the finger that tapped Advance: the
-           second half of a double tap must not close the sheet unseen (BI-2). */
-        const openedAt = performance.now()
-        const early = () => performance.now() - openedAt < 400
+        const early = openedJustNow()
         root.querySelector<HTMLButtonElement>('#btn-chapter-advance')?.addEventListener('click', () => {
           if (early()) return
           pendingChapterPrompt = null
@@ -1294,7 +1294,7 @@ export function mountApp(app: HTMLDivElement) {
     if (!flow.canAdvance() || now - advanceAt < 400) return
     advanceAt = now
     /* The recap is owed: Advance during the landing beat opens it now, never skips it. */
-    if (play.pendingSheet?.()) return
+    if (revealPendingSheet()) return
     if (currentSceneType === 'dialogue' && !dialogueRevealDone) {
       revealDialogueNow()
       return
@@ -1310,10 +1310,11 @@ export function mountApp(app: HTMLDivElement) {
     window.requestAnimationFrame(() => {
       const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
       /* Compact: size the marble first, then reveal the marble itself (not the
-         stage, whose captured rows outgrew landscape bands). Desktop keeps the
-         ledger in view. The rival dossier stays under the lab bar while the
-         board still fits: always on phones, and on desktop in a relief game,
-         so a rematch-relief handicap is seen (elsewhere Hint stays in view). */
+         stage, whose captured rows outgrew landscape bands). Desktop brings the
+         ledger's end to the fold (the Hint row sits just below it). The rival
+         dossier stays under the lab bar while the board still fits: always on
+         phones, and on desktop in a relief game, so a rematch-relief handicap
+         is seen (elsewhere the ledger-end reveal is kept as it was). */
       const relief = aiPersonaEl.classList.contains('ai-persona--relief')
       if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
@@ -1544,6 +1545,7 @@ export function mountApp(app: HTMLDivElement) {
   })
   btnNext.addEventListener('click', advanceOrReveal)
   btnSkipAhead.addEventListener('click', async () => {
+    if (revealPendingSheet()) return
     const target = Number(btnSkipAhead.dataset.target)
     if (!Number.isInteger(target)) return
     const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
@@ -1555,22 +1557,46 @@ export function mountApp(app: HTMLDivElement) {
     flow.jumpToScene(flow.chapterIndex, target)
     window.requestAnimationFrame(() => mobileBoardFit.apply())
   })
-  btnUndo.addEventListener('click', () => { cancelPendingSheet(); sfx.playEventSfx('undo'); flow.undo(); updateAdvance(flow) })
+  btnUndo.addEventListener('click', () => {
+    if (revealPendingSheet()) return
+    sfx.playEventSfx('undo')
+    flow.undo()
+    updateAdvance(flow)
+  })
   btnRunBack.addEventListener('click', () => {
+    if (revealPendingSheet()) return
     sfx.playEventSfx('advance')
     if (flow.retryCurrentBattle()) updateAdvance(flow)
   })
   btnReset.addEventListener('click', async () => {
+    /* A finished game never asks, so a Reset in the landing beat lands here at
+       once; a verdict that landed while the confirm was open is shown first too. */
     if (flow.resetNeedsConfirm() && !(await confirmDialogCtl.open(CONFIRM_COPY.resetBoard))) {
       btnReset.focus()
       return
     }
-    cancelPendingSheet()
+    if (revealPendingSheet()) return
     flow.resetChessScene()
     updateAdvance(flow)
     focusBoard() /* Reset hides on the empty board */
   })
-  btnHint.addEventListener('click', () => { sfx.playEventSfx('advance'); flow.requestHint() })
+  btnHint.addEventListener('click', () => {
+    if (revealPendingSheet()) return
+    sfx.playEventSfx('advance')
+    flow.requestHint()
+  })
+  /* A square tapped (or pressed) during the landing beat opens the waiting
+     verdict sheet; the board never sees that press. */
+  boardStage.addEventListener(
+    'click',
+    (e) => {
+      if (!(e.target instanceof Element) || !e.target.closest('[data-square]')) return
+      if (!revealPendingSheet()) return
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    true,
+  )
 
   let advanceTicker = 0
   const scheduleAdvanceTick = () => {

@@ -3893,8 +3893,10 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
     .screen-play--board-scene .board-stage { grid-area: 1 / 1 / span 9; }
     .screen-play--board-scene .board-brass { width: var(--mobile-board-max, 60vh); }
     /* The marble's top rides 16px under the lab bar with the captured row above
-       it out of view; start the dossier beside it so a relief note is seen. */
-    .screen-play--board-scene .instrument-header { margin-top: 1.2rem; }
+       it out of view; start the dossier beside it so it (and a relief note) is
+       seen, and pay for that drop inside the header so Hint and Take back keep
+       their place at the fold (review layout-1). */
+    .screen-play--board-scene .instrument-header { margin-top: 1.5rem; gap: 0.1rem; margin-bottom: 0.2rem; padding-bottom: 0.2rem; }
   }
   .chapter-title {
     font-size: clamp(1rem, 3.4vw, 1.25rem);
