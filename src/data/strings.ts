@@ -313,3 +313,35 @@ export const MENTOR_PREGAME = {
 
 export type StatusLabel = (typeof STATUS_LABELS)[keyof typeof STATUS_LABELS]
 export type AnnounceKey = keyof typeof ANNOUNCE_TEMPLATES
+
+/** Adaptive training plan lines (GameFlow.getAdaptiveTrainingPlan). */
+export const TRAINING_PLAN_COPY = {
+  calm: 'Run a calm opener: develop minor pieces before any pawn storm or queen excursion.',
+  queen: 'Training objective: no queen move before both knights are developed unless forced.',
+  flank: 'Training objective: secure d/e files first; delay a/h pawn pushes until castled.',
+  checks: 'Training objective: only check when it gains material, space, or a forced structural concession.',
+  rivalQueen: 'Rival counter-pattern: this opponent is preloaded to punish early queen routes.',
+  rivalFlank: 'Rival counter-pattern: this opponent targets overextended wing pawns.',
+  drill: 'Focus drill: coordinate rooks on open files and improve king safety timing.',
+} as const
+
+/** Rival-memory and rivalry-arc tags appended to the match lesson note (leading space included). */
+export const RIVAL_TAG_COPY = {
+  flank: ' This rival now preys on early wing pawn drift.',
+  queen: ' This rival is ready to punish early queen sorties.',
+  checks: ' This rival expects forcing-check sequences and counters them.',
+  audacious: ' Arc shift: this rival grows audacious after repeated victories.',
+  cautious: ' Arc shift: this rival becomes cautious, seeking counter-traps over direct clashes.',
+  balanced: ' Arc shift: this rivalry is balanced and tense.',
+} as const
+
+/** Tactical pulse lines after a player move (GameFlow.tacticalPulseFromMove). */
+export const TACTICAL_PULSE_COPY = {
+  mate: 'Tactical motif: checkmate net sealed.',
+  fork: 'Tactical seal: fork geometry. Two threats now demand one answer.',
+  skewer: 'Tactical seal: skewer pressure. The front piece must move; the prize behind it remains.',
+  pin: 'Tactical seal: pin geometry. One piece now answers for the king behind it.',
+  kingHunt: 'King hunt initiated. The rival king is being driven, not merely checked.',
+  brilliant: 'Brilliant: initiative granted. Keep asking forcing questions.',
+  liability: 'Liability appeared. Count checks, captures, loose pieces.',
+} as const

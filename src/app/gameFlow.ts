@@ -45,7 +45,14 @@ import type {
   RivalMemoryEntry,
 } from '../types'
 import { ledgerContentFingerprint } from './ledgerFingerprint'
-import { BOARD_GUIDE, MENTOR_PREGAME, STUDY_LINE_GUIDE } from '../data/strings'
+import {
+  BOARD_GUIDE,
+  MENTOR_PREGAME,
+  RIVAL_TAG_COPY,
+  STUDY_LINE_GUIDE,
+  TACTICAL_PULSE_COPY,
+  TRAINING_PLAN_COPY,
+} from '../data/strings'
 import { loadSave, type LastScreen } from './storage'
 import { devWarn } from './devLog'
 import {
@@ -760,28 +767,28 @@ export class GameFlow {
     const rivalLoss = opponentId ? this.recentLossStreak(opponentId) : 0
     const t = this.tendencies
     if (globalLoss >= 2 || rivalLoss >= 2) {
-      lines.push('Run a calm opener: develop minor pieces before any pawn storm or queen excursion.')
+      lines.push(TRAINING_PLAN_COPY.calm)
     }
     if (t.earlyQueenMoves >= 4) {
-      lines.push('Training objective: no queen move before both knights are developed unless forced.')
+      lines.push(TRAINING_PLAN_COPY.queen)
     }
     if (t.flankPawnPushes >= 8) {
-      lines.push('Training objective: secure d/e files first; delay a/h pawn pushes until castled.')
+      lines.push(TRAINING_PLAN_COPY.flank)
     }
     if (t.repeatedChecksWithoutGain >= 3) {
-      lines.push('Training objective: only check when it gains material, space, or a forced structural concession.')
+      lines.push(TRAINING_PLAN_COPY.checks)
     }
     if (opponentId) {
       const mem = this.rivalMemory[opponentId]
       if ((mem?.punishedEarlyQueen ?? 0) >= 3) {
-        lines.push('Rival counter-pattern: this opponent is preloaded to punish early queen routes.')
+        lines.push(TRAINING_PLAN_COPY.rivalQueen)
       }
       if ((mem?.punishedFlankPushes ?? 0) >= 4) {
-        lines.push('Rival counter-pattern: this opponent targets overextended wing pawns.')
+        lines.push(TRAINING_PLAN_COPY.rivalFlank)
       }
     }
     if (!lines.length) {
-      lines.push('Focus drill: coordinate rooks on open files and improve king safety timing.')
+      lines.push(TRAINING_PLAN_COPY.drill)
     }
     return lines.slice(0, 4)
   }
@@ -1242,9 +1249,9 @@ export class GameFlow {
       if (this.mode === 'duel' && this.recentLossStreak(key) > 0) return ''
       const mem = this.rivalMemory[key]
       if (!mem || mem.games < 2) return ''
-      if (mem.punishedFlankPushes >= 6) return ' This rival now preys on early wing pawn drift.'
-      if (mem.punishedEarlyQueen >= 4) return ' This rival is ready to punish early queen sorties.'
-      if (mem.punishedCheckSpam >= 4) return ' This rival expects forcing-check sequences and counters them.'
+      if (mem.punishedFlankPushes >= 6) return RIVAL_TAG_COPY.flank
+      if (mem.punishedEarlyQueen >= 4) return RIVAL_TAG_COPY.queen
+      if (mem.punishedCheckSpam >= 4) return RIVAL_TAG_COPY.checks
       return ''
     })()
     const rivalryTag = (() => {
@@ -1257,9 +1264,9 @@ export class GameFlow {
       if (!key) return ''
       const mem = this.rivalMemory[key]
       if (!mem || mem.games < 3) return ''
-      if (mem.losses >= mem.wins + 2) return ' Arc shift: this rival grows audacious after repeated victories.'
-      if (mem.wins >= mem.losses + 2) return ' Arc shift: this rival becomes cautious, seeking counter-traps over direct clashes.'
-      return ' Arc shift: this rivalry is balanced and tense.'
+      if (mem.losses >= mem.wins + 2) return RIVAL_TAG_COPY.audacious
+      if (mem.wins >= mem.losses + 2) return RIVAL_TAG_COPY.cautious
+      return RIVAL_TAG_COPY.balanced
     })()
     if (this.mode === 'match' && this.matchScene) {
       const id = this.matchScene.id
@@ -1315,17 +1322,17 @@ export class GameFlow {
     quality: MoveQuality,
     motifs?: { fork: boolean; pin: boolean; skewer: boolean; kingHunt: boolean; givesCheck: boolean },
   ): string | null {
-    if (move.san.includes('#')) return 'Tactical motif: checkmate net sealed.'
+    if (move.san.includes('#')) return TACTICAL_PULSE_COPY.mate
     if (motifs?.fork) {
-      return 'Tactical seal: fork geometry. Two threats now demand one answer.'
+      return TACTICAL_PULSE_COPY.fork
     }
     if (motifs?.skewer) {
-      return 'Tactical seal: skewer pressure. The front piece must move; the prize behind it remains.'
+      return TACTICAL_PULSE_COPY.skewer
     }
-    if (motifs?.pin) return 'Tactical seal: pin geometry. One piece now answers for the king behind it.'
-    if (motifs?.kingHunt) return 'King hunt initiated. The rival king is being driven, not merely checked.'
-    if (quality === 'brilliant') return 'Brilliant: initiative granted. Keep asking forcing questions.'
-    if (quality === 'mistake' || quality === 'blunder') return 'Liability appeared. Count checks, captures, loose pieces.'
+    if (motifs?.pin) return TACTICAL_PULSE_COPY.pin
+    if (motifs?.kingHunt) return TACTICAL_PULSE_COPY.kingHunt
+    if (quality === 'brilliant') return TACTICAL_PULSE_COPY.brilliant
+    if (quality === 'mistake' || quality === 'blunder') return TACTICAL_PULSE_COPY.liability
     return null
   }
 
