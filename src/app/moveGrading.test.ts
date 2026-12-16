@@ -67,6 +67,21 @@ describe('gradeMoveByEval', () => {
     expect(gradeMoveByEval({ povBefore: -300, povAfter: -29997, offeredGain: 0 })).toBe('blunder')
   })
 
+  it("a mate first found after the move from a material score above -9 keeps its '??' (s9 recall)", () => {
+    /* The full-eval moves the cap had hidden: the probe read -5.2 to -8.4 and
+       found mate in 2-3 only after the move; a deep judge had the position
+       still playable (-5.2 to -8.7) and the move costing 3.3 to 6.8 pawns. */
+    expect(gradeMoveByEval({ povBefore: -644, povAfter: -29995, offeredGain: 500, offeredBefore: 500 })).toBe('blunder') // Nxd5
+    expect(gradeMoveByEval({ povBefore: -581, povAfter: -29997, offeredGain: 0 })).toBe('blunder') // Rc1
+    expect(gradeMoveByEval({ povBefore: -844, povAfter: -29997, offeredGain: 900 })).toBe('blunder') // Ka4
+    expect(gradeMoveByEval({ povBefore: -835, povAfter: -29997, offeredGain: 330 })).toBe('blunder') // Be3
+    /* From -9 down the probe's late mate stays a '?!' (usually forced already). */
+    expect(gradeMoveByEval({ povBefore: -900, povAfter: -29997, offeredGain: 0 })).toBe('inaccuracy')
+    expect(gradeMoveByEval({ povBefore: -1100, povAfter: -29995, offeredGain: 320 })).toBe('inaccuracy')
+    /* Still no praise there. */
+    expect(gradeMoveByEval({ povBefore: -600, povAfter: -598, offeredGain: 330 })).toBe('ok')
+  })
+
   it('a forced escape from check is never brilliant (review: fork with check)', () => {
     expect(gradeMoveByEval({ povBefore: 70, povAfter: 80, offeredGain: 500, inCheckBefore: true })).toBe('good')
   })

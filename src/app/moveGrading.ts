@@ -55,10 +55,15 @@ const GRADE_CAP_CP = 1200
    score — it hangs material (findHangingPiece's floor), drops >= 1.2 pawns, or
    the position is not yet deeply lost (above -8, where small drops still
    hold up). A longer mate the probe first finds after the move was usually
-   forced already, just past its horizon before it. */
+   forced already, just past its horizon before it — unless the probe still
+   read a material score above -9 before the move: there a deep judge (30k
+   nodes) mostly agrees the move threw away a game that was still playable
+   (s9 recall check: 18 of 23 such marks confirmed, among them all 7 >= 3-pawn
+   drops on still-playable positions that the cap had hidden). */
 const LOST_CONFIRM_DROP_CP = 120
 const LOST_CONFIRM_HANG_CP = 160
 const LOST_DEEP_CP = -800
+const LOST_MATE_FOUND_CP = -900
 
 export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality> {
   const before = Math.max(GRADE_FLOOR_CP, Math.min(GRADE_CAP_CP, input.povBefore))
@@ -81,7 +86,9 @@ export function gradeMoveByEval(input: MoveGradeInput): NonNullable<MoveQuality>
     const mateNext = input.povAfter <= 1 - MATE
     const scoredAfter = input.povAfter >= -MATE_BOUND
     const held = before > LOST_DEEP_CP || input.offeredGain >= LOST_CONFIRM_HANG_CP || loss >= LOST_CONFIRM_DROP_CP
-    if (!mateNext && !(scoredAfter && held)) {
+    /* `before` above -9 here is a material score: the probe saw no mate until this move. */
+    const mateFound = !scoredAfter && before > LOST_MATE_FOUND_CP
+    if (!mateNext && !mateFound && !(scoredAfter && held)) {
       quality = 'inaccuracy'
     }
   }
