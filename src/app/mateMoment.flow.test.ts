@@ -186,4 +186,17 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
   })
 
+  it('Reset during the beat cancels the delayed scroll to Advance', async () => {
+    const { app, mate } = bootAtMate()
+    const next = app.querySelector<HTMLButtonElement>('#btn-next')!
+    const scroll = vi.fn()
+    next.scrollIntoView = scroll
+    await mate()
+    await vi.advanceTimersByTimeAsync(200)
+    app.querySelector<HTMLButtonElement>('#btn-reset')!.click()
+    await vi.advanceTimersByTimeAsync(20)
+    expect(next.disabled).toBe(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(scroll).not.toHaveBeenCalled()
+  })
 })
