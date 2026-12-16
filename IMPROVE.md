@@ -40,11 +40,11 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 
 | # | Check (kind) | Target | Session start tune / holdout | Now tune / holdout |
 |---|---|---|---|---|
-| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness) | 0 | 2 / 3 | **0 / 0** ✓ (targeted 5/5 former walls cleared: Prax, Elara / Vega, Prax, Voss; Try 1–2 unchanged) |
-| C2 | Skill gap: skilled − novice first-try score (skill matters) | ≥ 0.50 | 0.85 / 0.72 | 0.85 / 0.72 |
-| C3 | Ramp: Spearman(order, first-try difficulty) (pacing) | ≥ 0.50 | 0.22 / 0.50 | 0.22 / 0.50 ✗ |
-| C4 | Comebacks: decisive club/skilled games won from ≥1.5 pawns down (tension) | 0.20–0.50 | 0.27 / 0.21 | 0.27 / 0.21 |
-| C5 | Unfinished: no result in 300 plies | 0 | 0 / 2 | 0 / 2 |
+| C1 | Walls: pre-finale matches the club bot fails to clear in 3 tries (fairness). 2 series = noisy; 6-series club run is the reference | 0 | 1 / 0 (Kallistos) | **0 / 0** with third-try relief on by default (`s8-default-*`; was 1 / 0, Kallistos). 6-series club: 100 → 125/132 series cleared, walls 1 (Helia) → 0 |
+| C2 | Skill gap: skilled − novice first-try score (skill matters) | ≥ 0.50 | 0.84 / 0.72 | 0.84 / 0.74 |
+| C3 | Ramp: Spearman(order, first-try difficulty) (pacing) | ≥ 0.50 | 0.21 / 0.50 | 0.21 / 0.51 ✗ (tune) |
+| C4 | Comebacks: decisive club/skilled games won from ≥1.5 pawns down (tension) | 0.20–0.50 | 0.27 / 0.21 | 0.20 / 0.19 (third-try relief; within ±0.06 noise, holdout just under the band — watch) |
+| C5 | Unfinished: no result in 300 plies | 0 | 0 / 8 | **0 / 0** (Soren × novice's K+B+P v K game no longer comes up with relief III on the third try; the bot limit remains) |
 | C6 | Puzzles: clear rate skilled / club / novice | 1.00 / ≥0.80 | 1/1/1 | 1/1/1 (guard) |
 | C7 | Pacing: words to first rival; club match plies p50 | p50 40–140 | 1419 w; 78 | 1419 w; 78 |
 | C8 | Rival wait p95, virtual ms | ≤ 2000 | 1506 / 1514 | 1506 / 1514 |
@@ -56,16 +56,23 @@ UI probe at depth 1). Noise between seed sets: walls ±2, ramp ±0.3, comebacks 
 | C13 | Honest praise: `!!` per 100 player moves / given when the game had the player ≤ −5 (deep judge also counts sampled `!!` already lost / costing ≥ 1 pawn) | ≤ 1.5 / 0 | 4.8 / 327 of 509 (tune) | **0.9 / 0** of 92 · holdout 1.0 / 0 of 122 (deep judge: 1 of 13 / 1 of 21 sampled already lost, 0 / 2 cost ≥ 1 pawn) |
 | C14 | Board stability (phone feel): board movement over 6 verified moves in a live match, 390×844 (also 360×640, 844×390) | 0 px | 62 px | **0 / 0 / 0 px** |
 
+Session 8 (Pass 157) start = `s7-final-*`, now = `s8-default-*` (third-try relief on; `s8-final-*` = same code with it off). C10–C14 within noise of session 7.
 Session 7 baseline (tune, `s7-baseline-tune`): Pass 155's search fix moved the club wall from
 Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as listed above.
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
-0. **Kallistos wall** (C1 = 1 on tune since Pass 155's engine fix): check holdout, then a relief
-   step or profile trim as a trial.
-0c. **Holdout unfinished 8/297** (6 skilled vs Iota hit 300 plies): replay `eval/out/s7-final-holdout`
-   records; likely Pass 155's search change (tune play is identical with and without session 7's
-   code). Fix in resignation/draw handling, not by raising the cap.
+0. **Third tries are hard for club players** (session 8): with 6 series per rival the club bot
+   clears 100/132 series within 3 tries; Helia 2/6, Kallistos/Vega/Ch. I boss/Iota/Soren 3/6. The
+   2-series C1 picks one of them by chance (the "Kallistos wall" was that). Third-try relief (relief
+   III on the third try) → 125/132, walls 0 — **shipped on by default** (owner approved).
+0c. **C1 sample size**: 2 series cannot tell a 50% rival from a 75% one. When judging walls, run
+   `EVAL_BOTS=club EVAL_SERIES=6 npm run eval -- --label club6-x` (~28 min) and compare with
+   `eval/results/club6-tune.json`.
+0d. **Soren × novice (holdout) still unfinished**: K+B+P v lone K, the 1-ply novice bot never pushes
+   the pawn. Bot limitation (a human or Hint would push). Fix the bot only if it hides a game issue.
+0e. (low) An in-progress save that is a dead draw under Pass 157's rule restores as a drawn, locked
+   board without recording the draw (only games open across the update).
 0b. Playtest leftovers (verified real, not yet fixed, session 7): story text clipped in a nested
    scroll box and Advance skips the unread part; disabled "Prove" looks like the primary button;
    "Recovered Session / Restore Stable" strip on any reload (jargon, one-tap wipe, no confirm);
@@ -103,6 +110,11 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Resignation without the endgame condition: skill gap 0.78 → 0.58. Endgame-only kept.
 
 ## Strategy (kinds of change → hit rate)
+- **Re-measure a flagged check with 3–4× the sample before fixing it (session 8)**: the "Kallistos
+  wall" was a 2-series draw (Kallistos clears 5/8; Helia is lower). A Kallistos trim would have moved
+  the wall, not removed it. 90 s for one rival with `EVAL_ONLY … EVAL_SERIES=8`.
+- **Offline replay of a candidate rule over saved records (session 8)**: 7 game-ending rules judged on
+  582 games in minutes, before any full eval; picked the one that changes no finished result.
 - **Parallel lens playtests (session 7)**: 4 Playwright agents (novice phone, returning player,
   keyboard/SR, feel/look) + a verifier each → ~45 verified issues in one pass, 5 kept fixes this
   round. Best yield of any method so far; run it first every session.
@@ -154,6 +166,12 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Run `npx vite build && node scripts/report-bundle-gzip.mjs` right after the first UI/CSS change;
   CSS had 2 B of headroom at v0.5.147. (provisional)
 - Launch long evals with the Bash tool's background mode; a `( … ) &` chain died with its shell.
+- Replaying saved records: `s7-baseline-tune` and `s7-final-tune` hold the same games — count over
+  one file per seed set, or numbers double (session 8 reported 4 lost wins that were 3). (confirmed)
+- A rule that ends games must respect this game's own terminal rules (stalemating a lone king is a
+  win here: K+N+N v K is not a draw). Read `isTerminalMatchPosition` before writing one. (confirmed)
+- Measure a game-ending rule by replaying the shipped function over saved records through a
+  throwaway vitest file (it can import TS): `src/app/ai/_replay.tmp.test.ts`, deleted after. (confirmed)
 - Playwright: `require('playwright')` with the pre-installed Chromium; drive the board by reading
   square aria-labels into chess.js (build castling rights from piece placement, not "KQkq").
 
@@ -165,7 +183,7 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 | early-relief | `?try=early-relief` (off: `?try=off`) | Rematch relief one loss earlier: first meeting with a campaign rival at step I, 3rd try at III. Dossier says "early relief (trial)". Wins count normally (no marker). | Tune / holdout: walls 2→1 / 3→0; club first-try 0.14→0.23 / 0.16→0.32, tries per rival 2.6→2.3 / 2.8→2.05; ramp 0.22→0.68 / 0.50→0.52; skill gap 0.85→0.95 / 0.72→0.95; comebacks 0.27→0.24 / 0.21→**0.18** (below band); unfinished 0→0 / 2→1. Compare: do early rivals feel fair on the first try, or too soft? |
 
 ## Decisions for me
-- None open.
+- (none open from session 8: the owner switched third-try relief on by default and approved the merge.)
 
 ## Checks for me (need a human or a real device)
 - Session 7: do the victory/defeat/solved/slip sound cues feel right (volume, length)? Does the
@@ -175,6 +193,35 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 8 (Pass 157, v0.5.149) — owner asked: fix the unfinished Iota games and the Kallistos wall (gain: holdout unfinished 8→1; Kallistos traced to sampling; third-try trial 100→125/132)
+- Iota: all six unfinished games were one deterministic game — skilled bot up R+P v B, lost the pawn,
+  shuffled R v B (a textbook draw) to the cap; no 50-move rule, Iota 1.7 pawns down so no
+  resignation. Replayed 7 candidate rules over 582 saved games: 50-move would change 3 wins + 4
+  losses, threefold 4 + 8. KEPT (rule, owner asked to fix): dead draw — pawnless, ≤ 4 pieces, both
+  sides armed, lead < rook, not a long win, 10 quiet moves, nothing decided this ply. Changes no
+  finished result in the replay. Predicted holdout unfinished 8 → 1: met.
+- Voss/Soren × novice: rook or bishop+pawn v lone king. KEPT (extends the approved resignation rule):
+  a lone king facing Q/R resigns after 3 turns, search-confirmed. Voss fixed; Soren is a bot limit.
+- Kallistos: clears 5/8 with 8 series; 6-series club run over all rivals puts it at 3/6 with four
+  others, Helia lower (2/6). The 2-series C1 picks one by chance. NOT trimmed (would move the wall).
+  TRIAL: third-try-relief (predicted ~50% rivals → 75–85%: got 100%/83%; walls 1 → 0; tries 1–2
+  identical in 239/239 games).
+- Review (fresh agent, code + sabotage): resignation clean; dead draw had 4 real defects (lone K v
+  N+N is a lockmate win here; skewer/mate-in-1 on the 20th quiet ply ruled away; long wins ruled dead;
+  undo re-recorded the draw — a rating farm) + the reason never shown + trial label. All fixed. It
+  also found an older bug, fixed: the UI used chess.js `isGameOver()` (50-move rule), so a live match
+  past 100 quiet plies read "Proof sealed" with a dead Hint.
+- Full eval: tune identical on every check; holdout unfinished 8 → 1, skill gap 0.72 → 0.74.
+- Owner verdict: third-try relief ON by default (trial id retired). Full eval with it on
+  (`s8-final-*` → `s8-default-*`): walls 1 → 0 / 0 → 0; unfinished 0 / 1 → 0 / 0; skill gap and ramp
+  unchanged; comebacks 0.24 → 0.20 / 0.21 → 0.19 (noise ±0.06; holdout now just under the 0.20 band).
+  Bundle: index JS 101,335 of 101,376 B — 41 B headroom; the next main-chunk change needs a move.
+- Process: (1) replay counts doubled because `s7-baseline-tune` and `s7-final-tune` hold the same
+  games; a mid-session number was wrong (4 lost wins, really 3). (2) My first dead-draw rule ignored
+  this game's lockmate rule; only the reviewer caught it. (3) Ran a subset of tests after the second
+  fix and missed that it changed the first fix's flow test. Prediction for next session: running the
+  full suite after each commit and counting one record file per seed set avoids both.
+
 ### Session 7 (Pass 156, v0.5.148) — one round (gain: false `!!` 327→0; board jump 62→0 px; win sheet one tap to advance)
 - Baseline full eval (tune): Kallistos is the new club wall after Pass 155 (C1 1); C10 improved
   to 1.00/0.94/0 with no recap change (engine fix).

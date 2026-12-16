@@ -31,6 +31,12 @@ describe('readTrials', () => {
     expect([...readTrials('?try=nonsense', memoryStorage())]).toEqual([])
   })
 
+  it('a stored trial that has since shipped (third-try-relief) is dropped quietly', () => {
+    const storage = memoryStorage({ [TRIALS_STORAGE_KEY]: '["third-try-relief","early-relief"]' })
+    expect([...readTrials('', storage)]).toEqual(['early-relief'])
+    expect([...readTrials('?try=third-try-relief', memoryStorage())]).toEqual([])
+  })
+
   it('survives broken storage', () => {
     expect([...readTrials('', memoryStorage({ [TRIALS_STORAGE_KEY]: '{bad' }))]).toEqual([])
     expect([...readTrials('?try=early-relief', null)]).toEqual(['early-relief'])

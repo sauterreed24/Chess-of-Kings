@@ -19,18 +19,22 @@ import type { SnapshotBuildContext } from './persistence/SnapshotManager'
    beginner may not be able to finish. */
 const WON = '7k/8/8/8/8/8/8/R2QK3 w - - 0 40'
 
+/* White (player) K+R vs bare black king: only a rook up, but any player
+   knows the mate is coming. */
+const ROOK_MATE = '7k/8/8/8/8/8/8/R3K3 w - - 0 40'
+
 /* Campaign copy whose first rival starts from the won position, so every
    ply (and the save/restore replay) comes from a real game. */
-const CHAPTERS: Chapter[] = PLAYABLE_CHAPTERS.map((chapter) => ({
-  ...chapter,
-  scenes: chapter.scenes.map((scene) =>
-    scene.type === 'match' && scene.id === 'c1-match-amara'
-      ? { ...scene, fen: WON, scriptedBlackSans: undefined }
-      : scene,
-  ),
-}))
+const chaptersFrom = (fen: string): Chapter[] =>
+  PLAYABLE_CHAPTERS.map((chapter) => ({
+    ...chapter,
+    scenes: chapter.scenes.map((scene) =>
+      scene.type === 'match' && scene.id === 'c1-match-amara' ? { ...scene, fen, scriptedBlackSans: undefined } : scene,
+    ),
+  }))
 
-function setup() {
+function setup(fen = WON) {
+  const CHAPTERS = chaptersFrom(fen)
   const updates: ChessUiPayload[] = []
   const flow = new GameFlow(CHAPTERS, {
     onSceneChange: vi.fn(),
@@ -51,7 +55,7 @@ function setup() {
   flow.highestUnlockedChapter = 1
   const sc = CHAPTERS[1]!.scenes.findIndex((s) => s.id === 'c1-match-amara')
   flow.jumpToScene(1, sc)
-  expect(flow.chess.fen()).toBe(WON)
+  expect(flow.chess.fen()).toBe(fen)
   return { flow, last: () => updates.at(-1)! }
 }
 
@@ -89,6 +93,14 @@ describe('a hopeless rival resigns', () => {
     expect(flow.chess.history().length).toBe(5) /* 3 player moves, 2 replies */
     const history = (flow as unknown as { matchHistory: Array<{ outcome: string }> }).matchHistory
     expect(history.at(-1)?.outcome).toBe('win')
+  })
+
+  it('a lone king facing a rook resigns too (only a rook down)', async () => {
+    const { flow, last } = setup(ROOK_MATE)
+    await playToResignation(flow, last)
+    expect(last().matchOutcome).toBe('win')
+    expect(last().status).toMatch(/^Resigned/)
+    expect(flow.chess.history().length).toBe(5)
   })
 
   it('a resignation is final: undo is blocked, Reset starts a fresh game', async () => {

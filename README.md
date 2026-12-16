@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.148)
+## What's new in this release (v0.5.149)
+
+**Pass 157 — games that end** — a pawnless ending neither side can win is now a dead draw after ten quiet moves (rook against bishop no longer runs forever), a rival left with a lone king against a rook resigns, a long match no longer reads "Proof sealed" past 100 quiet plies, and after two straight losses the third try against a rival plays at rematch relief III. See [`docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md`](docs/PASS157_DEAD_DRAWS_AND_THIRD_TRY.md).
+
+## Previous release (v0.5.148)
 
 **Pass 156 — honest feedback and a steady board** — no more `!!` for moves in lost positions, plain text after a loss ("only a win advances — Run it back"), a board that no longer jumps on every move on phones, a verdict sheet that says who won and whose Advance button advances, short sound cues for wins, losses and puzzles, and an off-by-default trial where rivals speak mid-game (`?try=rival-voice`). See [`docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md`](docs/PASS156_HONEST_FEEDBACK_STEADY_BOARD.md).
 

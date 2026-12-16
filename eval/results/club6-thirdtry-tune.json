@@ -1,0 +1,469 @@
+{
+ "seedset": "tune",
+ "series": "6",
+ "attempts": "3",
+ "trials": "third-try-relief",
+ "scorecard": {
+  "checks": {
+   "walls": {
+    "value": 0,
+    "target": "0",
+    "list": []
+   },
+   "skillGap": {
+    "value": null,
+    "min": null,
+    "target": ">= 0.50"
+   },
+   "ramp": {
+    "value": 0.21,
+    "target": ">= 0.50"
+   },
+   "comebackRate": {
+    "value": 0.26,
+    "n": 310,
+    "target": "0.20-0.50"
+   },
+   "unfinishedRate": {
+    "value": 0,
+    "n": 0,
+    "of": 315,
+    "target": "0"
+   },
+   "puzzles": {
+    "skilledClear": null,
+    "clubClear": 1,
+    "noviceClear": null,
+    "broken": [],
+    "target": "skilled 1.00, club >= 0.80"
+   },
+   "pacing": {
+    "pressesToFirstRival": 16,
+    "wordsBeforeFirstRival": 1419,
+    "clubMedianPlies": 75,
+    "clubP90Plies": 125,
+    "target": "median club match 40-140 plies"
+   },
+   "praise": {
+    "brilliant": 126,
+    "perHundredMoves": 1,
+    "inLostPositions": 0,
+    "lostExamples": [],
+    "target": "no !! when already lost (0)"
+   },
+   "responsiveness": {
+    "aiWaitP50": 589,
+    "aiWaitP95": 1511,
+    "aiWaitMax": 2256,
+    "inputLatencyRealP95": 27.4,
+    "target": "aiWait p95 <= 2000 virtual ms"
+   },
+   "recapTruth": {
+    "accurate": 0.91,
+    "top": 0.83,
+    "shown": 46,
+    "missed": 1,
+    "n": 48,
+    "wrong": [
+     "c5-match-helia:club#4.0 18. exd4 cost about 1.1 pawns — the archive preferred b5. (true 24cp)",
+     "c2-match-vega:club#2.1 60. Ke3 cost about 4.7 pawns — the archive preferred f4. (true 24cp)",
+     "c9-match-bram:club#4.0 13. Ke2 cost about 1.3 pawns — the archive preferred Rb1. (true 94cp)",
+     "c7-match-mira:club#4.0 36. fxg4 cost about 3.7 pawns — the archive preferred hxg4. (true -15cp)"
+    ],
+    "target": "accurate >= 0.90, top >= 0.70, missed 0"
+   },
+   "ledger": {
+    "blunderPrecision": 0.9,
+    "mistakePrecision": 0.85,
+    "recall": 0.6,
+    "falseAlarm": 0.01,
+    "brilliantCostly": 0.1,
+    "counts": {
+     "blunder": 39,
+     "blunderTrue": 35,
+     "mistake": 92,
+     "mistakeTrue": 78,
+     "big": 47,
+     "bigMarked": 28,
+     "quiet": 685,
+     "quietMarked": 8,
+     "brilliant": 30,
+     "brilliantCostly": 3,
+     "brilliantLostDeep": 2
+    },
+    "target": "precision >= 0.80, recall >= 0.55, false alarms <= 0.03"
+   },
+   "slip": {
+    "recall": 1,
+    "falseAlarm": 0,
+    "lost": 140,
+    "fine": 44,
+    "missed": [],
+    "target": "recall >= 0.90, false alarms <= 0.05"
+   }
+  },
+  "perMatch": [
+   {
+    "id": "c1-match-amara",
+    "order": 108,
+    "club": {
+     "first": 1,
+     "clear": 1,
+     "tries": 1
+    }
+   },
+   {
+    "id": "c1-match-lukas",
+    "order": 111,
+    "club": {
+     "first": 1,
+     "clear": 1,
+     "tries": 1
+    }
+   },
+   {
+    "id": "c1-match-edred",
+    "order": 114,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.2
+    }
+   },
+   {
+    "id": "c1-match-marius",
+    "order": 117,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.7
+    }
+   },
+   {
+    "id": "c1-match-demetrios",
+    "order": 120,
+    "club": {
+     "first": 0.25,
+     "clear": 0.83,
+     "tries": 2.3
+    }
+   },
+   {
+    "id": "c1-boss",
+    "order": 122,
+    "club": {
+     "first": 0,
+     "clear": 0.83,
+     "tries": 3
+    }
+   },
+   {
+    "id": "c2-match-rowan",
+    "order": 205,
+    "club": {
+     "first": 0.08,
+     "clear": 0.83,
+     "tries": 2.7
+    }
+   },
+   {
+    "id": "c2-match-vega",
+    "order": 208,
+    "club": {
+     "first": 0,
+     "clear": 0.83,
+     "tries": 2.8
+    }
+   },
+   {
+    "id": "c3-match-demetrios-return",
+    "order": 305,
+    "club": {
+     "first": 0.33,
+     "clear": 1,
+     "tries": 2
+    }
+   },
+   {
+    "id": "c3-match-kallistos",
+    "order": 308,
+    "club": {
+     "first": 0.17,
+     "clear": 1,
+     "tries": 2.5
+    }
+   },
+   {
+    "id": "c4-match-nysa",
+    "order": 407,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.8
+    }
+   },
+   {
+    "id": "c4-match-cassian",
+    "order": 410,
+    "club": {
+     "first": 0.33,
+     "clear": 1,
+     "tries": 2
+    }
+   },
+   {
+    "id": "c5-match-gage",
+    "order": 507,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 3
+    }
+   },
+   {
+    "id": "c5-match-helia",
+    "order": 510,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.8
+    }
+   },
+   {
+    "id": "c6-match-prax",
+    "order": 607,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 3
+    }
+   },
+   {
+    "id": "c6-match-iota",
+    "order": 610,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.8
+    }
+   },
+   {
+    "id": "c7-match-mira",
+    "order": 707,
+    "club": {
+     "first": 0.5,
+     "clear": 1,
+     "tries": 1.7
+    }
+   },
+   {
+    "id": "c7-match-soren",
+    "order": 710,
+    "club": {
+     "first": 0.25,
+     "clear": 0.67,
+     "tries": 3
+    }
+   },
+   {
+    "id": "c8-match-voss",
+    "order": 807,
+    "club": {
+     "first": 0,
+     "clear": 0.83,
+     "tries": 2.8
+    }
+   },
+   {
+    "id": "c8-match-elara",
+    "order": 810,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 3
+    }
+   },
+   {
+    "id": "c9-match-wren",
+    "order": 907,
+    "club": {
+     "first": 0.5,
+     "clear": 1,
+     "tries": 1.7
+    }
+   },
+   {
+    "id": "c9-match-bram",
+    "order": 910,
+    "club": {
+     "first": 0,
+     "clear": 1,
+     "tries": 2.8
+    }
+   }
+  ],
+  "perPuzzle": [
+   {
+    "id": "c1-tutorial-hanging",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c1-tutorial-castle",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c1-puzzle-mate",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c2-puzzle-king-hunt",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c3-puzzle-prophylaxis",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c4-puzzle-fianchetto",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c4-puzzle-overreach",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c4-puzzle-battery",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c5-puzzle-luft",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c5-puzzle-conversion",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c5-puzzle-squeeze",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c6-puzzle-outpost",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c6-puzzle-precision",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c6-puzzle-backrank",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c7-puzzle-switch",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c7-puzzle-wing",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c7-puzzle-smother",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c8-puzzle-exchange",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c8-puzzle-fork",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c8-puzzle-file",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c9-puzzle-census",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c9-puzzle-compile",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   },
+   {
+    "id": "c9-puzzle-last-rank",
+    "club": {
+     "first": 1,
+     "clear": 1
+    }
+   }
+  ]
+ }
+}

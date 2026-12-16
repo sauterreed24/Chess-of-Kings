@@ -37,6 +37,28 @@ describe('board guide at the end of a match', () => {
     expect(guide(flow)).toMatch(/Match lost — only a win advances\. Run it back/)
     expect(guide(flow)).not.toMatch(/Advance appears/)
   })
+  it('after a dead draw, says why the game ended (the board still has legal moves)', () => {
+    const flow = matchFlow()
+    flow.chess.load('8/k2b4/8/4K3/8/1R6/8/8 w - - 20 122')
+    expect(guide(flow)).toBe(
+      'Match drawn (a dead draw: neither side can force a win) — only a win advances. Run it back to try again.',
+    )
+  })
+  it('past 100 quiet plies a match is still live (no 50-move rule in matches)', () => {
+    const flow = matchFlow()
+    flow.chess.load('8/1k6/8/8/8/8/1K6/3Q4 w - - 100 120')
+    expect(flow.chess.isGameOver()).toBe(true) /* chess.js applies the 50-move rule */
+    expect(guide(flow)).not.toMatch(/Proof sealed|Advance|Run it back/)
+    let payload: { boardOver?: boolean; canHint: boolean } | null = null
+    ;(flow as unknown as { handlers: { onChessUpdate(p: unknown): void } }).handlers.onChessUpdate = (p) => {
+      payload = p as { boardOver?: boolean; canHint: boolean }
+    }
+    ;(flow as unknown as { emitChessNow(): void }).emitChessNow()
+    expect(payload!.boardOver).toBe(false)
+    expect(payload!.canHint).toBe(true)
+    flow.requestHint() /* used to return at once: the Hint button did nothing */
+    expect((flow as unknown as { lastCoachTip: string | null }).lastCoachTip).toMatch(/^Hint — /)
+  })
   it('after a win, still says Advance appears', () => {
     const flow = matchFlow()
     flow.chess.load('rnbqkbnr/ppppp2p/5p2/6pQ/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 3')

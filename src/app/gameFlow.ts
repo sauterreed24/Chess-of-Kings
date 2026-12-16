@@ -5,6 +5,7 @@ import type { ProfileMoveOptions } from '../chess/ai'
 import { resetAiGameContext } from '../chess/aiAsync'
 import {
   RESIGN_CONFIRM_NODES,
+  loneKingFacingMajor,
   materialBalanceFromFen,
   piecesFromFen,
   rivalShouldResign,
@@ -17,6 +18,7 @@ import {
   reliefLossStreak,
 } from './ai/rematchRelief'
 import { searchFen } from '../chess/engine'
+import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
@@ -170,6 +172,8 @@ export type ChessUiPayload = {
   puzzleSlipped: boolean
   /** Short hint tied to turn / mode — shown as `aria-describedby` for the board. */
   boardGuide: string
+  /** The scene's board is finished by this mode's own rules (matches ignore the 50-move and repetition rules). */
+  boardOver?: boolean
 }
 
 const recapLessonEngine = createLessonEngine()
@@ -1015,7 +1019,7 @@ export class GameFlow {
       this.hasUndoablePlayerMove() &&
       this.mode !== 'calibration' &&
       !this.aiThinking &&
-      matchOutcome !== 'win'
+      !this.isFinalOverTheBoard()
     const calibration =
       this.mode === 'calibration' && this.calibrationScene
         ? { current: this.calibrationMoves, target: this.calibrationScene.minMovesByPlayer }
@@ -1068,6 +1072,7 @@ export class GameFlow {
       puzzleSpent: this.isPuzzleSpent(),
       puzzleSlipped: this.isPuzzleProofLost(),
       boardGuide: this.boardGuideText(sc),
+      boardOver: chessy && this.boardIsOver(),
     })
   }
 
@@ -1159,7 +1164,7 @@ export class GameFlow {
       const relief = rematchReliefNote(
         rematchRelief(this.effectiveReliefStreak()),
         tuned.searchDepth < authored.searchDepth,
-        this.trials.has('early-relief') ? 'early relief (trial)' : undefined,
+        this.reliefTrialLabel(),
       )
       return `${this.matchScene.opponentName} · ${base.label} · ${conversionSchoolNoun(tuned.conversionPersona)}${relief ? ` (${relief})` : ''}`
     }
@@ -1400,11 +1405,20 @@ export class GameFlow {
     return reliefLossStreak(this.matchHistory.filter((h) => h.opponentId === matchId).map((h) => h.outcome))
   }
 
-  /** The streak the rival plays at. Trial `early-relief` adds one here, at
-      read time only, so the snapshot keeps the real loss streak. */
+  /** The streak the rival plays at. The third try (after two straight
+      losses) plays at step III, not II: one step short of a wall, the relief
+      a player needs most (Pass 157; tries one and two are unchanged). Trial
+      `early-relief` adds one here, at read time only, so the snapshot keeps
+      the real loss streak. */
   private effectiveReliefStreak(): number {
     if (this.boardAtFullStrength) return 0
+    if (this.matchReliefStreak === 2) return 3
     return this.trials.has('early-relief') ? this.matchReliefStreak + 1 : this.matchReliefStreak
+  }
+
+  /** Dossier label when a trial sets the relief step (null: plain rematch relief). */
+  private reliefTrialLabel(): string | undefined {
+    return this.trials.has('early-relief') ? 'early relief (trial)' : undefined
   }
 
   /* ── Trial `full-strength`: a court seal for beating a rival as authored ──
@@ -1706,7 +1720,7 @@ export class GameFlow {
    * off the hot path. No effect when it is not the player's turn.
    */
   requestHint(): void {
-    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.chess.isGameOver()) return
+    if (this.aiThinking || this.chess.turn() !== this.playerColor || this.boardIsOver()) return
     if (this.mode === 'calibration' && this.calibrationSolved()) return
     if (this.mode === 'puzzle' && this.puzzleSolved()) return
     const sc = this.currentScene()
@@ -1933,6 +1947,16 @@ export class GameFlow {
     return atkMat - defMat >= 800
   }
 
+  /**
+   * A win, or a dead draw: no take-back. After a dead draw the quiet-move
+   * count stays at the limit, so a take-back would end (and record) the same
+   * draw again on the next quiet move — a rating farm (review, Pass 157).
+   */
+  private isFinalOverTheBoard(): boolean {
+    if (this.mode !== 'match' && this.mode !== 'duel') return false
+    return this.computeMatchOutcome() === 'win' || isDeadDrawFen(this.chess.fen())
+  }
+
   private rivalHasResigned(): boolean {
     return this.rivalResignedFen !== null && this.rivalResignedFen === this.chess.fen()
   }
@@ -1949,8 +1973,9 @@ export class GameFlow {
     const fen = this.chess.fen()
     const positions = [...this.history.slice(0, -1), fen].filter((f) => f.split(' ')[1] === rival)
     const rivalToMoveMaterial = positions.map((f) => materialBalanceFromFen(f, rival))
+    const rivalLoneKingVsMajor = positions.map((f) => loneKingFacingMajor(f, rival))
     const piecesExcludingKings = piecesFromFen(fen)
-    const cheap = { rivalToMoveMaterial, piecesExcludingKings, confirmEvalCp: -Infinity }
+    const cheap = { rivalToMoveMaterial, rivalLoneKingVsMajor, piecesExcludingKings, confirmEvalCp: -Infinity }
     if (!rivalShouldResign(cheap)) return false
     const confirm = searchFen(fen, { targetNodes: RESIGN_CONFIRM_NODES, maxTimeMs: 60_000 })
     if (!rivalShouldResign({ ...cheap, confirmEvalCp: confirm.score })) return false
@@ -1960,6 +1985,17 @@ export class GameFlow {
     return true
   }
 
+  /**
+   * No more moves on this board. A match or duel ends only by its own rules:
+   * chess.isGameOver() also applies the 50-move and repetition rules, which
+   * matches leave out, and once read "Proof sealed" with a dead Hint button
+   * past 100 quiet plies (review, Pass 157). Other modes keep chess.js's ruling.
+   */
+  private boardIsOver(): boolean {
+    if (this.mode === 'match' || this.mode === 'duel') return this.isTerminalMatchPosition()
+    return this.chess.isGameOver()
+  }
+
   private isTerminalMatchPosition(): boolean {
     return (
       this.rivalHasResigned() ||
@@ -1967,7 +2003,8 @@ export class GameFlow {
       this.isBareKingLockmate() ||
       this.isDominanceSealedStalemate() ||
       this.chess.isStalemate() ||
-      this.chess.isInsufficientMaterial()
+      this.chess.isInsufficientMaterial() ||
+      isDeadDrawFen(this.chess.fen())
     )
   }
 
@@ -1991,6 +2028,7 @@ export class GameFlow {
       return this.chess.turn() !== this.playerColor ? 'win' : 'loss'
     }
     if (this.chess.isInsufficientMaterial() || this.chess.isStalemate()) return 'draw'
+    if (isDeadDrawFen(this.chess.fen())) return 'draw'
     return null
   }
 
@@ -2005,6 +2043,7 @@ export class GameFlow {
     if (this.mode === 'match' || this.mode === 'duel') {
       if (this.chess.isInsufficientMaterial()) return 'Stalemate — insufficient force to mate.'
       if (this.chess.isStalemate()) return 'Stalemate — a dead lock.'
+      if (isDeadDrawFen(this.chess.fen())) return 'Dead draw — ten quiet moves, and neither side has the force to win.'
       if (this.chess.isDraw()) return 'No move cap — continue until mate, resignation, or dead draw.'
     }
     if (this.mode === 'puzzle' || this.mode === 'calibration') {
@@ -2042,16 +2081,17 @@ export class GameFlow {
     if (this.isPuzzleProofLost()) {
       return 'That move let the proof slip — Take back to try again.'
     }
-    if (
-      this.isSceneTerminalForCurrentMode() ||
-      this.chess.isGameOver() ||
-      (this.mode === 'puzzle' && this.puzzleSolved())
-    ) {
+    if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
       /* Only a win advances a match scene: after a loss or draw there is no
          Advance to wait for (playtest: novices waited for one). */
       const outcome = this.computeMatchOutcome()
       if (outcome === 'loss' || outcome === 'draw') {
-        const what = outcome === 'loss' ? 'lost' : 'drawn'
+        const what =
+          outcome === 'loss'
+            ? 'lost'
+            : isDeadDrawFen(this.chess.fen())
+              ? 'drawn (a dead draw: neither side can force a win)'
+              : 'drawn'
         if (this.mode === 'duel') return `Duel ${what}. Run it back to play again.`
         /* Trial full-strength: an earlier win on this scene still advances. */
         if (this.canAdvance()) return `Match ${what} — your earlier win stands. Advance, or Run it back.`
@@ -2170,6 +2210,8 @@ export class GameFlow {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (this.aiThinking) return
+    /* A finished match is closed even when legal moves remain (a dead draw). */
+    if ((this.mode === 'match' || this.mode === 'duel') && this.isTerminalMatchPosition()) return
 
     const piece = this.chess.get(from)
     if (!piece) return
@@ -2679,9 +2721,9 @@ export class GameFlow {
     const sc = this.currentScene()
     if (this.mode !== 'duel' && !this.sceneUsesBoard(sc)) return
     if (!this.hasUndoablePlayerMove()) return
-    /* A won game (resignation, checkmate, or lockmate) is final over the board
-       so victories cannot be undone to replay rating/rank grants. */
-    if (this.computeMatchOutcome() === 'win') return
+    /* A won game (resignation, checkmate, or lockmate) or a dead draw is final
+       over the board, so results cannot be undone to replay rating/rank grants. */
+    if (this.isFinalOverTheBoard()) return
 
     /* Always step back to the player's most recent decision so undoing as Black
        (after the rival's opening move) or after a game-ending player ply never

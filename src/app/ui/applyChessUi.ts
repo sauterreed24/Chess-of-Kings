@@ -54,7 +54,8 @@ export function applyChessUi(
   }
   play.prevSanLen = p.sanLog.length
 
-  const isGameOver = p.chess.isGameOver()
+  /* GameFlow's mode-aware ruling; chess.js alone would end a match at the 50-move rule. */
+  const isGameOver = p.boardOver ?? p.chess.isGameOver()
   const sideToMove = p.chess.turn() === 'w' ? 'White' : 'Black'
   const fullMove = Math.max(1, Math.floor(p.sanLog.length / 2) + 1)
   const calibration = p.calibration
@@ -63,6 +64,8 @@ export function applyChessUi(
   const sealedQuiet = !p.puzzleSpent && (Boolean(p.puzzleSolved) || (isGameOver && !p.matchOutcome))
   /* GameFlow's status line names a resignation; say so wherever the win shows. */
   const resigned = p.matchOutcome === 'win' && p.status.startsWith('Resigned')
+  /* …and a dead draw, whose board still has legal moves, so the reason must be said. */
+  const deadDraw = p.matchOutcome === 'draw' && p.status.startsWith('Dead draw')
   dom.turnPulseEl.textContent = p.matchOutcome
     ? p.matchOutcome === 'win'
       ? 'Victory sealed'
@@ -115,7 +118,7 @@ export function applyChessUi(
     dom.boardStatus.classList.add('status-pill--loss')
     dom.boardStatus.classList.remove('status-pill--win', 'status-pill--draw')
   } else if (p.matchOutcome === 'draw') {
-    dom.boardStatus.textContent = STATUS_LABELS.draw
+    dom.boardStatus.textContent = deadDraw ? 'Dead draw' : STATUS_LABELS.draw
     dom.boardStatus.classList.remove('status-pill--check', 'status-pill--thinking')
     dom.boardStatus.classList.add('status-pill--draw')
     dom.boardStatus.classList.remove('status-pill--win', 'status-pill--loss')
@@ -337,7 +340,11 @@ export function applyChessUi(
             ? ANNOUNCE_TEMPLATES.matchLoss
             : ANNOUNCE_TEMPLATES.matchDraw
       /* One message: a second say() in the same render replaces the first. */
-      const why = resigned ? 'The rival resigns. ' : ''
+      const why = resigned
+        ? 'The rival resigns. '
+        : deadDraw
+          ? 'Dead draw: neither side can force a win. '
+          : ''
       sfx.playEventSfx(p.matchOutcome === 'win' ? 'victory' : p.matchOutcome === 'loss' ? 'defeat' : 'draw')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${why}${tmpl} ${rival}.`)
       spokenMove = ''
