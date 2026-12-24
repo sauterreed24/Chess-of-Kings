@@ -318,11 +318,6 @@ export function gradeScore(g: MatchHistoryEntry['styleGrade']): number {
   return 1
 }
 
-export function dynamicTrainingTitle(seed: number): string {
-  const variants = ['Next Rematch Focus', 'Adaptive Drill', 'Refinement File']
-  return variants[Math.abs(seed) % variants.length]!
-}
-
 export function performanceDeltaLines(history: MatchHistoryEntry[], latest: MatchHistoryEntry): string[] {
   const prev = history
     .filter((h) => h.id !== latest.id && h.opponentId === latest.opponentId)

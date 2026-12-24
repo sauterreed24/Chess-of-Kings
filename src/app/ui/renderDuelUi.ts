@@ -16,7 +16,7 @@ import {
   formatRivalCalibrationLabel,
   sanitizeRivalCalibrationRating,
 } from '../duel/rivalCalibration'
-import { getRivalProfile } from '../../data/rivals'
+import { getRivalProfile, inferRivalIdFromSceneId } from '../../data/rivals'
 import {
   CALIBRATION_LEVEL_LABELS,
   CONFIRM_COPY,
@@ -67,10 +67,10 @@ export function renderDuelUi(host: RenderDuelUiHost): void {
   }
   duelList.innerHTML = roster.map((entry) => {
   const r = entry.rival
-  const stamp = entry.isOpen ? `${entry.unlockedVariantCount}/${entry.totalVariantCount} files` : 'sealed'
+  const stamp = entry.isOpen ? `${entry.unlockedVariantCount}/${entry.totalVariantCount} files` : 'locked'
   const label = entry.isOpen
     ? `Open dossier for ${r.opponentName}`
-    : `Sealed dossier for ${r.opponentName}. ${entry.unlockHint}`
+    : `Locked dossier for ${r.opponentName}. ${entry.unlockHint}`
   return `<button type="button" class="chapter-btn duel-row ${entry.isOpen ? '' : 'duel-row--sealed'}" data-op="${escapeHtml(r.opponentId)}" aria-label="${escapeHtml(label)}">
     <span class="chapter-btn__main">
       <span class="ch-idx" style="font-size:0.7rem">${escapeHtml(r.era)}</span>
@@ -99,7 +99,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
     const rivalProfile = getRivalProfile(rival.opponentId)
     if (!archiveEntry.isOpen) {
       const schoolPreview = rivalProfile
-        ? `<div class="rival-school rival-school--sealed" aria-label="Sealed doctrinal preview">
+        ? `<div class="rival-school rival-school--sealed" aria-label="Preview of this rival's school">
             <span class="rival-school__primary">${escapeHtml(rivalProfile.blend.primary.school)}</span>
             <span class="rival-school__weight">${rivalProfile.blend.primary.weight}%</span>
             ${rivalProfile.blend.secondary
@@ -114,10 +114,10 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
         <div class="match-card sealed-dossier">
           <div class="match-card__top">
             <div class="match-card__header">
-              <span class="match-card__vs">Sealed dossier</span>
+              <span class="match-card__vs">Locked dossier</span>
               <strong class="match-card__name">${escapeHtml(rival.opponentName)}</strong>
             </div>
-            <span class="duel-row__stamp duel-row__stamp--sealed" style="font-size:0.7rem">${archiveEntry.totalVariantCount} sealed files</span>
+            <span class="duel-row__stamp duel-row__stamp--sealed" style="font-size:0.7rem">${archiveEntry.totalVariantCount} locked files</span>
           </div>
           <p class="opponent-note dossier-quote">"${escapeHtml(rival.quote)}"</p>
           <div class="sealed-dossier__notice">
@@ -140,7 +140,11 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
     }
     const history = flow
       .getMatchHistory()
-      .filter((h) => h.opponentId === rival.opponentId)
+      .filter(
+        (h) =>
+          h.opponentId === rival.opponentId ||
+          (h.mode === 'match' && inferRivalIdFromSceneId(h.sourceId) === rival.opponentId),
+      )
       .slice(-20)
     const tendencies = flow.getTendencies()
     const rivalMem = flow.getRivalMemory()[rival.opponentId]
@@ -237,7 +241,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
         </div>`
       : ''
     const trainingPlan = flow.getAdaptiveTrainingPlan(rival.opponentId)
-    const lens = deriveCalibrationLens(history, rivalMem)
+    const lens = deriveCalibrationLens(history.filter((h) => h.mode === 'duel'), rivalMem)
     const lensTicks = Object.values(CALIBRATION_LEVEL_LABELS)
     const lensTickHtml = lensTicks
       .map((t, i) => {
@@ -353,7 +357,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
           <span id="duel-skin-preview-status" class="sr-only" aria-live="polite"></span>
           <p class="mastery-trial-hint opponent-note">Mastery Trial locks the Relentless band for one match and the highest-tier skin unlock path.</p>
         </div>
-        <div class="dossier-stat-grid" aria-label="Duel history">
+        <div class="dossier-stat-grid" aria-label="Record against ${escapeHtml(rival.opponentName)}, campaign and duels">
           <span><strong>${wins}</strong><small style="font-size:0.7rem">Wins</small></span>
           <span><strong>${losses}</strong><small style="font-size:0.7rem">Losses</small></span>
           <span><strong>${draws}</strong><small style="font-size:0.7rem">Draws</small></span>
@@ -385,7 +389,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
         ${fold(
           'Duel Analytics',
           `<ul>
-            <li><strong>Record:</strong> ${wins}W · ${losses}L · ${draws}D</li>
+            <li><strong>Record:</strong> ${wins}W · ${losses}L · ${draws}D (campaign and duels)</li>
             <li><strong>Average length:</strong> ${avgMoves} ply</li>
             <li><strong>Common style grade:</strong> ${dominantGrade}</li>
             <li><strong>Weakness map:</strong> ${escapeHtml(weaknessMap)}</li>

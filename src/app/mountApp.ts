@@ -40,6 +40,7 @@ import { applyChessUi as applyChessUiImpl, landedBeatMs } from './ui/applyChessU
 import { renderScene as renderSceneUi } from './ui/renderScene'
 import { openedJustNow, showRewardBundles as showRewardBundlesUi } from './ui/showRewardBundles'
 import { renderDuelUi as renderDuelUiUi } from './ui/renderDuelUi'
+import { buildHonorsHtml } from './ui/honors'
 import { COMPACT_MEDIA_QUERY, createMobileBoardFitController, revealBoardIn } from './mobileBoardFit'
 import {
   cycleAiSearchSurfacePreference,
@@ -728,7 +729,10 @@ export function mountApp(app: HTMLDivElement) {
     btnChaptersBack.classList.remove('hidden')
     btnChaptersBack.textContent = '← Return to title'
     syncPhoneTopNav()
-    chapterProgressSlot.innerHTML = renderChapterProgressHtml(flow.highestUnlockedChapter)
+    chapterProgressSlot.innerHTML =
+      renderChapterProgressHtml(flow.highestUnlockedChapter) +
+      buildHonorsHtml(flow.getUnlockedTitles(), flow.getArchiveNotes())
+    syncPhoneDossierFolds(chapterProgressSlot)
     chapterList.innerHTML = ''
 
     const plateau = flow.chapter9Complete
@@ -828,7 +832,7 @@ export function mountApp(app: HTMLDivElement) {
             <span class="ch-idx" style="font-size:0.7rem">${escapeHtml(ch.title)}</span>
             <span class="ch-name">${escapeHtml(ch.subtitle)}</span>
             <span class="ch-era">${escapeHtml(ch.era)}</span>
-            <span class="lock-badge" style="font-size:0.7rem">Sealed passage</span>
+            <span class="lock-badge" style="font-size:0.7rem">Locked</span>
           </div>`
         : `<button type="button" class="chapter-btn" data-idx="${i}" aria-label="${i === flow.chapterIndex && flow.sceneIndex > 0 ? 'Resume' : 'Enter'} ${escapeHtml(ch.title)}: ${escapeHtml(ch.subtitle)}">
             <span class="chapter-btn__main">

@@ -17,17 +17,6 @@
 import { escapeHtml } from '../htmlEscape'
 import type { Chapter, MatchScene } from '../../types'
 
-const TIER_ABBREVIATIONS: Record<string, string> = {
-  'mini-boss': 'M',
-  boss: 'B',
-  counterpart: 'C',
-}
-
-function tierAbbreviation(scene: MatchScene, fallbackIndex: number): string {
-  const tier = scene.ladderTier ?? ''
-  return TIER_ABBREVIATIONS[tier] ?? String(fallbackIndex + 1)
-}
-
 export function buildLadderTrack(
   chapter: Chapter,
   currentSceneId: string,
@@ -45,8 +34,7 @@ export function buildLadderTrack(
         : done
           ? 'ltrack-dot ltrack-dot--done'
           : 'ltrack-dot'
-      const abbr = tierAbbreviation(m, i)
-      return `<span class="${cls}" title="${escapeHtml(m.opponentName)}" style="font-size:0.7rem">${abbr}</span>`
+      return `<span class="${cls}" title="${escapeHtml(m.opponentName)}" style="font-size:0.7rem">${i + 1}</span>`
     })
     .join('<span class="ltrack-line" aria-hidden="true"></span>')
   return `<div class="ladder-track">${dots}</div>`

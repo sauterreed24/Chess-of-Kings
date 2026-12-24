@@ -518,7 +518,7 @@ describe('GameFlow AI / puzzles', () => {
     flow.tryPlayerMove('g1', 'f3')
 
     const tip = onChessUpdate.mock.calls.at(-1)?.[0]?.coachTip
-    expect(tip).toMatch(/Rowan fire/)
+    expect(tip).toMatch(/Rowan's fire/)
     expect(tip).toMatch(/Developed/)
 
     await vi.advanceTimersByTimeAsync(500)

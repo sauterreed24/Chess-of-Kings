@@ -327,6 +327,26 @@ describe('matchHistory precision (accuracy) forward-compat', () => {
     expect(s?.matchHistory.map((m) => m.accuracy)).toEqual([100, 0, undefined, 76])
   })
 
+  it('sanitises the optional rating change and turning-point ply', () => {
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({
+        chapterIndex: 0,
+        sceneIndex: 0,
+        matchHistory: [
+          entry({ id: 'a', ratingDelta: -14, turningPly: 6 }),
+          entry({ id: 'b', ratingDelta: 1e9, turningPly: -3 }),
+          entry({ id: 'c', ratingDelta: '12', turningPly: null }),
+          entry({ id: 'd' }),
+        ],
+      }),
+    )
+    const h = loadSave()!.matchHistory
+    expect(h.map((m) => m.ratingDelta)).toEqual([-14, 400, undefined, undefined])
+    expect(h.map((m) => m.turningPly)).toEqual([6, 0, undefined, undefined])
+    expect('ratingDelta' in h[3]! || 'turningPly' in h[2]!).toBe(false)
+  })
+
   it('clamps negative and fractional chapterIndex/sceneIndex/highestUnlockedChapter safely', () => {
     localStorage.setItem(
       'calculus-of-kings-progress-v3',

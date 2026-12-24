@@ -508,11 +508,11 @@ export const PLAYABLE_CHAPTERS: Chapter[] = [
         lines: [
           {
             speaker: 'amara',
-            text: 'I made the right moves. I developed. I castled. I cannot explain why I lost.',
+            text: 'I made the moves I was taught. Center, pieces, king. I cannot explain why I lost.',
           },
           {
             speaker: 'alexion',
-            text: 'You played correctly in the abstract. But correct principles without correct timing produce nothing. You castled too late — the center had already opened.',
+            text: 'You played correctly in the abstract. But correct principles without correct timing produce nothing. You gave each rule its turn; the position was asking for one of them now.',
           },
           {
             speaker: 'reed',
@@ -604,7 +604,7 @@ export const PLAYABLE_CHAPTERS: Chapter[] = [
       },
 
       /* ────────────────────────────────────────────────────────────
-         LADDER RUNG 3 — The Scholar (Mini-Boss)
+         LADDER RUNG 3 — The Guard (Mini-Boss)
          ─────────────────────────────────────────────────────────── */
       {
         type: 'dialogue',
@@ -645,7 +645,7 @@ export const PLAYABLE_CHAPTERS: Chapter[] = [
       {
         type: 'match',
         id: 'c1-match-edred',
-        title: 'Encounter 3 of 6 — The Scholar (Mini-Boss)',
+        title: 'Encounter 3 of 6 — The Guard (Mini-Boss)',
         opponentName: 'Edred',
         opponentNote:
           'The court archive guard — tactical and aggressive. He plays the Dragon formation and creates kingside pressure. Castle decisively and counter-attack before he gains momentum.',

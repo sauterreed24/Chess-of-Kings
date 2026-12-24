@@ -144,6 +144,11 @@ export function shouldHonorMatchScript(opts: {
   return opts.roll < chance
 }
 
+/** A mate in one is on the board: the engine decides, not the script or the opening book. */
+export function mateInOneOnBoard(chess: Chess): boolean {
+  return chess.moves().some((san) => san.endsWith('#'))
+}
+
 export async function runAiTurn(host: AiTurnHost): Promise<void> {
   const sc = host.currentScene()
   if (host.isSceneTerminal()) {
@@ -178,7 +183,7 @@ export async function runAiTurn(host: AiTurnHost): Promise<void> {
       host.duelSession.roster.opponentId,
     )
     let openingPlayed = false
-    if (host.sanLog.length < 18) {
+    if (host.sanLog.length < 18 && !mateInOneOnBoard(host.chess)) {
       const bookSan = chooseOpeningBookMove(
         host.chess,
         profile.id,
@@ -254,6 +259,7 @@ export async function runAiTurn(host: AiTurnHost): Promise<void> {
     const profile = host.tuneProfileForMatch(adapted, m)
 
     const script = m.scriptedBlackSans
+    const rote = !mateInOneOnBoard(host.chess)
     const shouldUseScript = shouldHonorMatchScript({
       scriptLength: script?.length ?? 0,
       scriptIndex: host.getScriptedMoveIndex(),
@@ -261,7 +267,7 @@ export async function runAiTurn(host: AiTurnHost): Promise<void> {
       openingDiscipline: profile.openingDiscipline,
       roll: Math.random(),
     })
-    if (shouldUseScript && script) {
+    if (rote && shouldUseScript && script) {
       const san = script[host.getScriptedMoveIndex()]!
       try {
         await cadencePause(host, { san, to: '' }, profile.thinkTimeMs, performance.now())
@@ -274,7 +280,7 @@ export async function runAiTurn(host: AiTurnHost): Promise<void> {
       }
     }
 
-    if (!lastSan && host.sanLog.length < 20) {
+    if (rote && !lastSan && host.sanLog.length < 20) {
       const bookSan = chooseOpeningBookMove(
         host.chess,
         profile.id,

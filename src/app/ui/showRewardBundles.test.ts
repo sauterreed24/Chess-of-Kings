@@ -452,3 +452,31 @@ describe('try again from the costliest move', () => {
     }
   })
 })
+
+describe('the sheet shows the filed verdict', () => {
+  const sheet = (over: Record<string, unknown>, delta: number | null) =>
+    buildRewardOverlayHtml(
+      {
+        ...createRewardFlowWithoutHistory(),
+        getLadderRating: () => ({ rating: 814, peak: 828, rated: 1 }),
+        getLastRatingDelta: () => delta,
+        getLatestMatchHistoryEntry: () => ({ id: 'm', mode: 'match', outcome: 'loss', timestamp: 1, moves: 4, styleGrade: 'C', turningPointSan: 'e4', turningPly: 0, ...over }),
+        getLastRivalRemark: () => null,
+        getCostliestMomentLine: () => null,
+        getCostliestMomentPly: () => null,
+      } as unknown as GameFlow,
+      [],
+      { sanLog: ['e4', 'e5', 'Qh5', 'g6'], evalTrace: [], sanQuality: ['good', null, 'blunder', null], playerColor: 'w', matchOutcome: 'loss', status: 'x', canRetry: true } as unknown as ChessUiPayload,
+    )
+
+  it('uses the recorded turning point for this game only', () => {
+    expect(sheet({}, -14)).toContain('Turning point:</strong> 1. e4')
+    expect(sheet({ moves: 30 }, -14)).toContain('Turning point:</strong> 2. Qh5')
+    expect(sheet({ turningPly: undefined }, -14)).toContain('Turning point:</strong> 2. Qh5')
+  })
+
+  it('leaves an unknown rating change out', () => {
+    expect(sheet({}, -14)).toContain('>-14</span>')
+    expect(sheet({}, null)).not.toContain('reward-rating__delta')
+  })
+})

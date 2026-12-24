@@ -1029,7 +1029,7 @@ describe('applyChessUi — trial coach-up', () => {
         sanQuality: [null, null],
         canUndo: true,
         canHint: true,
-        coachTip: 'Developed — Amara symmetry punishes a half-built army.',
+        coachTip: 'Developed — Amara\'s symmetry punishes a half-built army.',
         aiPersona,
         boardGuide: 'Open the center',
       },

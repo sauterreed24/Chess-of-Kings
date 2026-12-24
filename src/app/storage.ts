@@ -326,14 +326,21 @@ export function loadSave(): SaveData | null {
               (x.replayStartFen === undefined || typeof x.replayStartFen === 'string')
             )
           }).map((entry) => {
-            /* `accuracy` arrived after launch: absent on old saves, and a
+            /* These arrived after launch: absent on old saves, and a
                hostile/corrupt value must clamp or vanish, never crash. */
-            const raw = (entry as { accuracy?: unknown }).accuracy
-            if (typeof raw === 'number' && Number.isFinite(raw)) {
-              return { ...entry, accuracy: Math.max(0, Math.min(100, Math.round(raw))) }
+            const { accuracy, ratingDelta, turningPly, ...rest } = entry as MatchHistoryEntry &
+              Record<'accuracy' | 'ratingDelta' | 'turningPly', unknown>
+            const clamped = (raw: unknown, min: number, max: number) =>
+              typeof raw === 'number' && Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.round(raw))) : null
+            const extra = {
+              accuracy: clamped(accuracy, 0, 100),
+              ratingDelta: clamped(ratingDelta, -400, 400),
+              turningPly: clamped(turningPly, 0, 2000),
             }
-            const { accuracy: _dropped, ...rest } = entry as MatchHistoryEntry & { accuracy?: unknown }
-            return rest as MatchHistoryEntry
+            return {
+              ...rest,
+              ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== null)),
+            } as MatchHistoryEntry
           }).slice(-MATCH_HISTORY_CAP))
         : [],
       rivalMemory: (() => {

@@ -4,7 +4,6 @@ import type { RewardBundle } from '../../types'
 import { ANNOUNCE_TEMPLATES, VERDICT_SHEET_COPY } from '../../data/strings'
 import { escapeHtml } from '../htmlEscape'
 import {
-  dynamicTrainingTitle,
   performanceDeltaLines,
 } from '../mainUiFormatters'
 import { styleGradeFromPayload, turningPointLine } from '../recap/styleGrade'
@@ -28,7 +27,11 @@ export function buildRatingSummaryLine(flow: GameFlow): string {
     trend.label === 'unproven'
       ? ''
       : ` · Form ${trend.label}${trend.delta ? ` ${escapeHtml(ratingDeltaLabel(trend.delta))}` : ''}`
-  return `<p class="chapters-lede reward-rating">Stratarch Rating: <strong>${ladder.rating}</strong> <span class="reward-rating__delta reward-rating__delta--${delta >= 0 ? 'up' : 'down'}">${escapeHtml(ratingDeltaLabel(delta))}</span>${peak}${precision}${form}</p>`
+  const change =
+    delta === null
+      ? ''
+      : ` <span class="reward-rating__delta reward-rating__delta--${delta >= 0 ? 'up' : 'down'}">${escapeHtml(ratingDeltaLabel(delta))}</span>`
+  return `<p class="chapters-lede reward-rating">Stratarch Rating: <strong>${ladder.rating}</strong>${change}${peak}${precision}${form}</p>`
 }
 
 export function buildRewardOverlayHtml(
@@ -67,7 +70,7 @@ export function buildRewardOverlayHtml(
           ${evalArc ?? ''}
           <ul>
             <li><strong>Style grade:</strong> ${styleGradeFromPayload(latestResolvedForRecap)}</li>
-            <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap))}</li>
+            <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap, recordedTurn(flow, latestResolvedForRecap)))}</li>
             <li><strong>Result:</strong> ${escapeHtml(latestResolvedForRecap.status)}</li>
             ${flow.getLastRivalRemark() ? `<li><strong>Rival:</strong> ${escapeHtml(flow.getLastRivalRemark()!)}</li>` : ''}
             <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span><button type="button" class="ghost" id="btn-reward-moment"${returnMove ? '' : ' hidden'}>${returnMoveLabel(returnMove)}</button></li>
@@ -126,7 +129,6 @@ export function buildRewardOverlayHtml(
   const deltaLines = last
     ? performanceDeltaLines(hist, last).map((line) => `<li>${escapeHtml(line)}</li>`).join('')
     : `<li>${VERDICT_SHEET_COPY.firstRated}</li>`
-  const trainingTitle = dynamicTrainingTitle(last?.timestamp ?? Date.now())
   const cards = html
     .split('</div>')
     .filter(Boolean)
@@ -148,7 +150,7 @@ export function buildRewardOverlayHtml(
         ${sealCard}
         ${cards}
         <div class="reward-card">
-          <h4>${escapeHtml(trainingTitle)}</h4>
+          <h4>Next Practice Focus</h4>
           <ul>${trainingFocus}</ul>
         </div>
         <div class="reward-card reward-card--stagger" style="--stagger:6">
@@ -168,6 +170,12 @@ export function buildRewardOverlayHtml(
           <button type="button" class="${canCampaignRetry ? 'ghost' : 'primary'}" id="btn-reward-close"${offer ? ' data-autofocus' : ''}${!canCampaignRetry && !isDuelOverlay ? ' data-advance="1"' : ''}>${canCampaignRetry ? 'Inspect board' : 'Advance'}</button>
         </div>
       </div>`
+}
+
+/** The turning point filed with this game's record: a reload re-reads the game and could name another move. */
+function recordedTurn(flow: GameFlow, recap: ChessUiPayload): number | undefined {
+  const last = flow.getLatestMatchHistoryEntry()
+  return last && last.outcome === recap.matchOutcome && last.moves === recap.sanLog.length ? last.turningPly : undefined
 }
 
 const returnMoveLabel = (move: number | null) => (move ? `Try again from move ${move}` : '')

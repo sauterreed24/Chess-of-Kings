@@ -33,7 +33,7 @@ describe('buildLadderTrack', () => {
     expect(buildLadderTrack(chapter([matchScene({ id: 'm1', opponentName: 'A' })]), 'm1', [])).toBe('')
   })
 
-  it('marks current, done, and pending dots; abbreviates boss/mini-boss/counterpart tiers', () => {
+  it('marks current, done, and pending dots, numbered like the "Encounter N of M" titles', () => {
     const ch = chapter([
       matchScene({ id: 'm1', opponentName: 'Amara' }),
       matchScene({ id: 'm2', opponentName: 'Lukas', ladderTier: 'mini-boss' }),
@@ -44,10 +44,7 @@ describe('buildLadderTrack', () => {
     expect(html).toContain('ladder-track')
     expect(html).toContain('ltrack-dot--done')
     expect(html).toContain('ltrack-dot--current')
-    expect(html).toContain('>1<')
-    expect(html).toContain('>M<')
-    expect(html).toContain('>B<')
-    expect(html).toContain('>C<')
+    expect([...html.matchAll(/>(\w+)<\/span>/g)].map((m) => m[1])).toEqual(['1', '2', '3', '4'])
     expect(html).toContain('font-size:0.7rem')
     expect(html).toContain('Amara')
     expect(html).toContain('Lukas')

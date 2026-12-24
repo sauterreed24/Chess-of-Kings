@@ -578,3 +578,56 @@ describe('try again from the costliest move', () => {
     expect(flow.chess.isCheckmate()).toBe(true)
   })
 })
+
+describe('a reload keeps the lesson and the verdict', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const reload = (f: Internals, history: MatchHistoryEntry[]) => {
+    const snap = buildInProgressSnapshot(f.snapshotBuildContext())
+    const again = atAmara(history)
+    again.f.snapshots.setPendingSnapshot(snap)
+    again.f.refreshScene()
+    return again
+  }
+
+  it('a game reloaded midway still names its costliest move when it ends', async () => {
+    const first = atAmara()
+    await playF3(first.flow)
+    const { flow, f } = reload(first.f, [])
+    f.scriptedMoveIndex = 99
+    expect(f.sanLog).toEqual(['f3', 'e5'])
+    expect(f.evalTrace).toHaveLength(2)
+    await playG4AndGetMated(flow)
+    expect(f.evalTrace).toHaveLength(4)
+    expect(f.evalTrace.every(Number.isFinite)).toBe(true)
+    expect(flow.getCostliestMomentLine()).toContain('2. g4 allowed a forced mate')
+    expect(flow.costliestMoveNumber()).toBe(2)
+  })
+
+  it('a finished game reloaded keeps its lesson, rating change and turning point', async () => {
+    const first = atAmara()
+    await playF3(first.flow)
+    await playG4AndGetMated(first.flow)
+    const delta = first.flow.getLastRatingDelta()
+    const record = first.f.matchHistory[0]!
+    expect(delta).toBeLessThan(0)
+    expect(record.ratingDelta).toBe(delta)
+    expect(first.f.sanLog[record.turningPly!]).toBe(record.turningPointSan)
+
+    const { flow, f } = reload(first.f, [record])
+    expect(flow.getLastRatingDelta()).toBe(delta)
+    expect(flow.getCostliestMomentLine()).toContain('2. g4')
+    expect(flow.returnToCostliestMoment()).toBe(true)
+    expect(flow.chess.fen()).toBe(FOOLS_FEN)
+    expect(f.matchHistory).toHaveLength(1)
+
+    /* A record from before the field: the sheet leaves the change out, not "0". */
+    const { ratingDelta: _r, ...old } = record
+    expect(reload(first.f, [old as MatchHistoryEntry]).flow.getLastRatingDelta()).toBeNull()
+  })
+})

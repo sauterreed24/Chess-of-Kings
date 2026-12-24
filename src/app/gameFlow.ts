@@ -390,7 +390,7 @@ export class GameFlow {
   private rivalMemory: Record<string, RivalMemoryEntry> = {}
   private ladder: LadderRating = defaultLadderRating()
   /** Signed rating change from the most recently resolved rated game (for UI). */
-  private lastRatingDelta = 0
+  private lastRatingDelta: number | null = 0
   private sceneTendencies: PlayerTendencyProfile = {
     flankPawnPushes: 0,
     earlyQueenMoves: 0,
@@ -547,12 +547,13 @@ export class GameFlow {
       this.history = recovery.history
       this.sanLog = recovery.sanLog
       this.sanQuality = recovery.sanQuality
-      this.evalTrace = [] /* session-only; recap falls back gracefully */
+      this.evalTrace = this.sanLog.map(() => NaN) /* not saved: refilled for the recap (fillEvalTrace) */
       this.rivalResignedFen = snap.rivalResigned ? snap.fen : null
       this.sceneTendencies = { ...snap.sceneTendencies }
       this.lastCoachTip = 'Restored'
       this.sessionRecoveredNotice = true
       this.restoreScoredOutcome(snap)
+      this.restoreRecap()
       return true
     }
 
@@ -564,7 +565,7 @@ export class GameFlow {
     this.history = recovery.history
     this.sanLog = recovery.sanLog
     this.sanQuality = recovery.sanQuality
-    this.evalTrace = [] /* session-only; recap falls back gracefully */
+    this.evalTrace = this.sanLog.map(() => NaN) /* not saved: refilled for the recap (fillEvalTrace) */
     this.rivalResignedFen = snap.rivalResigned && snap.mode === 'match' ? snap.fen : null
     /* Keep the attempt's frozen relief step: a loss recorded and then undone
        before the reload must not ease this same game. */
@@ -581,6 +582,7 @@ export class GameFlow {
         sc.type === 'match' &&
         Math.min(SAVED_RELIEF_STREAK_CAP, this.reliefStreakFor(sc.id)) > Math.min(SAVED_RELIEF_STREAK_CAP, snap.reliefStreak),
     )
+    this.restoreRecap()
     return true
   }
 
@@ -611,6 +613,33 @@ export class GameFlow {
     }
     this.scoredOutcome = lossSinceStart ? 'loss' : board
     this.studying = lossSinceStart && board !== 'loss'
+  }
+
+  /** A finished game reloaded: its verdict sheet teaches the same lesson as before the reload. */
+  private restoreRecap() {
+    if ((this.mode !== 'match' && this.mode !== 'duel') || this.studying || !this.boardMatchOutcome()) return
+    this.fillEvalTrace()
+    this.queueCostliestLesson()
+    this.lastRatingDelta = this.latestRecordForThisGame()?.ratingDelta ?? null
+  }
+
+  /** Score the plies played before a reload (the trace is not saved): one shallow probe each. */
+  private fillEvalTrace() {
+    this.evalTrace.forEach((v, i) => {
+      const fen = this.history[i + 1]
+      if (!Number.isNaN(v) || !fen) return
+      const { score } = searchFen(fen, { maxDepth: 1, maxNodes: 2000, maxTimeMs: 1000 })
+      this.evalTrace[i] = Math.max(-1200, Math.min(1200, fen.split(' ')[1] === 'w' ? score : -score))
+    })
+  }
+
+  private queueCostliestLesson() {
+    this.pendingCostliest = {
+      sanLog: [...this.sanLog],
+      evalTrace: [...this.evalTrace],
+      history: [...this.history],
+      playerColor: this.playerColor,
+    }
   }
 
   /** Latest history entry for the rival on this board (match scene, or duel variant and opponent). */
@@ -670,13 +699,17 @@ export class GameFlow {
     return { ...this.ladder }
   }
 
-  /** Signed rating change from the most recently resolved rated game. */
-  getLastRatingDelta(): number {
+  /** Signed rating change of the last scored game; null after a reload of a game saved without it. */
+  getLastRatingDelta(): number | null {
     return this.lastRatingDelta
   }
 
   getUnlockedTitles(): string[] {
     return [...this.titleUnlocks]
+  }
+
+  getArchiveNotes(): string[] {
+    return [...this.codexUnlocks]
   }
 
   getChronicleEchoes(): string[] {
@@ -1670,6 +1703,7 @@ export class GameFlow {
       ? this.duelSession?.roster.opponentName ?? 'Duel Opponent'
       : this.matchScene?.opponentName ?? 'Opponent'
 
+    this.fillEvalTrace()
     const recapInput = {
       sanLog: this.sanLog,
       sanQuality: this.sanQuality,
@@ -1693,6 +1727,7 @@ export class GameFlow {
       moves: this.sanLog.length,
       styleGrade: styleGradeFromPayload(recapInput),
       turningPointSan,
+      turningPly: turningIdx,
       replaySans: replay.sans,
       replayStartFen: replay.startFen,
       accuracy: accuracy ?? undefined,
@@ -1731,9 +1766,10 @@ export class GameFlow {
       calibrationRating: updateRivalCalibrationRating(prev.calibrationRating, outcome),
     }
 
+    const entry = this.matchHistory[this.matchHistory.length - 1]!
     const prevRating = this.ladder.rating
     this.ladder = applyRatingResult(this.ladder, this.currentOpponentRating(), outcome, accuracy)
-    this.lastRatingDelta = this.ladder.rating - prevRating
+    this.lastRatingDelta = entry.ratingDelta = this.ladder.rating - prevRating
 
     /* Let the rival react in their own voice — they should feel like a
        player who remembers you, not an engine with a label. */
@@ -1763,12 +1799,7 @@ export class GameFlow {
 
     this.lastCostliestLine = null
     this.lastCostliestPly = null
-    this.pendingCostliest = {
-      sanLog: [...this.sanLog],
-      evalTrace: [...this.evalTrace],
-      history: [...this.history],
-      playerColor: this.playerColor,
-    }
+    this.queueCostliestLesson()
 
     this.persist()
   }

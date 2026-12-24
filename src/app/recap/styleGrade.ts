@@ -116,6 +116,6 @@ export function turningPointIndex(p: RecapPayload): number {
   return idx
 }
 
-export function turningPointLine(p: RecapPayload): string {
-  return formatSanAt(p, turningPointIndex(p))
+export function turningPointLine(p: RecapPayload, recordedPly?: number): string {
+  return formatSanAt(p, recordedPly ?? turningPointIndex(p))
 }
