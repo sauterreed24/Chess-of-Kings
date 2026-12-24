@@ -69,6 +69,7 @@ export type MountDomRefs = {
   turnPulseEl: HTMLSpanElement
   moveCounterEl: HTMLSpanElement
   aiPersonaEl: HTMLParagraphElement
+  rivalFaceEl: HTMLElement
   aiFlavorEl: HTMLParagraphElement
   tacticalPulseEl: HTMLParagraphElement
   boardGuide: HTMLParagraphElement

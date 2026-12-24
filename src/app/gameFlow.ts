@@ -23,6 +23,7 @@ import { isDeadDrawFen } from './ai/deadDraw'
 import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
+import type { FinishedGame } from './practice/practiceStore'
 import { styleGradeFromPayload, turningPointIndex } from './recap/styleGrade'
 import { activeTrials, type TrialId } from './trials'
 import { describeHint } from './play/hintReason'
@@ -166,6 +167,8 @@ export type ChessUiPayload = {
   playerColor: 'w' | 'b'
   mentorInsight: string | null
   aiPersona: string | null
+  /** Who sits across a match or duel board (their portrait). */
+  rivalName: string | null
   aiFlavor: string | null
   tacticalPulse: string | null
   sessionRecovered: boolean
@@ -205,6 +208,8 @@ export type FlowHandlers = {
   onCampaignFinished: () => void
   /** Fires when localStorage save could not be written (quota, private mode, etc.). */
   onPersistFailure?: () => void
+  /** A match or duel was scored: its moves, for "Practice your mistakes". */
+  onGameScored?: (game: FinishedGame) => void
 }
 
 export class GameFlow {
@@ -1169,6 +1174,7 @@ export class GameFlow {
       mentorInsight:
         this.mode === 'puzzle' || this.mode === 'calibration' ? null : this.computeMentorInsight(),
       aiPersona: this.currentAiPersona(),
+      rivalName: (this.mode === 'duel' ? this.duelSession?.roster.opponentName : this.mode === 'match' ? this.matchScene?.opponentName : null) ?? null,
       aiFlavor: this.currentAiFlavor(),
       tacticalPulse:
         this.mode === 'puzzle' || this.mode === 'calibration' ? null : this.lastTacticalPulse,
@@ -1727,6 +1733,13 @@ export class GameFlow {
     const turningPointSan = this.sanLog[turningIdx] ?? '...'
     const replay = this.replaySliceFromLog(turningIdx)
     const accuracy = accuracyFromQualities(this.sanQuality)
+    this.handlers.onGameScored?.({
+      sanLog: this.sanLog,
+      evalTrace: this.evalTrace,
+      history: this.history,
+      playerColor: this.playerColor,
+      rival: opponentLabel,
+    })
     this.matchHistory.push({
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       timestamp: Date.now(),

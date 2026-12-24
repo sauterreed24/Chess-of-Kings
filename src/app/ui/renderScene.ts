@@ -1,4 +1,5 @@
 import type { Chapter, MatchScene, Scene } from '../../types'
+import { cameoIdFor, cameoSvg } from '../../data/art/cameos'
 import { escapeHtml } from '../htmlEscape'
 import {
   aiTraitBars,
@@ -46,6 +47,7 @@ export function renderScene(
   dom.app.querySelector('#play-chapter-sub')!.textContent = chapter.title
   dom.app.querySelector('#play-philosophy')!.textContent = chapter.philosophy
   dom.playScreen.setAttribute('data-theme', chapter.themeClass)
+  dom.playScreen.dataset.chapter = chapter.id
   
   const total = chapter.scenes.length
   dom.sceneProgress.textContent = `Passage ${sceneIndex + 1} · ${total}`
@@ -164,7 +166,7 @@ export function renderScene(
         const talkMs = Math.max(420, durationMs - delayMs)
         lineDelayMs += Math.min(1600, talkMs + 170)
         return `<div class="line line--stagger" data-voice="${escapeHtml(speakerVoiceFor(l.speaker))}" data-spoken-duration-ms="${durationMs}" style="--d:${i}; --line-delay:${delayMs}ms; --line-talk-ms:${talkMs}ms">
-          <span class="speaker-seal" aria-hidden="true">${escapeHtml(speakerSigilFor(l.speaker))}</span>
+          <span class="speaker-seal" aria-hidden="true">${cameoSvg(l.speaker) || escapeHtml(speakerSigilFor(l.speaker))}</span>
           <span class="who" data-speaker="${escapeHtml(l.speaker)}">${escapeHtml(labelForSpeaker(l.speaker))}</span>
           <p class="said">${spokenLineText(l.text, speakerCadenceMs(l.speaker))}</p>
         </div>`
@@ -218,6 +220,7 @@ export function renderScene(
     dom.narrativeBody.innerHTML = `
       <div class="match-card">
         <div class="match-card__top">
+          ${cameoSvg(cameoIdFor(scene.opponentName) ?? '')}
           <div class="match-card__header">
             <span class="match-card__vs">vs.</span>
             <strong class="match-card__name">${escapeHtml(scene.opponentName)}</strong>

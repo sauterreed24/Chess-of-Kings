@@ -19,6 +19,13 @@ describe('describeHint', () => {
     expect(describeHint({ san: 'd4', piece: 'p' }, false)).toContain('centre')
   })
 
+  it('claims the centre only for a move that goes there', () => {
+    for (const move of [{ san: 'a3', piece: 'p' }, { san: 'Bh5', piece: 'b' }, { san: 'e8=N', piece: 'p' }, { san: 'Nd2', piece: 'n' }]) {
+      expect(describeHint(move, false)).not.toMatch(/cent/)
+    }
+    expect(describeHint({ san: 'Nge4', piece: 'n' }, false)).toContain('central')
+  })
+
   it('does not flag a pawn as "under pressure" (pawns are cheap)', () => {
     expect(describeHint({ san: 'e4', piece: 'p' }, true)).toContain('centre')
   })

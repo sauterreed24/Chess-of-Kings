@@ -2,7 +2,8 @@ const FOCUSABLE =
   'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 function isVisible(el: HTMLElement): boolean {
-  if (el.hidden) return false
+  /* A board's squares: one of the 64 takes Tab, arrows reach the rest. */
+  if (el.tabIndex < 0 || el.closest('[hidden], .hidden')) return false
   if (el.getAttribute('aria-hidden') === 'true') return false
   if (!document.contains(el)) return false
   return true

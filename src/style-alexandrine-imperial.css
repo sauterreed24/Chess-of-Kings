@@ -5,18 +5,16 @@
   box-shadow: 0 12px 38px #0009, inset 0 -1px #e8c97e48;
 }
 
-.title-hero__plate,.chapters-wrap,.duel-panel,.instrument-frame,.manuscript-panel,.reward-sheet {
+.chapters-wrap,.duel-panel,.instrument-frame,.manuscript-panel,.reward-sheet {
   border-color: #e8c97e36;
-  box-shadow: var(--shadow-deep), inset 0 0 0 1px #e8c97e22, inset 0 0 52px #2a609424;
+  box-shadow: var(--shadow-deep), inset 0 0 0 1px #e8c97e14;
+  /* The one surface every large panel is cut from: stone at night, lit from above in the chapter's colour. */
+  background: linear-gradient(var(--lit), #0c1218 22rem, #090c10);
 }
 
 .chapters-wrap {
   padding: clamp(.9rem,2vw,1.2rem);
   border-radius: 14px;
-  background:
-    radial-gradient(circle at 12% 6%, #e8c97e34, transparent 24%),
-    radial-gradient(circle at 92% 0, #2a609438, transparent 36%),
-    linear-gradient(140deg, #3a2a17 0%, #100b06 46%, #050403 100%);
 }
 
 .instrument-frame:has(.status-pill--thinking) .board-brass {

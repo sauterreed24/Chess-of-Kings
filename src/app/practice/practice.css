@@ -1,0 +1,28 @@
+.practice { width: min(560px, calc(100vw - 1rem)); max-height: min(96svh, 900px); --lit: #122929; }
+.practice [hidden] { display: none; }
+.practice__head { display: flex; align-items: center; gap: 0.7rem; margin: 0.3rem 0 0.4rem; }
+.practice__face:not(:empty) { width: 3.4rem; margin: 4px; }
+.practice__count { margin: 0; font-family: var(--font-mono); font-size: 0.72rem; color: var(--gold-bright); }
+.practice__head > .ghost { margin-left: auto; min-height: 44px; padding-inline: 0.9rem; }
+.practice__title { margin: 0; font-family: var(--font-display); font-size: clamp(0.95rem, 4.4vw, 1.15rem); font-weight: 600; color: var(--ivory); }
+.practice__ask { margin: 0 0 0.6rem; font-size: 0.95rem; line-height: 1.35; }
+/* The largest square that leaves the words and buttons in view. */
+.practice__board { width: min(100%, 96svh - 17.5rem); max-width: none; margin: 0 auto; box-shadow: 0 6px 18px #0008; }
+/* Two lines always, so the board and the buttons stay put when an answer appears. */
+.practice__say { min-height: 2.7em; margin: 0.6rem 0 0; font-size: 0.95rem; line-height: 1.35; }
+.practice__say[data-tone='good'] { color: #a9dca0; }
+.practice__say[data-tone='bad'] { color: #f0a080; }
+.practice__actions { display: flex; gap: 0.5rem; min-height: 3.9rem; position: static; background: none; box-shadow: none; }
+.practice__actions button { flex: 1 1 0; min-height: 44px; }
+.practice__actions .primary { order: -1; }
+/* On its side a phone has no height to spare: the board stands beside the words. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .practice:has(.practice__board:not([hidden])) {
+    display: grid;
+    width: min(820px, 100vw);
+    grid-template: auto auto 1fr auto / auto minmax(0, 1fr);
+    gap: 0 1rem;
+  }
+  .practice__board { grid-area: 1 / 1 / span 4; width: calc(96svh - 2.6rem); }
+  .practice__board ~ *, .practice:has(.practice__board:not([hidden])) > :not(.practice__board) { grid-column: 2; }
+}

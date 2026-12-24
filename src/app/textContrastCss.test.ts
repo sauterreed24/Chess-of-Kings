@@ -38,12 +38,21 @@ function ruleBody(selector: string): string {
 
 describe('text tokens', () => {
   for (const text of ['--gold-dim', '--muted']) {
-    for (const surface of ['--ink', '--panel', '--panel-elevated']) {
+    for (const surface of ['--ink', '--panel']) {
       it(`${text} reads at AA on ${surface}`, () => {
         expect(contrast(token(text), token(surface))).toBeGreaterThanOrEqual(4.5)
       })
     }
   }
+
+  it('reads at AA on every panel, whichever chapter lights it', () => {
+    const practice = readFileSync(resolve(HERE, 'practice', 'practice.css'), 'utf8')
+    const lit = [...(CSS + practice).matchAll(/--lit: (#[0-9a-f]{6})/g)].map((m) => m[1]!)
+    expect(lit.length).toBeGreaterThan(10)
+    for (const surface of lit) {
+      for (const text of ['--gold-dim', '--muted']) expect(contrast(token(text), surface), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
 
   it('keeps --gold-dim visibly dimmer than --gold so the label hierarchy survives', () => {
     expect(luminance(token('--gold-dim'))).toBeLessThan(luminance(token('--gold')) * 0.8)
@@ -63,8 +72,8 @@ describe('labels on tinted surfaces', () => {
 })
 
 describe('duel archive layout', () => {
-  it('gives rival rows one column so names are not squeezed by the stamp', () => {
-    expect(ruleBody('.duel-row')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\);/)
+  it('gives rival rows a portrait and one text column, so names are not squeezed by the stamp', () => {
+    expect(ruleBody('.duel-row')).toMatch(/grid-template-columns:\s*auto minmax\(0, 1fr\);/)
   })
 
   it('sets selects to 1rem so they read in Cormorant and iOS does not zoom on focus', () => {
