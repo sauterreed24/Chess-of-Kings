@@ -376,11 +376,11 @@ export function applyChessUi(
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${p.boardGuide}`)
       spokenMove = ''
     }
-  } else if (sealedQuiet) {
+  } else if (sealedQuiet || calibrationComplete) {
     const key = `sealed|${p.ledgerFp}`
     if (key !== play.announcedOutcomeKey) {
       play.announcedOutcomeKey = key
-      sfx.playEventSfx('solved')
+      if (sealedQuiet) sfx.playEventSfx('solved')
       announcer.say(`${spokenMove ? `${spokenMove} ` : ''}${ANNOUNCE_TEMPLATES.proofSealed}`)
       spokenMove = ''
     }

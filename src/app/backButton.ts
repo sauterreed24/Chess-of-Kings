@@ -24,6 +24,8 @@ export function attachBackButton(win: Window, deps: BackButtonDeps): void {
   /* Everything that opens does so from a press; look once its handlers have run. */
   const later = () => win.setTimeout(arm, 0)
   win.addEventListener('click', later)
+  /* A dragged move ends without a click. */
+  win.addEventListener('pointerup', later)
   win.addEventListener('keydown', later)
   win.addEventListener('popstate', () => {
     if (!armed) return
@@ -35,4 +37,6 @@ export function attachBackButton(win: Window, deps: BackButtonDeps): void {
     deps.dismiss()
     later()
   })
+  /* A saved game opens on its board with no press at all. */
+  later()
 }

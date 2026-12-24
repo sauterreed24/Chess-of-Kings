@@ -615,7 +615,8 @@ export class GameFlow {
     this.studying = lossSinceStart && board !== 'loss'
   }
 
-  /** A finished game reloaded: its verdict sheet teaches the same lesson as before the reload. */
+  /** A finished game reloaded: its verdict sheet teaches a verified lesson again. The refilled
+      trace is shallower than live play's, so a long game may get another of its costly moves. */
   private restoreRecap() {
     if ((this.mode !== 'match' && this.mode !== 'duel') || this.studying || !this.boardMatchOutcome()) return
     this.fillEvalTrace()
@@ -2858,8 +2859,9 @@ export class GameFlow {
   costliestMoveNumber(): number | null {
     const ply = this.lastCostliestPly
     if (ply === null || !this.scoredOutcome || this.isFinalOverTheBoard()) return null
-    const fen = this.history[ply]
-    return fen && ply < this.sanLog.length ? Number(fen.split(' ')[5]) || null : null
+    /* Numbered from this board's first move, like the ledger and the lesson line:
+       a scene's FEN may start its own counter later (c1-boss at 2). */
+    return ply < this.sanLog.length ? Math.floor(ply / 2) + 1 : null
   }
 
   /** Put the board back to just before the costliest move, as a study line (nothing more is scored). */
@@ -2900,6 +2902,9 @@ export class GameFlow {
     if (this.mode === 'calibration') {
       this.calibrationMoves = Math.max(0, this.calibrationMoves - 1)
     }
+    /* The rival's opening script goes back with the board: no sixth line at move one. */
+    const rivalPlies = this.history.slice(1).filter((fen) => fen.split(' ')[1] === this.playerColor).length
+    this.scriptedMoveIndex = Math.min(this.scriptedMoveIndex, rivalPlies)
     this.chess.load(this.history[this.history.length - 1]!)
 
     this.board?.draw(this.chess, null, {

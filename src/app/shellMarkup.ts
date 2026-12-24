@@ -149,7 +149,7 @@ export function getShellMarkup(): string {
                 <div id="narrative-body" class="narrative-body narrative-body--dialogue" tabindex="-1"></div>
                 <div class="narrative-actions">
                   <button type="button" class="primary primary--advance" id="btn-next" disabled>
-                    <span class="btn-advance-label">Advance</span>
+                    <span class="btn-advance-label" id="btn-next-label">Advance</span>
                     <span class="btn-advance-hint" id="btn-next-hint"></span>
                   </button>
                   <button type="button" class="ghost ghost--tool ghost--skip hidden" id="btn-skip-ahead">I know the rules — straight to the board →</button>

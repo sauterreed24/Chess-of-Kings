@@ -5761,4 +5761,20 @@ test.describe('PASS 159: input that does what the hand expects', () => {
       await expect(page.locator('#btn-next')).toBeInViewport({ ratio: 1 })
     })
   }
+
+  test('keyboard focus survives the step from the last passage to the first board on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('./')
+    await page.locator('#btn-enter-archive').click()
+    await page.locator('.chapter-btn').first().click()
+    await expect(page.locator('#narrative-body')).toBeFocused()
+    const label = page.locator('.btn-advance-label')
+    for (let i = 0; i < 60 && (await label.textContent()) !== 'Prove'; i++) {
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(430) /* the double-tap guard */
+    }
+    await expect(label).toHaveText('Prove')
+    await expect(page.locator('#btn-next')).toHaveAccessibleName(/prove 4 remaining/i)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+  })
 })

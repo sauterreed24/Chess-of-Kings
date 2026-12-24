@@ -568,6 +568,30 @@ describe('try again from the costliest move', () => {
     expect(counts()).toEqual(before)
   })
 
+  it('counts moves from the board’s first one, like the ledger, when a scene’s FEN starts later', () => {
+    const { flow, f } = atAmara()
+    /* c1-boss starts at move 2 of its FEN. */
+    const start = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 2'
+    f.history = Array.from({ length: 9 }, () => start)
+    f.sanLog = ['Bc4', 'Nc6', 'a3', 'Bc5', 'a4', 'Qh4', 'h3', 'Qxf2#']
+    Object.assign(f, { scoredOutcome: 'loss', lastCostliestPly: 6, lastCostliestLine: '4. h3 allowed a forced mate.' })
+    expect(flow.costliestMoveNumber()).toBe(4)
+  })
+
+  it('takes the rival’s opening script back with the board', async () => {
+    const { flow, f } = atAmara()
+    flow.tryPlayerMove('a2', 'a4')
+    await vi.advanceTimersByTimeAsync(5000)
+    flow.tryPlayerMove('h2', 'h4')
+    await vi.advanceTimersByTimeAsync(5000)
+    f.scriptedMoveIndex = 5
+    Object.assign(f, { scoredOutcome: 'loss', lastCostliestPly: 2, lastCostliestLine: '2. h4 cost about 1.0 pawns.' })
+    expect(flow.returnToCostliestMoment()).toBe(true)
+    expect(f.scriptedMoveIndex, 'one rival move is still on the board').toBe(1)
+    flow.undo()
+    expect(f.scriptedMoveIndex).toBe(0)
+  })
+
   it('is not offered after a win', () => {
     const { flow, f } = atAmara()
     setPosition(flow, WIN_FEN)

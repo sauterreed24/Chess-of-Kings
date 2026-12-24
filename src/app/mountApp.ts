@@ -1188,8 +1188,11 @@ export function mountApp(app: HTMLDivElement) {
     }
     sfx.playEventSfx('advance')
     const had = document.activeElement === btnNext
+    /* Phones hide the text panel on a board scene: focus must not go with it. */
+    const hadText = document.activeElement === narrativeBody
     flow.advanceScene()
     updateAdvance(flow)
+    if (hadText) focusPassage()
     if (had && (btnNext.disabled || document.activeElement !== btnNext)) {
       const target = advanceFocusTarget()
       if (target === btnNext) btnNext.focus({ preventScroll: true })
@@ -1273,7 +1276,10 @@ export function mountApp(app: HTMLDivElement) {
     if (ok || narrative) btnNextHint.textContent = ok && !narrative && hint ? `→ ${hint}` : ''
     const blockedProof = !ok && !narrative
     btnNextLabel.textContent = revealPending ? 'Reveal' : readOn ? 'Read on' : blockedProof ? 'Prove' : 'Advance'
-    /* A blocked proof is named by its own text, so the reason ("Requires victory") is read too (KS9-7). */
+    /* A blocked proof is named by label and reason ("Prove Requires victory"), also
+       where the docked phone button has no room to show the reason (KS9-7). */
+    if (blockedProof) btnNext.setAttribute('aria-labelledby', 'btn-next-label btn-next-hint')
+    else btnNext.removeAttribute('aria-labelledby')
     if (blockedProof) btnNext.removeAttribute('aria-label')
     else btnNext.setAttribute('aria-label', revealPending ? 'Reveal dialogue' : readOn ? 'Read on: more text below' : 'Advance')
     if (revealPending) btnNextHint.textContent = 'then Advance'

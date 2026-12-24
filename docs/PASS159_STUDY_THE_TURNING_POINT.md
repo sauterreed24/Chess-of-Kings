@@ -25,7 +25,8 @@ as a fresh game that could count again. The save key and version are unchanged. 
 fields is read as before (the result is inferred), and an unknown value is ignored.
 
 History entries also keep `ratingDelta` and `turningPly`, both optional. A reload used to show a rating
-change of 0, and could name another turning point than the one shown the first time.
+change of 0 and no lesson, and could name another turning point than the one shown the first time.
+(The lesson is worked out again after a reload, so a long game may name another of its costly moves.)
 
 ## 3. Things that are true
 

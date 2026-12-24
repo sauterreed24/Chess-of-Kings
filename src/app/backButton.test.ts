@@ -17,7 +17,7 @@ function setup(state: unknown = null) {
     win.dispatchEvent(new Event('popstate'))
     vi.runAllTimers()
   }
-  return { open, history, dismiss, press, back }
+  return { open, history, dismiss, press, back, win }
 }
 
 describe('Back button', () => {
@@ -60,5 +60,18 @@ describe('Back button', () => {
     expect(history.pushState).not.toHaveBeenCalled()
     back()
     expect(dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('is ready for a board that opened by itself, and after a drag, which has no click', () => {
+    const { open, back, history, dismiss, win } = setup()
+    open.push('board')
+    vi.runAllTimers()
+    expect(history.pushState).toHaveBeenCalledTimes(1)
+    back()
+    expect(dismiss).toHaveBeenCalledTimes(1)
+    open.push('board')
+    win.dispatchEvent(new Event('pointerup'))
+    vi.runAllTimers()
+    expect(history.pushState).toHaveBeenCalledTimes(2)
   })
 })

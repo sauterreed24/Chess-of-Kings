@@ -264,6 +264,16 @@ describe('applyChessUi', () => {
     expect(announcer.say).not.toHaveBeenCalled()
   })
 
+  it('says when the calibration board has its last move: Advance is open', () => {
+    const chess = new Chess()
+    chess.move('g3')
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    const rt = { dom: refs(), play: createMountPlayState(), getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer }
+    const cb = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi({ ...payload(chess), playerColor: 'w', calibration: { current: 4, target: 4 }, sanLog: ['g3'] }, rt, cb)
+    expect(announcer.say).toHaveBeenCalledExactlyOnceWith('White pawn g2 to g3. Proof sealed. Advance when ready.')
+  })
+
   it('folds a mating reply into the single outcome announcement', () => {
     const chess = new Chess()
     for (const san of ['f3', 'e5', 'g4']) chess.move(san)

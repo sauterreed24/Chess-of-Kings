@@ -337,7 +337,7 @@ html.force-reduced-motion .title-hero__plate { backdrop-filter: none; }
   letter-spacing: 0.05em;
   font-variant-ligatures: none;
   margin: 0 auto .45rem;
-  max-width: 12ch;
+  max-width: 13ch;
   line-height: 1.06;
   color: var(--marble);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 0 48px rgba(201, 169, 98, 0.26);
@@ -1413,7 +1413,7 @@ html.force-reduced-motion .title-hero__plate { backdrop-filter: none; }
 .btn-advance-label { font-size: 0.7rem; letter-spacing: 0.2em; }
 .btn-advance-hint {
   font-family: var(--font-mono); font-size: 0.56rem;
-  letter-spacing: 0.06em; color: rgba(10,9,8,0.5); font-weight: 500;
+  letter-spacing: 0.06em; opacity: 0.75; font-weight: 500;
 }
 .narrative-kbd-hint {
   margin: 0.65rem 0 0;
@@ -3835,6 +3835,8 @@ html.perf-lean :is(.status-pill--thinking,.primary--ready,.board-stage--victory 
    hunt. Applies on top of the bounded-narrative layout at any width.
    ═══════════════════════════════ */
 @media (max-height: 620px) {
+  /* The main action fits the first screen. */
+  .screen--title :is(.title-ornament, .lede) { display: none; }
   /* The lab is modal and carries its own "← Chapters" exit, so reclaim the
      global nav bar's height — vital when only ~360px tall in landscape. */
   .shell--lab .top-bar {
