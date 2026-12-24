@@ -187,7 +187,7 @@ export function getShellMarkup(): string {
                     <p class="mobile-tips__body" id="mobile-board-guide"></p>
                   </details>
                   <div class="board-stage" id="board-stage">
-                    <svg class="sq-facet-defs" width="0" height="0" aria-hidden="true" focusable="false"><radialGradient id="sq-lamp-l"><stop stop-color="#fffcf4" stop-opacity=".5"/><stop offset="1" stop-color="#fffcf4" stop-opacity="0"/></radialGradient><radialGradient id="sq-lamp-d"><stop stop-color="#c4e2ff" stop-opacity=".34"/><stop offset="1" stop-color="#c4e2ff" stop-opacity="0"/></radialGradient><radialGradient id="sq-shade"><stop stop-color="#1a0e06" stop-opacity=".36"/><stop offset="1" stop-color="#1a0e06" stop-opacity="0"/></radialGradient></svg>
+                    <svg class="sq-facet-defs" style="position:absolute" width="0" height="0" aria-hidden="true" focusable="false"><radialGradient id="sq-lamp-l"><stop stop-color="#fffcf4" stop-opacity=".5"/><stop offset="1" stop-color="#fffcf4" stop-opacity="0"/></radialGradient><radialGradient id="sq-lamp-d"><stop stop-color="#c4e2ff" stop-opacity=".34"/><stop offset="1" stop-color="#c4e2ff" stop-opacity="0"/></radialGradient><radialGradient id="sq-shade"><stop stop-color="#1a0e06" stop-opacity=".36"/><stop offset="1" stop-color="#1a0e06" stop-opacity="0"/></radialGradient></svg>
                     <div class="captured-row captured-row--top" id="captured-top" aria-label="Pieces captured by White"></div>
                     <div class="board-stage__inner">
                       <div class="eval-bar-wrap" id="eval-bar-wrap">

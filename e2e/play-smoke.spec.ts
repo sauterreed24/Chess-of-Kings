@@ -5725,13 +5725,10 @@ test.describe('PASS 159: input that does what the hand expects', () => {
   test('a dragged piece lands where it is dropped', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const { from, to, piece } = await openBoard(page)
-    const centre = async (sq: string) => {
-      const b = (await page.locator(`[data-square="${sq}"]`).boundingBox())!
-      return [b.x + b.width / 2, b.y + b.height / 2] as const
-    }
-    await page.mouse.move(...(await centre(from)))
+    /* hover() waits for the passage to finish sliding in. */
+    await page.locator(`[data-square="${from}"]`).hover()
     await page.mouse.down()
-    await page.mouse.move(...(await centre(to)), { steps: 5 })
+    await page.locator(`[data-square="${to}"]`).hover()
     await expect(page.locator('body > .piece-fly')).toHaveCount(1)
     await page.mouse.up()
     await expect(page.locator(`[data-square="${to}"]`)).toHaveAttribute('data-piece', piece)

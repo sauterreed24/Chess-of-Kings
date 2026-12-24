@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.150)
+## What's new in this release (v0.5.151)
+
+**Pass 159 — study the turning point** — after a loss or a draw, *Try again from move N* puts the board back to just before the costliest move, without touching your record; a reload keeps the score and the verdict; pieces can be dragged; Back and Escape step out of one thing at a time; an unfinished passage says *Read on* and turns the page, and landscape phones show several lines of story instead of one. See [`docs/PASS159_STUDY_THE_TURNING_POINT.md`](docs/PASS159_STUDY_THE_TURNING_POINT.md).
+
+## Previous release (v0.5.150)
 
 **Pass 158 — honest score, safe taps** — each game is scored once (taking back a loss makes the rest a study line that cannot change your record), no more `!` marks on moves in lost positions, Reset asks before wiping a live game, a double tap no longer skips a story passage, the rematch-relief note and the Hint reason stay visible, the verdict sheet lets the final move land before it opens, and an off-by-default trial lifts the coach line and Hint/Take back under the board on phones (`?try=coach-up`). See [`docs/PASS158_HONEST_SCORE_SAFE_TAPS.md`](docs/PASS158_HONEST_SCORE_SAFE_TAPS.md).
 
