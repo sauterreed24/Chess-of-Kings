@@ -5357,6 +5357,34 @@ test('hint marks one archive square and phone chrome stays readable', async ({ p
   await expect(page.locator('#move-ledger')).not.toContainText('No moves yet')
 })
 
+for (const [width, height] of [[390, 664], [844, 390]] as const) {
+  test(`the board opens at its full size, never small first (${width}x${height})`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true })
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      const sizes: string[] = []
+      ;(window as unknown as { sizes: string[] }).sizes = sizes
+      const look = () => {
+        const r = document.querySelector('.chess-grid')?.getBoundingClientRect()
+        if (r?.width) sizes.push(`${Math.round(r.width)}x${Math.round(r.height)}`)
+        requestAnimationFrame(look)
+      }
+      requestAnimationFrame(look)
+    })
+    await page.goto('./')
+    await page.locator('#btn-enter-archive').click()
+    await page.locator('.chapter-btn').first().click()
+    await page.locator('#btn-skip-ahead').click()
+    await expect.poll(() => page.locator('#screen-play').evaluate((e) => (e as HTMLElement).style.getPropertyValue('--mobile-board-max'))).toMatch(/px$/)
+    await page.waitForTimeout(200)
+    const sizes = await page.evaluate(() => [...new Set((window as unknown as { sizes: string[] }).sizes)])
+    expect(sizes).toHaveLength(1)
+    const [w, h] = sizes[0]!.split('x')
+    expect(w).toBe(h)
+    await context.close()
+  })
+}
+
 test.describe('touch phone at Safari height', () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
 
