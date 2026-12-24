@@ -19,6 +19,8 @@ Pass 161 — faces and mistakes (session 12):
 - **Practice your mistakes** — the moves that cost you most become positions to solve. A weak answer is met by the reply that punishes it. Missed positions return the next day, solved ones after 3 and 10 days. Works offline; the save, ratings and records are untouched.
 - **Cleaner screens** — plain dark panels in place of glows behind text, and a color for each chapter.
 - **Keyboard** — Tab leaves a board inside a dialog in one step.
+- **Hints say only what is true** — they no longer speak of the centre for a move to the edge, or of development in an endgame.
+- **The promotion picker** stays fully on screen for a pawn on the a- or h-file.
 - Docs: [`docs/PASS161_FACES_AND_MISTAKES.md`](docs/PASS161_FACES_AND_MISTAKES.md).
 - **The board opens at its full size on phones** — for a moment (80–300 ms) it was small and not square, then popped to size.
 

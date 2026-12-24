@@ -20,7 +20,7 @@ import { createSfxController } from './audio/sfx'
 import { attachBackButton } from './backButton'
 import { attachGlobalShortcuts } from './keyboard/globalShortcuts'
 import { recordToday as recordStreakToday, readStreak } from './session/streak'
-import { buildRivalFaces } from './play/chapterRail'
+import { buildRivalFaces, rivalsBeaten } from './play/chapterRail'
 import { pickDailyCalculus } from './session/dailyCalculus'
 import { createPracticeKeeper } from './practice/practiceKeeper'
 import { createAnnouncer } from './a11y/announcer'
@@ -576,7 +576,11 @@ export function mountApp(app: HTMLDivElement) {
           moveGuard: moveGuardEnabled,
           onClose: () => {
             refresh()
-            queueMicrotask(() => queueMicrotask(() => holder.querySelector<HTMLElement>('[data-practice]')?.focus({ preventScroll: true })))
+            /* The button is gone once nothing is left to practice: any control beside it will do. */
+            const back = () =>
+              holder.querySelector<HTMLElement>('[data-practice]') ??
+              [...(holder.closest('section')?.querySelectorAll('button') ?? [])].find((b) => !b.disabled && b.getClientRects().length > 0)
+            queueMicrotask(() => queueMicrotask(() => back()?.focus({ preventScroll: true })))
           },
         })
       } catch {
@@ -883,6 +887,7 @@ export function mountApp(app: HTMLDivElement) {
 
     PLAYABLE_CHAPTERS.forEach((ch, i) => {
       const locked = i > flow.highestUnlockedChapter
+      const beaten = rivalsBeaten(ch, flow.completedSceneIds)
       const li = document.createElement('li')
       li.className = `chapter-row ${locked ? 'chapter-row--locked' : ''}`
       li.dataset.chapter = ch.id
@@ -894,7 +899,7 @@ export function mountApp(app: HTMLDivElement) {
             ${buildRivalFaces(ch, flow.completedSceneIds)}
             <span class="lock-badge" style="font-size:0.7rem">Locked</span>
           </div>`
-        : `<button type="button" class="chapter-btn" data-idx="${i}" aria-label="${i === flow.chapterIndex && flow.sceneIndex > 0 ? 'Resume' : 'Enter'} ${escapeHtml(ch.title)}: ${escapeHtml(ch.subtitle)}">
+        : `<button type="button" class="chapter-btn" data-idx="${i}" aria-label="${i === flow.chapterIndex && flow.sceneIndex > 0 ? 'Resume' : 'Enter'} ${escapeHtml(ch.title)}: ${escapeHtml(ch.subtitle)}${beaten && `, ${beaten}`}">
             <span class="chapter-btn__main">
               <span class="ch-idx" style="font-size:0.7rem">${escapeHtml(ch.title)}</span>
               <span class="ch-name">${escapeHtml(ch.subtitle)}</span>

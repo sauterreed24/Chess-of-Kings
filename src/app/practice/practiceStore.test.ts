@@ -127,7 +127,7 @@ describe('storage', () => {
   it('survives a reload and drops what it cannot trust', () => {
     savePractice({ suspects: [], mistakes: [mistake()], readPast: true })
     expect(loadPractice()).toEqual({ suspects: [], mistakes: [mistake()], readPast: true })
-    localStorage.setItem(PRACTICE_KEY, JSON.stringify({ suspects: 4, mistakes: [null, mistake({ best: '' }), mistake({ played: 'Kd8' }), mistake()] }))
+    localStorage.setItem(PRACTICE_KEY, JSON.stringify({ suspects: 4, mistakes: [null, mistake({ best: '' }), mistake()] }))
     expect(loadPractice().mistakes).toHaveLength(1)
     localStorage.setItem(PRACTICE_KEY, '{oops')
     expect(loadPractice()).toEqual(empty())
@@ -137,5 +137,26 @@ describe('storage', () => {
   it('does not throw when storage is refused', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('full') })
     expect(() => savePractice(empty())).not.toThrow()
+  })
+})
+
+describe('damaged storage', () => {
+  it('drops only the records that cannot be played', () => {
+    const good = mistake({ before: { fen: FOOL.history[1]!, san: 'e5' } })
+    savePractice({
+      suspects: [],
+      mistakes: [
+        mistake({ best: 'Qxh8' }), mistake({ played: 'Kd8' }), good, mistake({ before: { fen: 'nonsense', san: 'e5' } }),
+        mistake({ before: { fen: FOOL.history[1]!, san: 'Ke4' } }),
+      ],
+    })
+    const state = loadPractice()
+    expect(practiceQueue(state, 1, 8)).toEqual([good])
+    expect(state.mistakes).toEqual([good])
+  })
+  it('passes over a suspect that cannot be played', async () => {
+    const state = { ...empty(), suspects: [{ fen: 'nonsense', played: 'e4', rival: 'Edred' }] }
+    expect(await checkNextSuspect(state, vi.fn())).toBe(false)
+    expect(state.suspects).toEqual([])
   })
 })

@@ -19,7 +19,7 @@ export interface PracticeKeeper {
   readonly judge: JudgeHost['judge']
   noteGame(game: FinishedGame): void
   notePast(history: readonly MatchHistoryEntry[]): void
-  /** Check suspects one by one until none are left or `wanted` turns false. */
+  /** Check suspects one by one until none are left or `wanted` turns false. With `found`, the worker stays until `rest`. */
   check(wanted: () => boolean, found?: () => void): Promise<void>
   record(m: Mistake, clean: boolean): void
   due(): number
@@ -34,7 +34,7 @@ export function createPracticeKeeper(host: JudgeHost = createJudgeHost()): Pract
   let state = loadPractice()
   let checking: Promise<void> = Promise.resolve()
   let checks = 0
-  /* The screen judges with the same worker: a finished background check must not stop it. */
+  /* The screen is open and judges with the same worker: a finished check must not stop it. */
   let inUse = false
 
   const keeper: PracticeKeeper = {
@@ -50,9 +50,7 @@ export function createPracticeKeeper(host: JudgeHost = createJudgeHost()): Pract
       savePractice(state)
       /* Without a worker this would stall the verdict: the practice screen does it instead. */
       if (state.suspects.length && host.offThread) {
-        void keeper.check(() => true).then(() => {
-          if (!inUse && !checks) host.stop()
-        })
+        void keeper.check(() => true)
       }
     },
     notePast(history) {
@@ -62,6 +60,7 @@ export function createPracticeKeeper(host: JudgeHost = createJudgeHost()): Pract
     },
     check(wanted, found) {
       checks++
+      if (found) inUse = true
       checking = checking
         .then(async () => {
           while (state.suspects.length && wanted()) {
@@ -74,7 +73,10 @@ export function createPracticeKeeper(host: JudgeHost = createJudgeHost()): Pract
             await new Promise((r) => setTimeout(r, host.offThread ? 0 : 40))
           }
         })
-        .finally(() => checks--)
+        .finally(() => {
+          checks--
+          if (!checks && !inUse) host.stop()
+        })
       return checking
     },
     record(m, clean) {

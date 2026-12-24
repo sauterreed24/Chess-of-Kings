@@ -60,16 +60,20 @@ export const MATE_BOUND = 29_000
 
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 120
 
-function legal(s: Suspect): boolean {
+function legal(fen: string, san: string): boolean {
   try {
-    new Chess(s.fen).move(s.played)
+    new Chess(fen).move(san)
     return true
   } catch {
     return false
   }
 }
 
-const isSuspect = (s: Suspect) => !!s && text(s.fen) && text(s.played) && text(s.rival) && legal(s)
+const isSuspect = (s: Suspect) => !!s && text(s.fen) && text(s.played) && text(s.rival)
+
+/** Storage can be damaged. Checked when a position is about to be used: checking all of them would slow the start. */
+const playable = (s: Suspect & { best?: string }) =>
+  legal(s.fen, s.played) && (!s.before || legal(s.before.fen, s.before.san)) && (s.best === undefined || legal(s.fen, s.best))
 
 export function loadPractice(): PracticeState {
   try {
@@ -160,10 +164,14 @@ export function notePastGames(state: PracticeState, history: readonly MatchHisto
   addSuspects(state, found)
 }
 
-/** Check the oldest suspect with the engine. True when it proved a mistake worth practicing. */
+/** Check the newest suspect with the engine. True when it proved a mistake worth practicing. */
 export async function checkNextSuspect(state: PracticeState, judge: JudgeFn, now = Date.now()): Promise<boolean> {
   const s = state.suspects.at(-1)
   if (!s) return false
+  if (!playable(s)) {
+    state.suspects.pop()
+    return false
+  }
   const { best, moves } = await judge(s.fen, [s.played], true)
   const at = state.suspects.indexOf(s)
   if (at < 0) return false
@@ -183,7 +191,14 @@ export async function checkNextSuspect(state: PracticeState, judge: JudgeFn, now
 export function practiceQueue(state: PracticeState, now: number, size: number): Mistake[] {
   const due = state.mistakes.filter((m) => m.due <= now).reverse()
   const later = state.mistakes.filter((m) => m.due > now).sort((a, b) => a.due - b.due)
-  return (due.length ? due : later).slice(0, size)
+  const queue: Mistake[] = []
+  for (const m of due.length ? due : later) {
+    if (queue.length === size) break
+    if (playable(m)) queue.push(m)
+    else state.mistakes = state.mistakes.filter((x) => x !== m)
+  }
+  /* Only damaged ones were due. */
+  return due.length && !queue.length ? practiceQueue(state, now, size) : queue
 }
 
 export const dueCount = (state: PracticeState, now = Date.now()) => state.mistakes.filter((m) => m.due <= now).length
@@ -194,7 +209,7 @@ export function recordTry(state: PracticeState, m: Mistake, clean: boolean, now 
   if (clean && m.due > now) return
   m.solved = clean ? m.solved + 1 : 0
   const rest = clean ? REST_DAYS[m.solved - 1] : 1
-  if (rest === undefined) state.mistakes.splice(state.mistakes.indexOf(m), 1)
+  if (rest === undefined) state.mistakes = state.mistakes.filter((x) => x !== m)
   /* A little under whole days, so "tomorrow" does not depend on the hour. */
   else m.due = now + rest * DAY - DAY / 3
 }

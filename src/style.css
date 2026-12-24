@@ -3666,7 +3666,7 @@ html.perf-lean .board-brass::before {
 .screen-play--board-scene .instrument-header--steady { grid-template-columns: 3.5rem minmax(0, 1fr); column-gap: 0.7rem; }
 .instrument-header--steady > * { grid-column: 1 / -1; }
 .instrument-header--steady > .rival-face { display: block; grid-area: auto / 1 / span 2; padding: 4px; }
-.instrument-header--steady > :is(.ai-persona, .ai-flavor) { grid-column: 2; margin-top: 0; }
+.instrument-header--steady > :is(.ai-persona, .ai-flavor) { grid-column: 2; margin-top: 0; align-self: start; }
 .instrument-header--steady .ai-persona--relief { -webkit-line-clamp: 2; line-height: 1.3; min-height: 2.6em; }
 .instrument-header--steady .ai-flavor { min-height: 2.1rem; min-height: 2lh; }
 @media (min-width: 961px) { .instrument-header--steady .ai-flavor { -webkit-line-clamp: 3; min-height: 3.2rem; min-height: 3lh; } }

@@ -41,15 +41,21 @@ export function buildLadderTrack(
   return `<div class="ladder-track" aria-hidden="true">${dots}</div>`
 }
 
+export function rivalsBeaten(chapter: Chapter, completedSceneIds: readonly string[]): string {
+  const matches = chapter.scenes.filter((s) => s.type === 'match')
+  return matches.length
+    ? `${matches.filter((m) => completedSceneIds.includes(m.id)).length} of ${matches.length} rivals beaten`
+    : ''
+}
+
 /** The chapter's rivals as a row of faces: carved once beaten, in shadow until then. */
 export function buildRivalFaces(chapter: Chapter, completedSceneIds: readonly string[]): string {
   const matches = chapter.scenes.filter((s): s is MatchScene => s.type === 'match')
   if (!matches.length) return ''
-  const beaten = matches.filter((m) => completedSceneIds.includes(m.id))
   const faces = matches
-    .map((m) => `<span class="face${beaten.includes(m) ? '' : ' face--sealed'}">${cameoSvg(cameoIdFor(m.opponentName) ?? '')}</span>`)
+    .map((m) => `<span class="face${completedSceneIds.includes(m.id) ? '' : ' face--sealed'}">${cameoSvg(cameoIdFor(m.opponentName) ?? '')}</span>`)
     .join('')
-  return `<span class="faces"><span class="faces__row" aria-hidden="true">${faces}</span><span class="faces__count">${beaten.length} of ${matches.length} rivals beaten</span></span>`
+  return `<span class="faces"><span class="faces__row" aria-hidden="true">${faces}</span><span class="faces__count">${rivalsBeaten(chapter, completedSceneIds)}</span></span>`
 }
 
 export function buildChapterRail(

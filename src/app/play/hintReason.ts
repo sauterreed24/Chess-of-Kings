@@ -16,10 +16,16 @@ export function describeHint(move: HintMove, movedPieceUnderAttack: boolean): st
   if (movedPieceUnderAttack && move.piece !== 'p') {
     return 'This piece is under pressure — move it to safety or trade on your terms.'
   }
-  if (move.captured) return 'Look for a capture — this one wins or wins back material.'
+  if (move.captured) return 'Look for a capture — one here is worth taking.'
   if (move.san.includes('+')) return 'A forcing check keeps the initiative on your side.'
-  if (move.piece === 'n' || move.piece === 'b') return 'Develop a minor piece toward the centre.'
-  if (move.piece === 'r' || move.piece === 'q') return 'Bring a major piece to an open line.'
-  if (move.piece === 'p') return 'A pawn move that stakes a claim in the centre.'
+  /* Only claim the centre for a move that goes there: hints also serve endgames. */
+  const central = /[c-f][3-6](=.)?$/.test(move.san)
+  if (move.piece === 'n' || move.piece === 'b') {
+    return central ? 'A central square is waiting for a minor piece.' : 'A minor piece has a better square.'
+  }
+  if (move.piece === 'r' || move.piece === 'q') return 'A major piece has a better post.'
+  if (move.piece === 'p') {
+    return central ? 'A pawn move that stakes a claim in the centre.' : 'A pawn makes the difference here.'
+  }
   return 'This is the move the archive would choose.'
 }

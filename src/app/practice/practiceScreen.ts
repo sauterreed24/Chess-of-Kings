@@ -49,6 +49,7 @@ export function costWords(bestCp: number, cp: number, past = false): string {
 export function openPractice(deps: PracticeScreenDeps): void {
   const { overlay, keeper, announcer, sfx } = deps
   let open = true
+  let leave = () => {}
   const timers = new Set<number>()
   const later = (fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -82,6 +83,7 @@ export function openPractice(deps: PracticeScreenDeps): void {
     setup,
     () => {
       open = false
+      leave()
       for (const id of timers) window.clearTimeout(id)
       keeper.rest()
       deps.onClose()
@@ -115,9 +117,18 @@ export function openPractice(deps: PracticeScreenDeps): void {
     let turn = 0
     let onGo = () => {}
 
+    /* The overlay is shared: it is named for rewards the rest of the time. */
+    const overlayName = root.getAttribute('aria-label')
+    root.setAttribute('aria-label', 'Practice your mistakes')
+
     const board = new BoardView({ root: $('board'), onMove: tryMove, orientation: 'w' })
     board.setSkin(deps.skin)
     board.setMoveGuard(deps.moveGuard)
+    leave = () => {
+      if (overlayName) root.setAttribute('aria-label', overlayName)
+      /* The promotion picker is not inside the overlay. */
+      board.clearSelection()
+    }
 
     const draw = (last: Move | null) => {
       board.draw(chess, last, { mode: 'solo', soloColor: chess.turn() })
@@ -160,8 +171,8 @@ export function openPractice(deps: PracticeScreenDeps): void {
       again.clear()
       if (queue.length) askNext()
       else {
-        title.textContent = 'Nothing to practice yet'
-        ask.textContent = 'Finish a game, and the moves that cost you most will wait for you here.'
+        title.textContent = 'Nothing to practice now'
+        ask.textContent = 'No costly mistakes found in your games so far. New ones will wait for you here.'
         announcer.say(ask.textContent)
       }
     }
@@ -228,10 +239,11 @@ export function openPractice(deps: PracticeScreenDeps): void {
       finishPosition(message, 'good')
     }
 
+    const nextLabel = () => (at + 1 < queue.length ? 'Next position' : 'Finish')
     function finishPosition(message: string, tone: string) {
       setStep('done')
       tell(message, tone)
-      offer(at + 1 < queue.length ? 'Next position' : 'Finish', () => {
+      offer(nextLabel(), () => {
         at++
         if (at < queue.length) askNext()
         else summary()
@@ -239,7 +251,7 @@ export function openPractice(deps: PracticeScreenDeps): void {
     }
 
     async function tryMove(from: Square, to: Square, promotion?: PieceSymbol) {
-      if (step !== 'think' || !current) return
+      if (!open || step !== 'think' || !current) return
       const m = current
       const mine = turn
       let move: Move
@@ -275,7 +287,7 @@ export function openPractice(deps: PracticeScreenDeps): void {
           setStep('wrong')
           showRival('glad')
           miss()
-          tell(judged.reply ? `${move.san} ${cost}: ${m.rival} answers ${judged.reply}.` : `${move.san} ${cost}.`, 'bad')
+          tell(`${move.san} ${cost}: ${judged.reply ? `${m.rival} answers ${judged.reply}` : chess.isStalemate() ? 'stalemate, a draw' : 'the game is drawn'}.`, 'bad')
           offer('Try again', reset)
         },
         Math.max(0, REPLY_MS - (performance.now() - started)),
@@ -340,9 +352,11 @@ export function openPractice(deps: PracticeScreenDeps): void {
     const found = () => {
       if (!started) return start()
       const fresh = keeper.state.mistakes.at(-1)!
-      if (!current || total >= SITTING || queue.includes(fresh)) return
+      /* In the "once more" round it is too late to slip one in: the summary offers it. */
+      if (!current || at >= total || total >= SITTING || queue.includes(fresh)) return
       queue.splice(total++, 0, fresh)
       showCount()
+      if (step === 'done') go.textContent = nextLabel()
     }
     /* Start on the first proven position; the rest are checked while the player thinks. */
     void keeper.check(() => open, found).then(start)

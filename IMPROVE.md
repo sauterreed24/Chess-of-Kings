@@ -245,6 +245,20 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 12 (Pass 161, v0.5.153) — one round, owner: "continue improving, both visuals and gameplay" (gain: characters with a face 0→23; costly moves that come back to be solved 0→3 a game; boards in dialogs left by Tab in 64 steps→1)
+- Gameplay idea taken from the player's own games: the recap already named the costly move, now it returns as
+  a position to solve, with the reply that punishes a wrong answer.
+- Evaluator (`s12-quick` v `s11-quick`): every check identical (input latency p95 28→30.7 ms, noise). C14 0 px
+  at four sizes.
+- A browser test found that duels had no rival portrait: the live header's text does not start with the name there.
+  Lesson: give a view the fact it needs (who the rival is), do not read it back out of a label.
+- One independent reviewer (code, a real browser, 52 simulated games: 50 kept positions, none a false mistake)
+  found 10 defects, all fixed: the promotion picker outlived the screen on Back, a position proven late
+  scrambled the last round, focus lost when nothing was left, hints that praised the centre for a move to h5
+  (older text, also in rival games), a clipped third line beside the portrait, dialog name, stalemate not
+  explained, a worker left running, damaged records, stale "Finish".
+- Lesson: anything a board appends to `document.body` needs dismissing by every screen that hosts a board.
+
 ### Session 11 (Pass 160, v0.5.152) — one round, owner: "better graphics, no lag on moves, incredibly good gameplay" (gain: drawing work per move on a phone 870→79 ms; board shift in lessons 27→0 px, puzzles 44→0 px; phone board 291→327 px)
 - Cause of the lag: `filter: drop-shadow` on the board's holder. Found with CDP Tracing `RasterTask` after
   the script timings had been fixed and moves were still slow. Lesson: measure raster work, not only
