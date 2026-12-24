@@ -1760,10 +1760,10 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
   text-transform: uppercase;
   color: var(--gold-bright);
 }
-.reward-card ul {
-  margin: 0;
-  padding-left: 1rem;
-}
+.reward-card ul { margin: 0; padding: 0; list-style: none; }
+.recap-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; }
+.recap-facts strong { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.reward-hero__words { margin: 0.2rem 0 0; font-size: 1.05rem; font-style: italic; line-height: 1.35; }
 .reward-progress {
   margin-top: 0.7rem;
 }

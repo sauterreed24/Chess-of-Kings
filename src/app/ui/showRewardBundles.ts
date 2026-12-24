@@ -69,11 +69,12 @@ export function buildRewardOverlayHtml(
     ? `<div class="reward-card">
           <h4>Verdict Recap</h4>
           ${evalArc ?? ''}
-          <ul>
+          <ul class="recap-facts">
             <li><strong>Style grade:</strong> ${styleGradeFromPayload(latestResolvedForRecap)}</li>
             <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap, recordedTurn(flow, latestResolvedForRecap)))}</li>
             <li><strong>Result:</strong> ${escapeHtml(latestResolvedForRecap.status)}</li>
-            ${flow.getLastRivalRemark() ? `<li><strong>Rival:</strong> ${escapeHtml(flow.getLastRivalRemark()!)}</li>` : ''}
+          </ul>
+          <ul>
             <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span><button type="button" class="ghost" id="btn-reward-moment"${returnMove ? '' : ' hidden'}>${returnMoveLabel(returnMove)}</button></li>
           </ul>
         </div>`
@@ -126,6 +127,8 @@ export function buildRewardOverlayHtml(
     : isLossOrDraw
       ? VERDICT_SHEET_COPY.lossOrDraw
       : VERDICT_SHEET_COPY.win
+  /* The rival has the last word, under their name. */
+  const remark = outcome ? /“.*”/s.exec(flow.getLastRivalRemark() ?? '')?.[0] : null
   const hist = flow.getMatchHistory()
   const deltaLines = last
     ? performanceDeltaLines(hist, last).map((line) => `<li>${escapeHtml(line)}</li>`).join('')
@@ -143,7 +146,7 @@ export function buildRewardOverlayHtml(
           ${(outcome && cameoSvg(cameoIdFor(rivalName) ?? '', outcome === 'win' ? 'grim' : outcome === 'loss' ? 'glad' : 'calm')) || '<span class="reward-hero__sigil" aria-hidden="true">✦</span>'}
           <div>
             <p class="section-heading">${escapeHtml(heroHeading)}</p>
-            <p class="reward-hero__copy">${heroCopy}</p>
+            ${remark ? `<blockquote class="reward-hero__words">${escapeHtml(remark)}</blockquote>` : `<p class="reward-hero__copy">${heroCopy}</p>`}
             ${relief ? `<p class="reward-hero__copy">${escapeHtml(relief)}</p>` : ''}
           </div>
         </div>

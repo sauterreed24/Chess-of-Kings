@@ -454,20 +454,27 @@ describe('try again from the costliest move', () => {
 })
 
 describe('the sheet shows the filed verdict', () => {
-  const sheet = (over: Record<string, unknown>, delta: number | null) =>
+  const sheet = (over: Record<string, unknown>, delta: number | null, remark: string | null = null) =>
     buildRewardOverlayHtml(
       {
         ...createRewardFlowWithoutHistory(),
         getLadderRating: () => ({ rating: 814, peak: 828, rated: 1 }),
         getLastRatingDelta: () => delta,
         getLatestMatchHistoryEntry: () => ({ id: 'm', mode: 'match', outcome: 'loss', timestamp: 1, moves: 4, styleGrade: 'C', turningPointSan: 'e4', turningPly: 0, ...over }),
-        getLastRivalRemark: () => null,
+        getLastRivalRemark: () => remark,
         getCostliestMomentLine: () => null,
         getCostliestMomentPly: () => null,
       } as unknown as GameFlow,
       [],
       { sanLog: ['e4', 'e5', 'Qh5', 'g6'], evalTrace: [], sanQuality: ['good', null, 'blunder', null], playerColor: 'w', matchOutcome: 'loss', status: 'x', canRetry: true } as unknown as ChessUiPayload,
     )
+
+  it('gives the rival the last word, or explains the sheet when they are silent', () => {
+    const spoken = sheet({}, -14, 'Amara: “Order <first>.”')
+    expect(spoken).toContain('<blockquote class="reward-hero__words">“Order &lt;first&gt;.”</blockquote>')
+    expect(sheet({}, -14)).toContain('<p class="reward-hero__copy">')
+    expect(sheet({}, -14)).not.toContain('<blockquote')
+  })
 
   it('uses the recorded turning point for this game only', () => {
     expect(sheet({}, -14)).toContain('Turning point:</strong> 1. e4')

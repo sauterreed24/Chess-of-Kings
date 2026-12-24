@@ -57,4 +57,6 @@ The button is on the title and Chapters screens once there is something to pract
   with a Greek key along the top edge.
 - Each chapter has its own light: its card, title bar and panels share one color. Tests hold small
   gold and grey text to WCAG AA (4.5:1) on all of them.
+- The verdict opens with the rival's face and their last words; grade, turning point and result sit in
+  one row under the arc.
 - Tab leaves any board in a dialog in one step (it used to visit all 64 squares).
