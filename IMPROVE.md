@@ -74,8 +74,8 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    the pawn. Bot limitation (a human or Hint would push). Fix the bot only if it hides a game issue.
 0e. (low) An in-progress save that is a dead draw under Pass 157's rule restores as a drawn, locked
    board without recording the draw (only games open across the update).
-0b. **Leftovers after session 10** (verified real, not fixed): 360×640 squares 32 px and landscape
-   ~31 px (KS9-4); play screen aria-modal without a focus trap; eval-bar minus sign clipped; returning
+0b. **Leftovers after session 10** (verified real, not fixed): 360×640 squares 37 px and landscape
+   ~31 px (KS9-4); play screen aria-modal without a focus trap; returning
    to a beaten rival replays the whole chapter; a reload during the landing beat brings the sheet back
    without its reward cards; a finished duel-loss board re-shows its sheet on every reload; Edred's
    title v lines (FLC-6, part); low items NP6–NP9, RP8, RP9, KS9-8, KS9-9, FLC-11, BI-8.
@@ -83,8 +83,6 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    long game may name another costly move (1 of 13 simulated); when the game is the first page of its
    window, Back needs a second press to leave once everything is closed; an opening script may still
    ignore a hanging queen (left on purpose: only mate in one overrides a script).
-0g. PR 180 (visual polish by another agent, based on v0.5.147) is still open. Session 10 redid its square
-   light, streaks and title glyph on current main: close it or take what is left.
 1. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
    rivals from Edred (3rd) on. `early-relief` lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
@@ -233,6 +231,8 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   next session — now Backlog item 00.)*
 
 ## Checks for me (need a human or a real device)
+- Session 11: are moves smooth on your phone (iOS Safari was not tested)? Do you notice that you can pick
+  up a piece while the rival thinks? Do the new pieces read well at a glance?
 - Session 10: drag a piece with your finger on a real phone (iOS Safari was not tested); does the piece
   above the fingertip feel right? Does "Read on" help, or is it one press too many?
 - Session 9: does the ~0.75 s beat before the verdict sheet feel right after a mate, and the reward
@@ -245,6 +245,20 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 11 (Pass 160, v0.5.152) — one round, owner: "better graphics, no lag on moves, incredibly good gameplay" (gain: drawing work per move on a phone 870→79 ms; board shift in lessons 27→0 px, puzzles 44→0 px; phone board 291→327 px)
+- Cause of the lag: `filter: drop-shadow` on the board's holder. Found with CDP Tracing `RasterTask` after
+  the script timings had been fixed and moves were still slow. Lesson: measure raster work, not only
+  long tasks; a filter on a parent makes every child change redraw the parent.
+- A browser test that samples every frame of one move ("one unbroken glide") found the lesson shift that
+  C14 missed: C14 plays only a rival game. Lesson: run layout checks in each kind of scene.
+- Evaluator (`s11-quick` v `s10-quick`): every check identical; input latency p95 41.9→28 ms.
+- One independent reviewer (code and a real browser) found no way to play early or illegally, and 4 defects,
+  all fixed: side panel collapsed at 961–1024 px × 621–700 px, the reply pulled keyboard focus back to the
+  picked-up piece, a dragged piece returned with motion under reduced motion, the outcome ring too.
+- Kept simple: pick up early instead of premoves (a premove can blunder into a reply not seen).
+- A scripted CSS edit once deleted 950 lines (the end anchor matched a later rule); found by comparing
+  selectors with the previous build. Lesson: compare the rule list after bulk CSS edits.
+
 ### Session 10 (Pass 159, v0.5.151) — one round, owner: "improve over a long horizon and merge" (gain: landscape story lines 1→~7; study lines rescored after a reload 1→0; leftovers fixed: 17 of session 9, 7 of session 7)
 - First the owner's save field (`scored`, `study`), then the idea it opened: *Try again from move N*.
 - Then the verified leftovers of sessions 7 and 9: rewards and records, dialogue, speech, focus, drag,

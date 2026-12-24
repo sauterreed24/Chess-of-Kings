@@ -600,4 +600,20 @@ describe('BoardView while the rival thinks', () => {
     cell('g1').click()
     expect(root.querySelector('.sq-selected')).toBeNull()
   })
+
+  it('leaves keyboard focus where the player took it while the reply came in', () => {
+    const { cell, reply, moves } = afterE4()
+    cell('d2').click()
+    cell('d4').focus()
+    reply('e5')
+    expect(document.activeElement).toBe(cell('d4'))
+    cell('d4').click()
+    expect(moves).toEqual(['d2d4'])
+  })
+
+  it('the second tap of a double tap on the move just played picks nothing up', () => {
+    const { cell, root } = afterE4()
+    cell('e4').click()
+    expect(root.querySelector('.sq-selected')).toBeNull()
+  })
 })

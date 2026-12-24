@@ -103,17 +103,7 @@
   --shadow-panel: 0 18px 55px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   /* Semantic surfaces (map legacy names; use in new rules) */
-  --surface-page:    var(--ink);
-  --surface-raised:  var(--panel-elevated);
-  --surface-chrome:  rgba(20, 17, 12, 0.97);
   --border-chrome:   rgba(201, 169, 98, 0.14);
-  --text-primary:    var(--ivory);
-  --text-secondary:  var(--ivory-dim);
-  --text-quiet:      var(--muted);
-  --line-bronze: rgba(201, 169, 98, 0.24);
-  --line-bronze-strong: rgba(232, 201, 126, 0.48);
-  --glass-ink: rgba(8, 7, 5, 0.7);
-  --parchment-glow: rgba(232, 201, 126, 0.08);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -177,7 +167,8 @@ html.force-reduced-motion {
   scroll-behavior: auto;
 }
 html.force-reduced-motion .screen { animation: none !important; }
-html.force-reduced-motion .primary--ready::after { animation: none !important; }
+html.force-reduced-motion .primary--ready::after,
+html.force-reduced-motion .board-brass::before { animation: none !important; }
 
 /* Headings and panels take focus from code, to place screen readers: not a control, so no ring. */
 [tabindex='-1']:is(h1, h2, h3, div):focus-visible { outline: none; }
@@ -3886,7 +3877,7 @@ html.perf-lean .board-brass::before {
 /* Tablets on their side: board and panel take the screen, the story follows below. */
 @media (min-width: 961px) and (max-width: 1199px) and (min-height: 621px) {
   .screen-play--board-scene .play-atelier { grid-template-columns: minmax(0, 1fr); }
-  .screen-play--board-scene .instrument-column { position: static; order: -1; }
+  .screen-play--board-scene .instrument-column { position: static; order: -1; width: auto; max-width: none; }
   .screen-play--board-scene .instrument-frame { grid-template-columns: calc(var(--board) + 25px) minmax(0, 1fr); }
   .screen-play--board-scene .manuscript-panel { max-height: none; }
 }

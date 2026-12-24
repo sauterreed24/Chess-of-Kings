@@ -155,6 +155,17 @@ describe('BoardView motion', () => {
     expect(played).toHaveLength(0)
   })
 
+  it('puts a dragged piece back without motion under reduced motion', () => {
+    const { view, cell } = mount()
+    const lift = view as unknown as { bringHome(sq: string, dx: number, dy: number, scale: number): void }
+    document.documentElement.classList.add('force-reduced-motion')
+    lift.bringHome('d2', 1, -3, 1.5)
+    expect(played).toHaveLength(0)
+    document.documentElement.classList.remove('force-reduced-motion')
+    lift.bringHome('d2', 1, -3, 1.5)
+    expect(played[0]!.el).toBe(cell('d2').querySelector('.piece'))
+  })
+
   it('reports how long until the move has landed, and 0 after a plain redraw', () => {
     const { view, chess, play } = mount()
     expect(view.settleMs()).toBe(0)

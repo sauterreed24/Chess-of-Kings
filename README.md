@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.151)
+## What's new in this release (v0.5.152)
+
+**Pass 160 — the board is the room** — moves are smooth (a blur that redrew the whole board on every move is gone), all pieces are redrawn, the board is larger and never shifts during a game, you can pick up a piece while the rival is still thinking, Take back and replays glide, and Advance comes to you when a board is won. See [`docs/PASS160_THE_BOARD_IS_THE_ROOM.md`](docs/PASS160_THE_BOARD_IS_THE_ROOM.md).
+
+## Previous release (v0.5.151)
 
 **Pass 159 — study the turning point** — after a loss or a draw, *Try again from move N* puts the board back to just before the costliest move, without touching your record; a reload keeps the score and the verdict; pieces can be dragged; Back and Escape step out of one thing at a time; an unfinished passage says *Read on* and turns the page, and landscape phones show several lines of story instead of one. See [`docs/PASS159_STUDY_THE_TURNING_POINT.md`](docs/PASS159_STUDY_THE_TURNING_POINT.md).
 

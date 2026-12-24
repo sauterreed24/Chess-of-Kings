@@ -100,6 +100,7 @@ export class BoardView {
   private ready: Square | null = null
   /** Squares pieces are walking back to (Take back): raised like a moved piece. */
   private walkedTo = new Set<Square>()
+  private drawnAt = 0
   /** Highlight classes and spoken label last written per square: unchanged squares are not touched. */
   private lastLook = new Map<Square, string>()
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
@@ -322,6 +323,8 @@ export class BoardView {
     if (!ch || (this.locked() && !this.waiting)) return
     this.applyRovingTabindex(sq)
     if (this.waiting) {
+      /* The second tap of a double tap on the square just moved to is not a pick-up. */
+      if (this.lastMove?.to === sq && performance.now() - this.drawnAt < 400) return
       this.setReady(this.ready !== sq && this.isOwn(ch.get(sq)) ? sq : null)
       return
     }
@@ -542,16 +545,13 @@ export class BoardView {
       if (pick.soloColor) this.soloColor = pick.soloColor
     }
     this.lastMove = last ?? null
+    this.drawnAt = performance.now()
 
     for (const el of this.fading) el.remove()
     this.fading.length = 0
     this.dismissPromo()
 
-    const root = typeof document !== 'undefined' ? document.documentElement : null
-    const reduceMotion =
-      (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
-      !!root?.classList.contains('force-reduced-motion')
-    const animate = !reduceMotion && typeof this.root.animate === 'function'
+    const animate = !this.stillness() && typeof this.root.animate === 'function'
 
     const left: PieceAt[] = []
     const came: PieceAt[] = []
@@ -572,7 +572,7 @@ export class BoardView {
     if (this.ready && (!last || !this.isOwn(chess.get(this.ready)))) this.ready = null
 
     this.settleAt = 0
-    const lean = !!root?.classList.contains('perf-lean')
+    const lean = document.documentElement.classList.contains('perf-lean')
     this.walkedTo.clear()
     if (animate && last) this.animateMove(last, lean)
     else if (animate) {
@@ -624,10 +624,18 @@ export class BoardView {
     }
   }
 
+  /** The player asked for no motion, in the system or in the game. */
+  private stillness(): boolean {
+    return (
+      (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.classList.contains('force-reduced-motion')
+    )
+  }
+
   /** Glides the piece on `sq` home from `dx`, `dy` squares away. */
   private bringHome(sq: Square, dx: number, dy: number, scale: number, lean = false) {
     const piece = this.cells.get(sq)?.querySelector<HTMLElement>(':scope > .piece')
-    if (!piece || typeof piece.animate !== 'function') return
+    if (!piece || typeof piece.animate !== 'function' || this.stillness()) return
     const duration = carryMs(dx, dy, lean)
     piece.animate(carryKeyframes(dx, dy, scale), { duration, easing: 'linear' })
     this.settleAt = Math.max(this.settleAt, performance.now() + duration)
@@ -676,10 +684,17 @@ export class BoardView {
     const sq = this.ready
     this.setReady(null)
     const ch = this.pendingChess
-    if (enabled && sq && ch && this.canPickPiece(ch.get(sq), ch)) this.showLegalFrom(ch, sq)
+    /* Focus stays where the player has taken it meanwhile. */
+    if (enabled && sq && ch && this.canPickPiece(ch.get(sq), ch)) this.showTargets(ch, sq)
   }
 
   showLegalFrom(chess: Chess, from: Square, onlyTo?: Square | null) {
+    this.applyRovingTabindex(from)
+    this.showTargets(chess, from, onlyTo)
+    this.cells.get(from)?.focus()
+  }
+
+  private showTargets(chess: Chess, from: Square, onlyTo?: Square | null) {
     this.selected = from
     this.hintNarrowed = Boolean(onlyTo)
     this.guardFrom = null
@@ -693,9 +708,7 @@ export class BoardView {
       if (m.captured || m.flags.includes('c') || m.flags.includes('e')) this.captureTargets.add(m.to)
       if (m.flags.includes('k') || m.flags.includes('q')) this.castleTargets.add(m.to)
     }
-    this.applyRovingTabindex(from)
     this.updateHighlights()
-    this.cells.get(from)?.focus()
   }
 
   private updateHighlights() {
