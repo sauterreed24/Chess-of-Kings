@@ -3626,8 +3626,8 @@ html.perf-lean .board-brass::before {
     }
     .screen-play--board-scene .board-stage { order: -1; }
     .screen-play--board-scene :is(.board-brass, .board-wrap) {
-      max-width: var(--mobile-board-max, var(--board-guess, 72vh));
-      max-height: var(--mobile-board-max, var(--board-guess, 72vh));
+      max-width: var(--mobile-board-max, 72vh);
+      max-height: var(--mobile-board-max, 72vh);
     }
   }
   /* Landscape phones: the board takes the full height on the left and the

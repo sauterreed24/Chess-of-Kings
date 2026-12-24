@@ -37,8 +37,8 @@ describe('compact board fit CSS', () => {
 
   it('caps compact board height with the same measured fit as its width', () => {
     const body = ruleBody('.screen-play--board-scene :is(.board-brass, .board-wrap)')
-    expect(body).toMatch(/max-width:\s*var\(--mobile-board-max,\s*42vh\)/)
-    expect(body).toMatch(/max-height:\s*var\(--mobile-board-max,\s*42vh\)/)
+    expect(body).toMatch(/max-width:\s*var\(--mobile-board-max,\s*var\(--board-guess,\s*42vh\)\)/)
+    expect(body).toMatch(/max-height:\s*var\(--mobile-board-max,\s*var\(--board-guess,\s*42vh\)\)/)
   })
 
   it('backs the calibration rail label with an ink chip in bright gold', () => {
