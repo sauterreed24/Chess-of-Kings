@@ -536,3 +536,68 @@ describe('BoardView skin, en passant, and deselect regressions', () => {
     root.remove()
   })
 })
+
+describe('BoardView while the rival thinks', () => {
+  function afterE4() {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const moves: string[] = []
+    const view = new BoardView({ root, orientation: 'w', onMove: (from, to) => moves.push(`${from}${to}`) })
+    const chess = new Chess()
+    const pick = { mode: 'solo' as const, soloColor: 'w' as const }
+    view.draw(chess, chess.move('e4'), pick)
+    view.setInteraction(false, true)
+    const cell = (sq: string) => root.querySelector<HTMLElement>(`[data-square="${sq}"]`)!
+    const reply = (san: string) => {
+      view.draw(chess, chess.move(san), pick)
+      view.setInteraction(true)
+    }
+    const targets = () => [...root.querySelectorAll<HTMLElement>('.sq-legal')].map((el) => el.dataset.square).sort()
+    return { root, view, chess, moves, pick, cell, reply, targets }
+  }
+
+  it('a piece picked up early shows its targets the moment the reply is in, and one tap then moves it', () => {
+    const { cell, reply, targets, moves } = afterE4()
+    cell('g1').click()
+    expect(cell('g1').classList.contains('sq-selected')).toBe(true)
+    expect(cell('g1').getAttribute('aria-label')).toContain('picked up; its targets show after the reply')
+    expect(targets()).toEqual([])
+    cell('f3').click()
+    expect(moves, 'nothing is played in the rival’s turn').toEqual([])
+    cell('g1').click()
+    reply('e5')
+    expect(targets()).toEqual(['e2', 'f3', 'h3'])
+    cell('f3').click()
+    expect(moves).toEqual(['g1f3'])
+  })
+
+  it('puts it down again on a second tap, on another square, and when it is taken', () => {
+    const { cell, reply, chess, view, pick, root } = afterE4()
+    const up = () => root.querySelector<HTMLElement>('.sq-selected')?.dataset.square
+    cell('g1').click()
+    cell('g1').click()
+    expect(up()).toBeUndefined()
+    cell('g1').click()
+    cell('e5').click()
+    expect(up()).toBeUndefined()
+    cell('e7').click()
+    expect(up(), 'not a rival piece').toBeUndefined()
+    reply('d5')
+    view.draw(chess, chess.move('a3'), pick)
+    view.setInteraction(false, true)
+    cell('e4').click()
+    expect(up()).toBe('e4')
+    reply('dxe4')
+    expect(up()).toBeUndefined()
+  })
+
+  it('a finished or paused board still takes nothing', () => {
+    const { cell, view, root } = afterE4()
+    cell('g1').click()
+    view.setInteraction(false)
+    expect(root.classList.contains('chess-grid--waiting')).toBe(false)
+    expect(root.querySelector('.sq-selected')).toBeNull()
+    cell('g1').click()
+    expect(root.querySelector('.sq-selected')).toBeNull()
+  })
+})

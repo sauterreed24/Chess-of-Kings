@@ -93,6 +93,10 @@ export class BoardView {
   private guardTo: Square | null = null
   /** Struck pieces still fading on their square. */
   private fading: HTMLElement[] = []
+  /** The rival is thinking: a piece may be picked up, not yet moved. */
+  private waiting = false
+  /** Picked up while waiting; its targets show the moment the turn comes back. */
+  private ready: Square | null = null
   /** Highlight classes and spoken label last written per square: unchanged squares are not touched. */
   private lastLook = new Map<Square, string>()
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
@@ -113,10 +117,13 @@ export class BoardView {
       canLift: (sq) =>
         !!this.pendingChess &&
         !this.promoPanel &&
-        !this.root.classList.contains('chess-grid--locked') &&
-        this.canPickPiece(this.pendingChess.get(sq), this.pendingChess),
-      lift: (sq) => this.showLegalFrom(this.pendingChess!, sq),
+        (this.waiting
+          ? this.isOwn(this.pendingChess.get(sq))
+          : !this.locked() && this.canPickPiece(this.pendingChess.get(sq), this.pendingChess)),
+      lift: (sq) => (this.waiting ? this.setReady(sq) : this.showLegalFrom(this.pendingChess!, sq)),
       drop: (sq, at) => {
+        /* Still the rival's turn: it goes home and stays picked up. */
+        if (this.ready) this.bringHome(this.ready, at.dx, at.dy, at.scale)
         if (!sq || !this.selected || !this.legalTargets.has(sq)) {
           /* Not a move: the piece glides back to where it stood. */
           if (this.selected) this.bringHome(this.selected, at.dx, at.dy, at.scale)
@@ -212,7 +219,7 @@ export class BoardView {
 
   /** Screen-oriented navigation: DOM order matches visual rows (8×8). */
   private handleBoardKeyNav(e: KeyboardEvent) {
-    if (this.promoPanel || this.root.classList.contains('chess-grid--locked')) return
+    if (this.promoPanel || (this.locked() && !this.waiting)) return
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
     if (!keys.includes(e.key)) return
     const target = e.target
@@ -293,10 +300,28 @@ export class BoardView {
     return piece.color === this.soloColor && piece.color === ch.turn()
   }
 
+  private isOwn(piece: { color: Color } | undefined): boolean {
+    return this.pickMode === 'solo' && piece?.color === this.soloColor
+  }
+
+  private locked(): boolean {
+    return this.root.classList.contains('chess-grid--locked')
+  }
+
+  private setReady(sq: Square | null) {
+    if (this.ready === sq) return
+    this.ready = sq
+    this.updateHighlights()
+  }
+
   private clickSquare(sq: Square) {
     const ch = this.pendingChess
-    if (!ch || this.root.classList.contains('chess-grid--locked')) return
+    if (!ch || (this.locked() && !this.waiting)) return
     this.applyRovingTabindex(sq)
+    if (this.waiting) {
+      this.setReady(this.ready !== sq && this.isOwn(ch.get(sq)) ? sq : null)
+      return
+    }
 
     if (this.legalTargets.has(sq) && this.selected) {
       const from = this.selected
@@ -535,6 +560,9 @@ export class BoardView {
       btn.dataset.piece = sig
     }
 
+    /* A new position (not the rival's reply), or the piece was taken: nothing is picked up. */
+    if (this.ready && (!last || !this.isOwn(chess.get(this.ready)))) this.ready = null
+
     this.settleAt = 0
     if (animate && last) this.animateMove(last, !!root?.classList.contains('perf-lean'))
     this.carriedTo = null
@@ -621,8 +649,16 @@ export class BoardView {
     this.updateHighlights()
   }
 
-  setInteraction(enabled: boolean) {
+  /** `waiting`: locked only until the rival has replied, so a piece can be picked up already. */
+  setInteraction(enabled: boolean, waiting = false) {
     this.root.classList.toggle('chess-grid--locked', !enabled)
+    this.waiting = !enabled && waiting
+    this.root.classList.toggle('chess-grid--waiting', this.waiting)
+    if (this.waiting) return
+    const sq = this.ready
+    this.setReady(null)
+    const ch = this.pendingChess
+    if (enabled && sq && ch && this.canPickPiece(ch.get(sq), ch)) this.showLegalFrom(ch, sq)
   }
 
   showLegalFrom(chess: Chess, from: Square, onlyTo?: Square | null) {
@@ -652,7 +688,8 @@ export class BoardView {
       const piece = ch?.get(sq) ?? null
       const on: Array<(typeof HIGHLIGHTS)[number]> = []
       let label = this.squareAriaLabel(sq, piece)
-      const mine = !!ch && this.canPickPiece(piece ?? undefined, ch)
+      /* Marked through the rival's turn too: only the lock says when it may move. */
+      const mine = !!ch && (this.isOwn(piece ?? undefined) || this.canPickPiece(piece ?? undefined, ch))
       if (mine) on.push('sq-mine')
       if (this.lastMove?.from === sq) {
         on.push('sq-last', 'sq-last-from')
@@ -669,6 +706,10 @@ export class BoardView {
       if (this.selected === sq) {
         on.push('sq-selected')
         label += `, selected; ${this.legalTargets.size} legal target${this.legalTargets.size === 1 ? '' : 's'}`
+      }
+      if (this.ready === sq) {
+        on.push('sq-selected')
+        label += ', picked up; its targets show after the reply'
       }
       if (this.legalTargets.has(sq)) {
         on.push('sq-legal')
@@ -695,7 +736,7 @@ export class BoardView {
       /* Your own movable pieces are for dragging; the page scrolls from any other square. */
       btn.style.touchAction = mine ? 'pinch-zoom' : ''
       btn.style.zIndex = raised ? '5' : ''
-      btn.setAttribute('aria-pressed', String(this.selected === sq))
+      btn.setAttribute('aria-pressed', String(this.selected === sq || this.ready === sq))
       btn.setAttribute('aria-label', label)
     }
     this.emitSelectionChange()
@@ -740,13 +781,14 @@ export class BoardView {
   }
 
   hasSelection(): boolean {
-    return this.selected !== null
+    return this.selected !== null || this.ready !== null
   }
 
   clearSelection() {
     this.dismissPromo()
     this.carriedTo = null
     this.selected = null
+    this.ready = null
     this.hintNarrowed = false
     this.legalTargets.clear()
     this.captureTargets.clear()

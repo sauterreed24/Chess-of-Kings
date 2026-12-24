@@ -171,4 +171,33 @@ describe('dragging a piece', () => {
     /* A quarter of a square to the right of the centre of e4, not two squares away. */
     expect(calls).toEqual([{ sq: 'e4', from: 'translate(25.00%, 0.00%) scale(1.1000)' }])
   })
+
+  it('a drag begun while the rival thinks can end as a move once the reply is in', () => {
+    const { fire, view, chess, onMove, cell } = setup()
+    const pick = { mode: 'solo' as const, soloColor: 'w' as const }
+    view.draw(chess, chess.move('e4'), pick)
+    view.setInteraction(false, true)
+    fire('pointerdown', 'g1')
+    fire('pointermove', 'f3')
+    expect(carried()).not.toBeNull()
+    view.draw(chess, chess.move('e5'), pick)
+    view.setInteraction(true)
+    expect(cell('f3').classList.contains('sq-legal')).toBe(true)
+    fire('pointermove', 'f3')
+    fire('pointerup', 'f3')
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('g1', 'f3')
+  })
+
+  it('a drag let go while the rival still thinks plays nothing and stays picked up', () => {
+    const { fire, view, chess, onMove, cell } = setup()
+    view.draw(chess, chess.move('e4'), { mode: 'solo', soloColor: 'w' })
+    view.setInteraction(false, true)
+    fire('pointerdown', 'g1')
+    fire('pointermove', 'f3')
+    fire('pointerup', 'f3')
+    expect(onMove).not.toHaveBeenCalled()
+    expect(carried()).toBeNull()
+    expect(cell('g1').classList.contains('sq-selected')).toBe(true)
+    expect(cell('g1').querySelector('.piece--away')).toBeNull()
+  })
 })

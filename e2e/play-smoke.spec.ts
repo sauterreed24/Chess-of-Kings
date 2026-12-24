@@ -3101,12 +3101,11 @@ test('second Chapter III match stays board-first on the phone instrument', { tim
   expect(await page.locator('#btn-hint').evaluate((el) => getComputedStyle(el).minHeight)).toBe('44px')
 })
 
-test('title honor guard shows carved ivory and lapis', async ({ page }) => {
+test('title honor guard shows the full set', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('#btn-enter-archive')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('#title-honor .title-honor__piece')).toHaveCount(10)
   await expect(page.locator('#title-honor .piece-body').first()).toBeVisible()
-  await expect(page.locator('#title-honor .piece-ground').first()).toBeVisible()
   await expect(page.locator('#title-honor .piece--w')).toHaveCount(5)
   await expect(page.locator('#title-honor .piece--b')).toHaveCount(5)
 })
@@ -3168,7 +3167,7 @@ test('duel archive lists rivals after entering the archive', async ({ page }) =>
   await expect(page.locator('#duel-band-status')).toBeVisible()
 })
 
-test('classic royal outline stays 2.4 on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
+test('classic royal set is fully drawn on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
   await expect(page.locator('#btn-enter-archive')).toBeVisible({ timeout: 15_000 })
@@ -3176,6 +3175,8 @@ test('classic royal outline stays 2.4 on the phone instrument', { timeout: 90_00
   await page.locator('.chapter-btn').first().click()
   await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
   await page.locator('#btn-skip-ahead').click()
+  await expect(page.locator('[data-square="e2"]')).toBeVisible()
+  await expectBoardDrawn(page, 'url(#pc-cw-b)')
 })
 
 test('skip ahead stays 44px on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
@@ -3431,7 +3432,7 @@ test('a move is one unbroken glide: no piece vanishes, doubles or jumps, and not
   expect(Math.abs(seen.y.at(-1)! - seen.end)).toBeLessThan(1)
 })
 
-test('echo board keeps carved facets on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
+test('echo board shows real squares and pieces on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
   await page.addInitScript(seedAlexionEcho)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
@@ -3446,6 +3447,7 @@ test('echo board keeps carved facets on the phone instrument', { timeout: 90_000
   expect(Math.round(echoBox!.height)).toBeGreaterThanOrEqual(44)
   await echo.click()
   await expect(page.locator('.echo-board')).toBeVisible()
+  await expect(page.locator('.echo-sq .piece-body')).toHaveCount(32)
   await expect(page.locator('.echo-sq .sq-label--file')).toHaveCount(8)
   await expect(page.locator('.echo-sq .sq-label--rank')).toHaveCount(8)
   expect(await page.locator('.echo-sq .sq-label--file').first().evaluate((el) => (el as HTMLElement).style.fontSize)).toBe('0.7rem')

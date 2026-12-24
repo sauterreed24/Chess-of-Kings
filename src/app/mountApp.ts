@@ -1285,13 +1285,14 @@ export function mountApp(app: HTMLDivElement) {
     if (blockedProof) btnNext.removeAttribute('aria-label')
     else btnNext.setAttribute('aria-label', revealPending ? 'Reveal dialogue' : readOn ? 'Read on: more text below' : 'Advance')
     if (revealPending) btnNextHint.textContent = 'then Advance'
-    /* On board scenes the Advance button lives below the board, ledger and
-     * tools. When the objective is met mid-play (checkmate, puzzle solved,
-     * calibration target reached), pull the now-enabled button into view so
-     * it is reachable without hunting — critical on small phone screens. */
+    /* Objective met on a board scene. Stacked layouts dock the ready button at
+       the foot of the screen (style.css), so nothing scrolls; beside a board it
+       may still sit below the fold. A verdict sheet carries its own Advance:
+       never scroll the page behind it. */
     if (becameReady && !narrative) {
       const reveal = () => {
         if (typeof btnNext.scrollIntoView !== 'function' || btnNext.disabled) return
+        if (rewardOverlayCtl.isOpen() || play.pendingSheet) return
         try {
           btnNext.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
         } catch {

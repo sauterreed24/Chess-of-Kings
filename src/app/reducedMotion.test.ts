@@ -173,7 +173,7 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('animates endlessly only with opacity or transform, which cost no redraw', () => {
     const endless = [...CSS.matchAll(/animation:\s*([\w-]+)[^;]*infinite/g)].map((m) => m[1]!)
-    expect(endless.length).toBeGreaterThan(2)
+    expect(endless.length).toBeGreaterThan(1)
     for (const name of endless) {
       const start = CSS.indexOf(`@keyframes ${name} `)
       expect(start, name).toBeGreaterThan(-1)

@@ -149,9 +149,13 @@ export function applyChessUi(
      The pill turns screen-reader-only there; it stays a live region. */
   const header = dom.boardStatus.closest('.instrument-header')
   if (header instanceof HTMLElement) {
-    const steady = Boolean(p.aiPersona) && !p.matchOutcome
+    const steady = Boolean(p.aiPersona)
     header.classList.toggle('instrument-header--steady', steady)
-    dom.boardStatus.parentElement?.classList.toggle('sr-only', steady)
+    /* The result pill takes the reply line's place, row for row. */
+    header.classList.toggle('instrument-header--over', steady && Boolean(p.matchOutcome))
+    /* A lesson has no dossier: its pill is spoken only and the header takes no
+       room (the guide and the sealed proof say the same), so the board stays put there too. */
+    dom.boardStatus.parentElement?.classList.toggle('sr-only', !p.matchOutcome || !steady)
   }
   dom.boardStatus.classList.toggle('hidden', hideRoutinePill)
   dom.boardStatus.parentElement?.classList.toggle('hidden', hideRoutinePill)

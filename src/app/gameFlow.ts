@@ -2677,7 +2677,7 @@ export class GameFlow {
     }
 
     this.aiThinking = true
-    this.board?.setInteraction(false)
+    this.board?.setInteraction(false, true)
     this.emitChess()
     const pressure =
       this.mode === 'duel'
