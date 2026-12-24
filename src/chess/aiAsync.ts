@@ -121,7 +121,7 @@ export function preferredAiSearchSurface(): 'main' | 'worker' {
   return getAiSearchSurface()
 }
 
-type SearchRequest = Exclude<WorkerSearchRequest, { kind: 'reset' }>
+type SearchRequest = Exclude<WorkerSearchRequest, { kind: 'reset' | 'judge' }>
 
 function postToWorker(req: SearchRequest, timeoutMs: number): Promise<Move | null> {
   const w = ensureWorker()

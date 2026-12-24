@@ -7,7 +7,7 @@ import { PHONE_LAB_NAV_QUERY } from '../labModal'
 import { createMountPlayState, type MountDomRefs } from '../mountContext'
 import { getShellMarkup } from '../shellMarkup'
 import { STUDY_LINE_GUIDE } from '../../data/strings'
-import { applyChessUi } from './applyChessUi'
+import { applyChessUi, rivalMood } from './applyChessUi'
 
 function node<T extends HTMLElement>(tag: keyof HTMLElementTagNameMap = 'div'): T {
   return document.createElement(tag) as T
@@ -25,13 +25,14 @@ function refs(): MountDomRefs {
   const wrap = document.createElement('div')
   wrap.className = 'status-pill-wrap'
   wrap.appendChild(boardStatus)
+  const rivalFaceEl = node<HTMLDivElement>('div')
   const aiPersonaEl = node<HTMLParagraphElement>('p')
   const aiFlavorEl = node<HTMLParagraphElement>('p')
   const tacticalPulseEl = node<HTMLParagraphElement>('p')
   const recoveryControls = node()
   const header = document.createElement('div')
   header.className = 'instrument-header'
-  header.append(wrap, aiPersonaEl, aiFlavorEl, tacticalPulseEl, recoveryControls)
+  header.append(wrap, rivalFaceEl, aiPersonaEl, aiFlavorEl, tacticalPulseEl, recoveryControls)
   return {
     app,
     playScreen: node(),
@@ -50,6 +51,7 @@ function refs(): MountDomRefs {
     boardStatus,
     turnPulseEl: node<HTMLSpanElement>('span'),
     moveCounterEl: node<HTMLSpanElement>('span'),
+    rivalFaceEl,
     aiPersonaEl,
     aiFlavorEl,
     tacticalPulseEl,
@@ -103,12 +105,26 @@ function payload(chess: Chess): ChessUiPayload {
     puzzleSlipped: false,
     mentorInsight: null,
     aiPersona: null,
+    rivalName: null,
     aiFlavor: null,
     tacticalPulse: null,
     sessionRecovered: false,
     boardGuide: 'Calibration complete.',
   }
 }
+
+describe('rivalMood', () => {
+  const mood = (over: Partial<Parameters<typeof rivalMood>[0]>) => rivalMood({ matchOutcome: null, evalScore: 0, playerColor: 'w', ...over })
+  it('follows the game from the rival side of the board', () => {
+    expect(mood({})).toBe('calm')
+    expect(mood({ evalScore: 300 })).toBe('grim')
+    expect(mood({ evalScore: -300 })).toBe('glad')
+    expect(mood({ evalScore: 300, playerColor: 'b' })).toBe('glad')
+    expect(mood({ evalScore: 300, matchOutcome: 'loss' })).toBe('glad')
+    expect(mood({ evalScore: -300, matchOutcome: 'win' })).toBe('grim')
+    expect(mood({ evalScore: 900, matchOutcome: 'draw' })).toBe('calm')
+  })
+})
 
 describe('applyChessUi', () => {
   afterEach(() => {
@@ -470,6 +486,28 @@ describe('applyChessUi', () => {
     expect(dom.boardStatus.closest('.sr-only')).not.toBeNull()
   })
 
+  it('seats the rival across the board and redraws them only when their face changes', () => {
+    const chess = new Chess()
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const show = (over: Partial<ChessUiPayload>) => applyChessUi({ ...payload(chess), calibration: undefined, ...over }, rt, { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() })
+    show({ rivalName: 'Alexion Demaratos-Serapis' })
+    const calm = dom.rivalFaceEl.firstElementChild
+    expect(calm?.matches('svg.cameo')).toBe(true)
+    show({ rivalName: 'Alexion Demaratos-Serapis', evalScore: 40 })
+    expect(dom.rivalFaceEl.firstElementChild).toBe(calm)
+    show({ rivalName: 'Alexion Demaratos-Serapis', evalScore: 400 })
+    expect(dom.rivalFaceEl.firstElementChild).not.toBe(calm)
+    show({ rivalName: null })
+    expect(dom.rivalFaceEl.innerHTML).toBe('')
+  })
+
   it('a relief game keeps the handicap in view: a fixed two-line dossier, relief before the school (NP4)', () => {
     const chess = new Chess()
     const dom = refs()
@@ -483,7 +521,7 @@ describe('applyChessUi', () => {
     const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     const eased = 'Amara (rematch relief III: plays looser) · Novice Court · open school'
     applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased }, rt, cbs)
-    expect(dom.aiPersonaEl.textContent).toBe(`Court dossier — ${eased}`)
+    expect(dom.aiPersonaEl.textContent).toBe(eased)
     expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
     applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: eased, aiThinking: true }, rt, cbs)
     expect(dom.aiPersonaEl.classList.contains('ai-persona--relief')).toBe(true)
@@ -659,7 +697,7 @@ describe('applyChessUi', () => {
 
     applyChessUi({ ...payload(chess), aiPersona: 'Lukas · Phalanx · ledger school' }, rt, cbs)
     expect(dom.aiPersonaEl.classList.contains('hidden')).toBe(false)
-    expect(dom.aiPersonaEl.textContent).toBe('Court dossier — Lukas · Phalanx · ledger school')
+    expect(dom.aiPersonaEl.textContent).toBe('Lukas · Phalanx · ledger school')
     expect(dom.boardStatus.closest('.instrument-header')?.classList.contains('hidden')).toBe(false)
 
     applyChessUi({ ...payload(chess), aiPersona: null }, rt, cbs)

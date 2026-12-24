@@ -8,6 +8,7 @@ import {
   opponentRatingFromProfile,
 } from '../../game/rating'
 import { AI_PROFILES } from '../../chess/aiProfiles'
+import { cameoSvg } from '../../data/art/cameos'
 import { escapeHtml } from '../htmlEscape'
 import { buildReplayFens, formatEchoTimeline, glideEchoStep, renderEchoBoardFen } from '../chronicleReplay'
 import { createEchoReplayTimer } from '../chronicleEchoTimer'
@@ -72,6 +73,7 @@ export function renderDuelUi(host: RenderDuelUiHost): void {
     ? `Open dossier for ${r.opponentName}`
     : `Locked dossier for ${r.opponentName}. ${entry.unlockHint}`
   return `<button type="button" class="chapter-btn duel-row ${entry.isOpen ? '' : 'duel-row--sealed'}" data-op="${escapeHtml(r.opponentId)}" aria-label="${escapeHtml(label)}">
+    ${cameoSvg(r.opponentId)}
     <span class="chapter-btn__main">
       <span class="ch-idx" style="font-size:0.7rem">${escapeHtml(r.era)}</span>
       <span class="ch-name">${escapeHtml(r.opponentName)}</span>
@@ -113,6 +115,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
       duelPanel.innerHTML = `
         <div class="match-card sealed-dossier">
           <div class="match-card__top">
+            ${cameoSvg(rival.opponentId)}
             <div class="match-card__header">
               <span class="match-card__vs">Locked dossier</span>
               <strong class="match-card__name">${escapeHtml(rival.opponentName)}</strong>
@@ -300,6 +303,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
     duelPanel.innerHTML = `
       <div class="match-card">
         <div class="match-card__top">
+          ${cameoSvg(rival.opponentId)}
           <div class="match-card__header">
             <span class="match-card__vs">Dossier</span>
             <strong class="match-card__name">${escapeHtml(rival.opponentName)}</strong>

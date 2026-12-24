@@ -7,6 +7,7 @@ import type { Chapter, DuelRosterEntry, DuelVariant, Scene, PieceSkinId, RewardB
 import { PIECE_SKIN_LABEL } from '../chess/skins'
 import { paintTitleHonor, syncTitleHonorScale } from './ui/titleHonor'
 import { AI_PROFILES } from '../chess/aiProfiles'
+import { cameoSvg } from '../data/art/cameos'
 import { escapeHtml } from './htmlEscape'
 import { createRewardOverlayController } from './rewardOverlayController'
 import { createConfirmDialogController } from './overlays/confirmDialogController'
@@ -19,7 +20,9 @@ import { createSfxController } from './audio/sfx'
 import { attachBackButton } from './backButton'
 import { attachGlobalShortcuts } from './keyboard/globalShortcuts'
 import { recordToday as recordStreakToday, readStreak } from './session/streak'
+import { buildRivalFaces } from './play/chapterRail'
 import { pickDailyCalculus } from './session/dailyCalculus'
+import { createPracticeKeeper } from './practice/practiceKeeper'
 import { createAnnouncer } from './a11y/announcer'
 import {
   CONFIRM_COPY,
@@ -120,6 +123,7 @@ export function mountApp(app: HTMLDivElement) {
   const recoveryControls = app.querySelector<HTMLDivElement>('#recovery-controls')!
   const btnRecoveryDismiss = app.querySelector<HTMLButtonElement>('#btn-recovery-dismiss')!
   const aiPersonaEl = app.querySelector<HTMLParagraphElement>('#ai-persona')!
+  const rivalFaceEl = app.querySelector<HTMLElement>('#rival-face')!
   const aiFlavorEl = app.querySelector<HTMLParagraphElement>('#ai-flavor')!
   const tacticalPulseEl = app.querySelector<HTMLParagraphElement>('#tactical-pulse')!
   const btnSfx = app.querySelector<HTMLButtonElement>('#btn-sfx')!
@@ -256,6 +260,7 @@ export function mountApp(app: HTMLDivElement) {
     turnPulseEl,
     moveCounterEl,
     aiPersonaEl,
+    rivalFaceEl,
     aiFlavorEl,
     tacticalPulseEl,
     boardGuide,
@@ -419,7 +424,9 @@ export function mountApp(app: HTMLDivElement) {
 
   /* ─── GameFlow setup ──────────────────────────────────────────── */
 
+  const practice = createPracticeKeeper()
   const flow = new GameFlow(PLAYABLE_CHAPTERS, {
+    onGameScored: (game) => practice.noteGame(game),
     onSceneChange(chapter, scene, sceneIndex) {
       cancelPendingSheet()
       flowRef = flow
@@ -532,6 +539,52 @@ export function mountApp(app: HTMLDivElement) {
    * is only shown when the player has the chapter unlocked, so the
    * call-to-action never appears as a button that does nothing. */
   const streakBoot = recordStreakToday()
+
+  /** The way into "Practice your mistakes", or '' while there is nothing to practice. */
+  function practiceButtonHtml(): string {
+    practice.notePast(flow.getMatchHistory())
+    if (!practice.hasAny()) return ''
+    const due = practice.due()
+    const kept = practice.state.mistakes.length
+    const line = due
+      ? `${due} position${due === 1 ? '' : 's'} from your own games`
+      : kept
+        ? 'Nothing due today. Practice ahead?'
+        : 'Positions from your own games'
+    return `<button type="button" class="ghost daily-ribbon__cta" data-practice>
+        <span class="daily-ribbon__label">Practice your mistakes</span>
+        <span class="daily-ribbon__title">${line}</span>
+        <span class="daily-ribbon__chapter">Find what you missed</span>
+      </button>`
+  }
+  const chapterPractice = app.querySelector<HTMLDivElement>('#chapter-practice')!
+  function syncChapterPractice() {
+    chapterPractice.innerHTML = practiceButtonHtml()
+    wirePractice(chapterPractice, syncChapterPractice)
+  }
+  function wirePractice(holder: HTMLElement, refresh: () => void) {
+    holder.querySelector<HTMLButtonElement>('[data-practice]')?.addEventListener('click', async () => {
+      try {
+        const { openPractice } = await import('./practice/practiceScreen')
+        if (rewardOverlayCtl.isOpen() || confirmDialogCtl.isOpen()) return
+        openPractice({
+          overlay: rewardOverlayCtl,
+          keeper: practice,
+          announcer,
+          sfx,
+          skin: flow.getSelectedPieceSkin(),
+          moveGuard: moveGuardEnabled,
+          onClose: () => {
+            refresh()
+            queueMicrotask(() => queueMicrotask(() => holder.querySelector<HTMLElement>('[data-practice]')?.focus({ preventScroll: true })))
+          },
+        })
+      } catch {
+        announcer.say('Practice needs one visit online before it works offline.')
+        holder.querySelector('[data-practice] .daily-ribbon__chapter')!.textContent = 'Go online once to load practice'
+      }
+    })
+  }
   function syncDailyRibbon() {
     const streak = readStreak()
     const dailyRaw = pickDailyCalculus(PLAYABLE_CHAPTERS)
@@ -555,12 +608,14 @@ export function mountApp(app: HTMLDivElement) {
             <span class="daily-ribbon__chapter">${escapeHtml(daily.chapterTitle)} · ${escapeHtml(daily.dayKey)}</span>
           </button>`
       : ''
-    if (!streakBadge && !dailyBlock) {
+    const practiceBlock = practiceButtonHtml()
+    if (!streakBadge && !dailyBlock && !practiceBlock) {
       dailyRibbon.classList.add('hidden')
       dailyRibbon.innerHTML = ''
       return
     }
-    dailyRibbon.innerHTML = `${streakBadge}${dailyBlock}`
+    dailyRibbon.innerHTML = `${streakBadge}${dailyBlock}${practiceBlock}`
+    wirePractice(dailyRibbon, syncDailyRibbon)
     dailyRibbon.classList.remove('hidden')
     if (daily) {
       dailyRibbon.querySelector<HTMLButtonElement>('#btn-daily-calculus')?.addEventListener('click', async () => {
@@ -735,6 +790,7 @@ export function mountApp(app: HTMLDivElement) {
       renderChapterProgressHtml(flow.highestUnlockedChapter) +
       buildHonorsHtml(flow.getUnlockedTitles(), flow.getArchiveNotes())
     syncPhoneDossierFolds(chapterProgressSlot)
+    syncChapterPractice()
     chapterList.innerHTML = ''
 
     const plateau = flow.chapter9Complete
@@ -829,11 +885,13 @@ export function mountApp(app: HTMLDivElement) {
       const locked = i > flow.highestUnlockedChapter
       const li = document.createElement('li')
       li.className = `chapter-row ${locked ? 'chapter-row--locked' : ''}`
+      li.dataset.chapter = ch.id
       li.innerHTML = locked
         ? `<div class="chapter-locked">
             <span class="ch-idx" style="font-size:0.7rem">${escapeHtml(ch.title)}</span>
             <span class="ch-name">${escapeHtml(ch.subtitle)}</span>
             <span class="ch-era">${escapeHtml(ch.era)}</span>
+            ${buildRivalFaces(ch, flow.completedSceneIds)}
             <span class="lock-badge" style="font-size:0.7rem">Locked</span>
           </div>`
         : `<button type="button" class="chapter-btn" data-idx="${i}" aria-label="${i === flow.chapterIndex && flow.sceneIndex > 0 ? 'Resume' : 'Enter'} ${escapeHtml(ch.title)}: ${escapeHtml(ch.subtitle)}">
@@ -844,6 +902,7 @@ export function mountApp(app: HTMLDivElement) {
             </span>
             <span class="chapter-btn__state" style="font-size:0.7rem">${i === flow.chapterIndex && flow.sceneIndex > 0 ? 'Resume' : i === flow.chapterIndex ? 'Current' : 'Open'}</span>
             <span class="chapter-btn__arrow" aria-hidden="true">→</span>
+            ${buildRivalFaces(ch, flow.completedSceneIds)}
           </button>`
       if (!locked) {
         li.querySelector('button')?.addEventListener('click', () => {
@@ -1001,6 +1060,7 @@ export function mountApp(app: HTMLDivElement) {
     playScreen.classList.add('screen-play--slim')
     applyLabOverlayCaption(labEraLabel, `Duel Archive · ${rival.era}`, 'Duel Archive')
     playScreen.setAttribute('data-theme', 'theme-ancient')
+    playScreen.dataset.chapter = 'ch1'
     playScreen.classList.add('screen-play--board-scene')
     document.getElementById('play-atelier')?.classList.toggle('play-atelier--solo', false)
     sceneProgress.textContent = `Duel · ${colorLabel}`
@@ -1044,6 +1104,7 @@ export function mountApp(app: HTMLDivElement) {
     narrativeBody.innerHTML = `
       <div class="match-card">
         <div class="match-card__top">
+          ${cameoSvg(rival.opponentId)}
           <div class="match-card__header">
             <span class="match-card__vs">Duel</span>
             <strong class="match-card__name">${escapeHtml(rival.opponentName)}</strong>
@@ -1395,6 +1456,7 @@ export function mountApp(app: HTMLDivElement) {
       if (!ok) return
     }
     clearSave()
+    practice.clear()
     flow.newGame()
     syncTitleSkinSelect()
     syncTitleRating()

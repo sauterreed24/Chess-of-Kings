@@ -14,6 +14,7 @@
  * unit tests pin the markup, and prevents accidental coupling to the
  * GameFlow instance.
  */
+import { cameoIdFor, cameoSvg } from '../../data/art/cameos'
 import { escapeHtml } from '../htmlEscape'
 import type { Chapter, MatchScene } from '../../types'
 
@@ -34,10 +35,21 @@ export function buildLadderTrack(
         : done
           ? 'ltrack-dot ltrack-dot--done'
           : 'ltrack-dot'
-      return `<span class="${cls}" title="${escapeHtml(m.opponentName)}" style="font-size:0.7rem">${i + 1}</span>`
+      return `<span class="${cls}" title="${escapeHtml(m.opponentName)}" style="font-size:0.7rem">${cameoSvg(cameoIdFor(m.opponentName) ?? '') || i + 1}</span>`
     })
     .join('<span class="ltrack-line" aria-hidden="true"></span>')
-  return `<div class="ladder-track">${dots}</div>`
+  return `<div class="ladder-track" aria-hidden="true">${dots}</div>`
+}
+
+/** The chapter's rivals as a row of faces: carved once beaten, in shadow until then. */
+export function buildRivalFaces(chapter: Chapter, completedSceneIds: readonly string[]): string {
+  const matches = chapter.scenes.filter((s): s is MatchScene => s.type === 'match')
+  if (!matches.length) return ''
+  const beaten = matches.filter((m) => completedSceneIds.includes(m.id))
+  const faces = matches
+    .map((m) => `<span class="face${beaten.includes(m) ? '' : ' face--sealed'}">${cameoSvg(cameoIdFor(m.opponentName) ?? '')}</span>`)
+    .join('')
+  return `<span class="faces"><span class="faces__row" aria-hidden="true">${faces}</span><span class="faces__count">${beaten.length} of ${matches.length} rivals beaten</span></span>`
 }
 
 export function buildChapterRail(

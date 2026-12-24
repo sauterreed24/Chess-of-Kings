@@ -1,5 +1,6 @@
 import type { ChessUiPayload } from '../gameFlow'
 import type { RewardBundle } from '../../types'
+import { cameoIdFor, cameoSvg, type CameoMood } from '../../data/art/cameos'
 import { ANNOUNCE_TEMPLATES, STATUS_LABELS, STUDY_LINE_GUIDE } from '../../data/strings'
 import { describeMove } from '../a11y/moveSpeech'
 import { syncCoachUp, syncPhoneHitTarget } from '../labModal'
@@ -49,6 +50,24 @@ function syncIdleInstrumentHeader(rtDom: MountRuntime['dom']): void {
   const pill = rtDom.boardStatus.parentElement
   header.classList.toggle('instrument-header--bare', pillOnly && !!pill?.classList.contains('sr-only'))
   header.classList.toggle('instrument-header--sealed', pillOnly && !!pill?.classList.contains('status-pill-wrap--sealed'))
+}
+
+/** A rival pawn-and-a-half up smiles, one as far down frowns: the eval bar shows as much, so nothing leaks. */
+const MOOD_CP = 150
+
+export function rivalMood(p: Pick<ChessUiPayload, 'matchOutcome' | 'evalScore' | 'playerColor'>): CameoMood {
+  if (p.matchOutcome) return p.matchOutcome === 'win' ? 'grim' : p.matchOutcome === 'loss' ? 'glad' : 'calm'
+  const mine = p.playerColor === 'w' ? p.evalScore : -p.evalScore
+  return mine >= MOOD_CP ? 'grim' : mine <= -MOOD_CP ? 'glad' : 'calm'
+}
+
+/** The rival sits across the board; redrawn only when the face changes. */
+function syncRivalFace(el: HTMLElement, p: ChessUiPayload): void {
+  const id = cameoIdFor(p.rivalName)
+  const key = id ? `${id} ${rivalMood(p)}` : ''
+  if (el.dataset.face === key) return
+  el.dataset.face = key
+  el.innerHTML = id ? cameoSvg(id, rivalMood(p)) : ''
 }
 
 export function applyChessUi(
@@ -184,7 +203,7 @@ export function applyChessUi(
   )
 
   if (p.aiPersona && !p.aiThinking) {
-    dom.aiPersonaEl.textContent = `Court dossier — ${p.aiPersona}`
+    dom.aiPersonaEl.textContent = p.aiPersona
     dom.aiPersonaEl.classList.remove('hidden')
   } else if (p.aiThinking && p.aiPersona) {
     dom.aiPersonaEl.textContent = `Reading the board… — ${p.aiPersona}`
@@ -192,6 +211,7 @@ export function applyChessUi(
   } else {
     dom.aiPersonaEl.classList.add('hidden')
   }
+  syncRivalFace(dom.rivalFaceEl, p)
   /* A relief game gets a fixed second line, so the handicap is never clipped. */
   dom.aiPersonaEl.classList.toggle('ai-persona--relief', /relief/.test(p.aiPersona ?? ''))
   if (p.aiFlavor) {

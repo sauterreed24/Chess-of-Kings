@@ -7,6 +7,7 @@
  * The test reads the .css source as a string (vitest runs in node, so
  * matchMedia / actual layout is unavailable) and pattern-matches the rule.
  */
+import { PLAYABLE_CHAPTERS } from '../data/chapters'
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -95,9 +96,9 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps the Chronicle and play surfaces framed as museum-grade imperial shells', () => {
     expect(IMPERIAL_CSS).toMatch(/\.chapters-wrap\s*\{[^}]*border-radius:\s*14px/s)
-    expect(IMPERIAL_CSS).toMatch(/\.title-hero__plate,\.chapters-wrap,\.duel-panel,\.instrument-frame,\.manuscript-panel,\.reward-sheet\s*\{[^}]*border-color:\s*#e8c97e36/s)
-    expect(IMPERIAL_CSS).toMatch(/\.title-hero__plate,\.chapters-wrap,\.duel-panel,\.instrument-frame,\.manuscript-panel,\.reward-sheet\s*\{[^}]*box-shadow:\s*var\(--shadow-deep\)/s)
-    expect(IMPERIAL_CSS).toMatch(/\.chapters-wrap\s*\{[^}]*linear-gradient\(140deg, #3a2a17/s)
+    expect(IMPERIAL_CSS).toMatch(/\.chapters-wrap,\.duel-panel,\.instrument-frame,\.manuscript-panel,\.reward-sheet\s*\{[^}]*border-color:\s*#e8c97e36/s)
+    expect(IMPERIAL_CSS).toMatch(/\.chapters-wrap,\.duel-panel,\.instrument-frame,\.manuscript-panel,\.reward-sheet\s*\{[^}]*box-shadow:\s*var\(--shadow-deep\)/s)
+    expect(IMPERIAL_CSS).toMatch(/\.reward-sheet\s*\{[^}]*linear-gradient\(var\(--lit\)/s)
   })
 
   it('collapses the chapter crawl on compact live boards', () => {
@@ -124,16 +125,20 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps the static museum-surface polish on repeated play surfaces', () => {
     expect(cssRule('.play-atelier--solo')).toMatch(/max-width:\s*60rem/)
-    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*radial-gradient\(circle at 6% 50%, #e8c97e3f/s)
-    expect(CSS).toMatch(/\.chapter-btn::before,\s*\n\.chapter-locked::before\s*\{[^}]*#1a3a5c66/s)
-    expect(CSS).toMatch(/\.narrative-body--dialogue\s+\.line\s*\{[^}]*repeating-linear-gradient/s)
-    expect(CSS).toMatch(/\.manuscript-panel\s*\{[^}]*repeating-linear-gradient\(90deg/s)
+    /* Each chapter lights its card and its play screen in its own color. */
+    for (const { id } of PLAYABLE_CHAPTERS) expect(CSS, id).toContain(`[data-chapter='${id}'] { --lit: #`)
+    expect(CSS).toMatch(/\.play-crawl\s*\{[^}]*linear-gradient\(90deg, var\(--lit\)/s)
+    /* Reading text sits on a plain surface: no patterns or glows behind it. */
+    for (const surface of ['.narrative-body--dialogue .line', '.manuscript-panel', '.duel-panel', '.reward-sheet']) {
+      const at = new RegExp(`(?:^|\\n)${surface.replace(/\./g, '\\.')} \\{([^}]*)\\}`, 'g')
+      for (const [, body] of CSS.matchAll(at)) expect(body, surface).not.toMatch(/repeating-|radial-|conic-/)
+    }
     expect(CSS).toMatch(/\.board-brass\s*\{[^}]*rgba\(42,96,148,0\.58\)/s)
   })
 
   it('keeps the board and spoken-dialogue surfaces graphically engraved', () => {
     expect(CSS).toMatch(/\.board-brass::after\s*\{[^}]*repeating-conic-gradient\(from 45deg/s)
-    expect(CSS).toMatch(/\.speaker-seal\s*\{[^}]*0 0 22px rgba\(var\(--v\),\.3\)/s)
+    expect(CSS).toMatch(/\.cameo\s*\{[^}]*radial-gradient\(circle at 62% 30%, var\(--g1\), var\(--g2\)/s)
     expect(CSS).toMatch(/\.spoken-char\s*\{[^}]*text-shadow:\s*0 0 \.85em rgba\(var\(--v\),\.28\)/s)
   })
 
@@ -147,7 +152,6 @@ describe('Alexandrine Imperial state polish', () => {
     expect(CSS).toMatch(/\.sq-light\s*\{[^}]*#ead7ac url\("data:image\/svg/)
     expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*#2b628f url\("data:image\/svg/)
     expect(CSS).toMatch(/\.board-brass\s*\{[^}]*radial-gradient\(circle at 92% 86%, rgba\(42,96,148,0\.58\)/s)
-    expect(CSS).toMatch(/\.reward-sheet\s*\{[^}]*#2a60947a/s)
   })
 
   it('marks the last move, the lifted piece and a check with a tint and, where it matters, a ring on both stones', () => {
@@ -189,11 +193,9 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps the shared Long Reign atlas inlay lightweight and perf-aware', () => {
     expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before/)
-    expect(CSS).toMatch(/repeating-conic-gradient\(from 45deg/)
     /* Hard diagonal streaks cut across text and were removed (PASS 159). */
     expect(CSS).not.toMatch(/linear-gradient\(116deg/)
-    expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.24/s)
-    expect(CSS).toMatch(/html\.perf-lean\s+:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.08/s)
+    expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*height:\s*9px;[^}]*url\("data:image\/svg/s)
   })
 })
 

@@ -135,7 +135,7 @@ describe('renderScene', () => {
     expect(lineDelayValues[0]).toBe(90)
     expect(lineDelayValues[1]).toBeGreaterThan(1080)
     expect(lineDelayValues[2]).toBeGreaterThan(lineDelayValues[1]!)
-    expect(dom.narrativeBody.querySelector('.speaker-seal')?.textContent).toBe('AR')
+    expect(dom.narrativeBody.querySelector('.speaker-seal[aria-hidden="true"] svg.cameo')).not.toBeNull()
     expect(dom.narrativeBody.querySelector('.spoken-char')).not.toBeNull()
     expect(dom.narrativeBody.querySelector('.spoken-text')?.getAttribute('aria-hidden')).toBe('true')
     expect(dom.narrativeBody.querySelector<HTMLElement>('.spoken-char')?.style.getPropertyValue('--char-delay')).toContain('ms')
@@ -233,7 +233,7 @@ describe('renderScene', () => {
 
     const alexionLine = dom.narrativeBody.querySelector<HTMLElement>('.line[data-voice="alexion"]')
     expect(alexionLine).not.toBeNull()
-    expect(alexionLine?.querySelector('.speaker-seal')?.textContent).toBe('A')
+    expect(alexionLine?.querySelector('.speaker-seal[aria-hidden="true"] svg.cameo')).not.toBeNull()
     expect(alexionLine?.querySelector('.who')?.textContent).toContain('Alexion')
   })
 

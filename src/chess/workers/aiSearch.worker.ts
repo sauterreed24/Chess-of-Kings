@@ -7,6 +7,8 @@ import { clearEngineCaches, findBestMove, findBestMoveWithProfile, getLastSearch
 import type { ProfileMoveOptions } from '../ai'
 import type { AIStyle } from '../evaluate'
 import type { AiProfile } from '../../types'
+import { judgeMoves } from '../judgeMoves'
+import type { Judgement } from '../judgeMoves'
 
 export type WorkerSearchRequest =
   | {
@@ -29,6 +31,13 @@ export type WorkerSearchRequest =
       id: number
       kind: 'reset'
     }
+  | {
+      id: number
+      kind: 'judge'
+      fen: string
+      sans: string[]
+      withBest: boolean
+    }
 
 export type WorkerSearchResponse = {
   id: number
@@ -39,6 +48,7 @@ export type WorkerSearchResponse = {
   to?: string
   promotion?: string
   error?: string
+  judged?: Judgement
 }
 
 self.onmessage = (event: MessageEvent<WorkerSearchRequest>) => {
@@ -48,6 +58,11 @@ self.onmessage = (event: MessageEvent<WorkerSearchRequest>) => {
     return
   }
   try {
+    if (req.kind === 'judge') {
+      const judged = judgeMoves(req.fen, req.sans, req.withBest)
+      self.postMessage({ id: req.id, fen: req.fen, nodes: 0, san: null, judged } satisfies WorkerSearchResponse)
+      return
+    }
     const chess = new Chess(req.fen)
     const move =
       req.kind === 'profile'

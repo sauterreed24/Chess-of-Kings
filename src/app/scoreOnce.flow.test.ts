@@ -35,6 +35,8 @@ vi.mock('../chess/openings', async (importOriginal) => {
 
 import { GameFlow } from './gameFlow'
 import type { ChessUiPayload } from './gameFlow'
+import { noteGame } from './practice/practiceStore'
+import type { FinishedGame, PracticeState } from './practice/practiceStore'
 import { buildInProgressSnapshot, type SnapshotBuildContext } from './persistence/SnapshotManager'
 
 /** 1. f3 e5: the player (White) plays g4 and is mated by Qh4#. */
@@ -59,6 +61,7 @@ type Internals = {
 
 function makeFlow(history: MatchHistoryEntry[] = []) {
   const updates: ChessUiPayload[] = []
+  const scored: FinishedGame[] = []
   const flow = new GameFlow(PLAYABLE_CHAPTERS, {
     onSceneChange: vi.fn(),
     onChessUpdate: (p) => {
@@ -66,6 +69,7 @@ function makeFlow(history: MatchHistoryEntry[] = []) {
     },
     onChapterComplete: vi.fn(),
     onCampaignFinished: vi.fn(),
+    onGameScored: (g) => scored.push({ ...g, sanLog: [...g.sanLog], history: [...g.history] }),
   })
   flow.board = {
     draw: vi.fn(),
@@ -77,7 +81,7 @@ function makeFlow(history: MatchHistoryEntry[] = []) {
   } as unknown as BoardView
   const f = flow as unknown as Internals
   f.matchHistory = history
-  return { flow, f, last: () => updates.at(-1)! }
+  return { flow, f, scored, last: () => updates.at(-1)! }
 }
 
 function atAmara(history: MatchHistoryEntry[] = []) {
@@ -119,6 +123,19 @@ describe('one game is scored once (playtest RP2, BI-3)', () => {
   })
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('hands the scored game to practice, once, with its costly move', async () => {
+    const { flow, scored } = atAmara()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    flow.undo()
+    await playG4AndGetMated(flow)
+    expect(scored).toHaveLength(1)
+    expect(scored[0]).toMatchObject({ sanLog: ['f3', 'e5', 'g4', 'Qh4#'], playerColor: 'w', rival: 'Amara' })
+    const state: PracticeState = { suspects: [], mistakes: [] }
+    noteGame(state, scored[0]!)
+    expect(state.suspects).toMatchObject([{ fen: FOOLS_FEN, played: 'g4', rival: 'Amara', moveNo: 2 }])
   })
 
   it('taking back a recorded loss and losing again records nothing more', async () => {

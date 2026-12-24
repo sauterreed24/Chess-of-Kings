@@ -11,6 +11,15 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.153] — 2026-12-24
+
+Pass 161 — faces and mistakes (session 12):
+
+- **Faces** — a carved portrait for every rival and speaker: in dialogue, on the match card, beside the live board (where the rival's expression follows the game), in the Duel Archive, on the verdict and on chapter cards. Rivals you have not beaten are silhouettes there.
+- **Practice your mistakes** — the moves that cost you most become positions to solve. A weak answer is met by the reply that punishes it. Missed positions return the next day, solved ones after 3 and 10 days. Works offline; the save, ratings and records are untouched.
+- **Cleaner screens** — plain dark panels in place of glows behind text, and a color for each chapter.
+- **Keyboard** — Tab leaves a board inside a dialog in one step.
+- Docs: [`docs/PASS161_FACES_AND_MISTAKES.md`](docs/PASS161_FACES_AND_MISTAKES.md).
 - **The board opens at its full size on phones** — for a moment (80–300 ms) it was small and not square, then popped to size.
 
 ## [0.5.152] — 2026-12-24

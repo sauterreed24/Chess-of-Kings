@@ -102,6 +102,7 @@ export function getShellMarkup(): string {
             </div>
           </details>
           <div class="chapter-quick-actions" id="chapter-quick-actions"></div>
+          <div id="chapter-practice"></div>
           <ul id="chapter-list" class="chapter-list"></ul>
         </div>
       </section>
@@ -173,6 +174,7 @@ export function getShellMarkup(): string {
                         <span class="play-chip play-chip--quiet" id="move-counter"></span>
                       </div>
                     </div>
+                    <div class="rival-face" id="rival-face" aria-hidden="true"></div>
                     <p class="ai-persona hidden" id="ai-persona"></p>
                     <p class="ai-flavor hidden" id="ai-flavor"></p>
                     <p class="tactical-pulse hidden" id="tactical-pulse"></p>

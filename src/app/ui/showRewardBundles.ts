@@ -2,6 +2,7 @@ import type { ChessUiPayload } from '../gameFlow'
 import type { GameFlow } from '../gameFlow'
 import type { RewardBundle } from '../../types'
 import { ANNOUNCE_TEMPLATES, VERDICT_SHEET_COPY } from '../../data/strings'
+import { cameoIdFor, cameoSvg } from '../../data/art/cameos'
 import { escapeHtml } from '../htmlEscape'
 import {
   performanceDeltaLines,
@@ -139,7 +140,7 @@ export function buildRewardOverlayHtml(
   return `
       <div class="reward-sheet reward-sheet--inscribed">
         <div class="reward-hero${heroTone}">
-          <span class="reward-hero__sigil" aria-hidden="true">✦</span>
+          ${(outcome && cameoSvg(cameoIdFor(rivalName) ?? '', outcome === 'win' ? 'grim' : outcome === 'loss' ? 'glad' : 'calm')) || '<span class="reward-hero__sigil" aria-hidden="true">✦</span>'}
           <div>
             <p class="section-heading">${escapeHtml(heroHeading)}</p>
             <p class="reward-hero__copy">${heroCopy}</p>

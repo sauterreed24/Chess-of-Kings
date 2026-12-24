@@ -256,7 +256,8 @@ const stops = (list: ReadonlyArray<readonly [number, string]>): string =>
 export function pieceDefs(): string {
   let out =
     `<radialGradient id="pc-ground"><stop offset="0" stop-opacity=".6"/><stop offset=".6" stop-opacity=".34"/><stop offset="1" stop-opacity="0"/></radialGradient>` +
-    `<linearGradient id="pc-shade" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="41"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1503" stop-opacity=".32"/></linearGradient>`
+    `<linearGradient id="pc-shade" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="41"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1503" stop-opacity=".32"/></linearGradient>` +
+    `<linearGradient id="cm-skin" x1="1" y1=".1" x2="0" y2=".9"><stop offset="0" stop-color="#fff6e0"/><stop offset=".55" stop-color="#ecd4a8"/><stop offset="1" stop-color="#b98f5c"/></linearGradient>`
   for (const skin of Object.keys(PIECE_TONES) as PieceSkinId[]) {
     if (flatSkin(skin)) continue
     for (const color of ['w', 'b'] as const) {

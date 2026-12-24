@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.152)
+## What's new in this release (v0.5.153)
+
+**Pass 161 — faces and mistakes** — every rival and speaker has a carved portrait, and the rival's expression follows the game; *Practice your mistakes* turns the costliest moves of your own games into positions to solve, with the rival punishing a weak answer; panels are plain and dark, with a color for each chapter. See [`docs/PASS161_FACES_AND_MISTAKES.md`](docs/PASS161_FACES_AND_MISTAKES.md).
+
+## Previous release (v0.5.152)
 
 **Pass 160 — the board is the room** — moves are smooth (a blur that redrew the whole board on every move is gone), all pieces are redrawn, the board is larger and never shifts during a game, you can pick up a piece while the rival is still thinking, Take back and replays glide, and Advance comes to you when a board is won. See [`docs/PASS160_THE_BOARD_IS_THE_ROOM.md`](docs/PASS160_THE_BOARD_IS_THE_ROOM.md).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildChapterRail, buildLadderTrack } from './chapterRail'
+import { buildChapterRail, buildLadderTrack, buildRivalFaces } from './chapterRail'
 import type { Chapter, MatchScene } from '../../types'
 
 function matchScene(over: Partial<MatchScene> & Pick<MatchScene, 'id' | 'opponentName'>): MatchScene {
@@ -33,7 +33,7 @@ describe('buildLadderTrack', () => {
     expect(buildLadderTrack(chapter([matchScene({ id: 'm1', opponentName: 'A' })]), 'm1', [])).toBe('')
   })
 
-  it('marks current, done, and pending dots, numbered like the "Encounter N of M" titles', () => {
+  it('marks current, done, and pending rivals, each with their portrait', () => {
     const ch = chapter([
       matchScene({ id: 'm1', opponentName: 'Amara' }),
       matchScene({ id: 'm2', opponentName: 'Lukas', ladderTier: 'mini-boss' }),
@@ -44,8 +44,7 @@ describe('buildLadderTrack', () => {
     expect(html).toContain('ladder-track')
     expect(html).toContain('ltrack-dot--done')
     expect(html).toContain('ltrack-dot--current')
-    expect([...html.matchAll(/>(\w+)<\/span>/g)].map((m) => m[1])).toEqual(['1', '2', '3', '4'])
-    expect(html).toContain('font-size:0.7rem')
+    expect(html.match(/<svg class="cameo"/g)).toHaveLength(4)
     expect(html).toContain('Amara')
     expect(html).toContain('Lukas')
   })
@@ -58,6 +57,19 @@ describe('buildLadderTrack', () => {
     const html = buildLadderTrack(ch, 'm1', [])
     expect(html).not.toContain('<script>x</script>')
     expect(html).toContain('&lt;script&gt;')
+  })
+})
+
+describe('buildRivalFaces', () => {
+  const ch = chapter([matchScene({ id: 'm1', opponentName: 'Amara' }), matchScene({ id: 'm2', opponentName: 'Lukas' })])
+  it('shows who has been beaten and keeps the rest in shadow', () => {
+    const html = buildRivalFaces(ch, ['m1'])
+    expect(html).toContain('1 of 2 rivals beaten')
+    expect(html.match(/face--sealed/g)).toHaveLength(1)
+    expect(html.match(/<svg class="cameo"/g)).toHaveLength(2)
+  })
+  it('is empty for a chapter without rivals', () => {
+    expect(buildRivalFaces(chapter([]), [])).toBe('')
   })
 })
 
