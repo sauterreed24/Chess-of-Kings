@@ -92,14 +92,11 @@ describe('BoardView keyboard navigation', () => {
     expect(e2.getAttribute('aria-pressed')).toBe('true')
     expect(e2.getAttribute('aria-label')).toContain('selected')
     expect(e4.getAttribute('aria-label')).toContain('legal move target')
-    const e4Aim = e4.querySelector(':scope > .sq-aim') as HTMLElement | null
-    expect(e4Aim).toBeTruthy()
-    expect(e4Aim?.hidden).toBe(false)
-    expect(e4Aim?.style.width).toBe('58%')
-    expect(e4Aim?.style.minWidth).toBe('20px')
-    expect(e2.querySelector(':scope > .sq-aim')?.hidden ?? true).toBe(true)
+    expect(e4.classList.contains('sq-legal-dot')).toBe(true)
+    expect(e2.classList.contains('sq-legal-dot')).toBe(false)
     view.clearSelection()
-    expect(e4Aim?.hidden).toBe(true)
+    expect(e4.classList.contains('sq-legal-dot')).toBe(false)
+    expect(e4.getAttribute('aria-label')).toBe('Square e4, empty')
     root.remove()
   })
 
@@ -152,7 +149,7 @@ describe('BoardView keyboard navigation', () => {
     expect(e2.getAttribute('aria-label')).toContain('last move origin')
     expect(e4.classList.contains('sq-last')).toBe(true)
     expect(e4.classList.contains('sq-last-to')).toBe(true)
-    expect(e4.style.zIndex).toBe('2')
+    expect(e4.style.zIndex).toBe('5')
     expect(e2.style.zIndex).toBe('')
     expect(e4.getAttribute('aria-label')).toContain('last move destination')
 
@@ -235,7 +232,6 @@ describe('BoardView keyboard navigation', () => {
     const g1 = root.querySelector<HTMLButtonElement>('[data-square="g1"]')!
     expect(g1.classList.contains('sq-legal-castle')).toBe(true)
     expect(g1.classList.contains('sq-legal-dot')).toBe(false)
-    expect(g1.querySelector(':scope > .sq-aim')?.hidden ?? true).toBe(true)
     expect(g1.getAttribute('aria-label')).toContain('legal castle destination')
     expect(states[states.length - 1]?.castleSquares).toEqual(['g1'])
     root.remove()
@@ -270,8 +266,8 @@ describe('BoardView keyboard navigation', () => {
   })
 })
 
-describe('BoardView square facets', () => {
-  it('carves a lamp facet on every square and keeps it after a redraw', () => {
+describe('BoardView squares', () => {
+  it('labels the edge squares, cuts each square from its own part of the stone, and rewrites only what a move changed', () => {
     const root = document.createElement('div')
     document.body.appendChild(root)
     const view = new BoardView({
@@ -281,7 +277,8 @@ describe('BoardView square facets', () => {
     })
     const chess = new Chess()
     view.draw(chess, null, { mode: 'free' })
-    expect(root.querySelectorAll('.sq-facet')).toHaveLength(64)
+    const cut = [...root.querySelectorAll<HTMLElement>('.sq')].map((sq) => sq.style.backgroundPosition)
+    expect(new Set(cut).size).toBeGreaterThan(56)
     const a1File = root.querySelector('[data-square="a1"] .sq-label--file') as HTMLElement | null
     const a1Rank = root.querySelector('[data-square="a1"] .sq-label--rank') as HTMLElement | null
     expect(a1File?.textContent).toBe('a')
@@ -292,17 +289,11 @@ describe('BoardView square facets', () => {
     expect(squareEdgeLabelHtml(0, 1)).toContain('sq-label--file')
     expect(squareEdgeLabelHtml(0, 1)).toContain('>a<')
     expect(squareEdgeLabelHtml(7, 8)).toBe('')
-    const lightLamp = root.querySelector('.sq-light .sq-facet-lamp')?.getAttribute('fill')
-    const darkLamp = root.querySelector('.sq-dark .sq-facet-lamp')?.getAttribute('fill')
-    expect(lightLamp).toBeTruthy()
-    expect(darkLamp).toBeTruthy()
-    expect(lightLamp).not.toBe(darkLamp)
+    const untouched = root.querySelector('[data-square="d2"] .piece')
     const last = chess.move({ from: 'e2', to: 'e4' })!
     view.draw(chess, last, { mode: 'free' })
-    expect(root.querySelectorAll('.sq-facet')).toHaveLength(64)
-    expect(root.querySelector('[data-square="e4"] .sq-facet')).toBeTruthy()
+    expect(root.querySelector('[data-square="d2"] .piece')).toBe(untouched)
     expect(root.querySelector('[data-square="e4"] .piece')).toBeTruthy()
-    expect(root.querySelector('[data-square="e2"] .sq-facet')).toBeTruthy()
     expect(root.querySelector('[data-square="e2"] .piece')).toBeNull()
     root.remove()
   })
@@ -448,7 +439,7 @@ describe('BoardView skin, en passant, and deselect regressions', () => {
     view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
     const afterHtml = root.querySelector('[data-square="e2"] .piece')?.outerHTML ?? ''
     expect(afterHtml).not.toBe(beforeHtml)
-    expect(afterHtml).toContain('--piece-stroke:#6b4e14')
+    expect(afterHtml).toContain('url(#pc-aw-b)')
     root.remove()
   })
 
@@ -543,5 +534,86 @@ describe('BoardView skin, en passant, and deselect regressions', () => {
     expect(root.querySelector('.sq-guard')).toBeNull()
     nowSpy.mockRestore()
     root.remove()
+  })
+})
+
+describe('BoardView while the rival thinks', () => {
+  function afterE4() {
+    const root = document.createElement('div')
+    document.body.appendChild(root)
+    const moves: string[] = []
+    const view = new BoardView({ root, orientation: 'w', onMove: (from, to) => moves.push(`${from}${to}`) })
+    const chess = new Chess()
+    const pick = { mode: 'solo' as const, soloColor: 'w' as const }
+    view.draw(chess, chess.move('e4'), pick)
+    view.setInteraction(false, true)
+    const cell = (sq: string) => root.querySelector<HTMLElement>(`[data-square="${sq}"]`)!
+    const reply = (san: string) => {
+      view.draw(chess, chess.move(san), pick)
+      view.setInteraction(true)
+    }
+    const targets = () => [...root.querySelectorAll<HTMLElement>('.sq-legal')].map((el) => el.dataset.square).sort()
+    return { root, view, chess, moves, pick, cell, reply, targets }
+  }
+
+  it('a piece picked up early shows its targets the moment the reply is in, and one tap then moves it', () => {
+    const { cell, reply, targets, moves } = afterE4()
+    cell('g1').click()
+    expect(cell('g1').classList.contains('sq-selected')).toBe(true)
+    expect(cell('g1').getAttribute('aria-label')).toContain('picked up; its targets show after the reply')
+    expect(targets()).toEqual([])
+    cell('f3').click()
+    expect(moves, 'nothing is played in the rival’s turn').toEqual([])
+    cell('g1').click()
+    reply('e5')
+    expect(targets()).toEqual(['e2', 'f3', 'h3'])
+    cell('f3').click()
+    expect(moves).toEqual(['g1f3'])
+  })
+
+  it('puts it down again on a second tap, on another square, and when it is taken', () => {
+    const { cell, reply, chess, view, pick, root } = afterE4()
+    const up = () => root.querySelector<HTMLElement>('.sq-selected')?.dataset.square
+    cell('g1').click()
+    cell('g1').click()
+    expect(up()).toBeUndefined()
+    cell('g1').click()
+    cell('e5').click()
+    expect(up()).toBeUndefined()
+    cell('e7').click()
+    expect(up(), 'not a rival piece').toBeUndefined()
+    reply('d5')
+    view.draw(chess, chess.move('a3'), pick)
+    view.setInteraction(false, true)
+    cell('e4').click()
+    expect(up()).toBe('e4')
+    reply('dxe4')
+    expect(up()).toBeUndefined()
+  })
+
+  it('a finished or paused board still takes nothing', () => {
+    const { cell, view, root } = afterE4()
+    cell('g1').click()
+    view.setInteraction(false)
+    expect(root.classList.contains('chess-grid--waiting')).toBe(false)
+    expect(root.querySelector('.sq-selected')).toBeNull()
+    cell('g1').click()
+    expect(root.querySelector('.sq-selected')).toBeNull()
+  })
+
+  it('leaves keyboard focus where the player took it while the reply came in', () => {
+    const { cell, reply, moves } = afterE4()
+    cell('d2').click()
+    cell('d4').focus()
+    reply('e5')
+    expect(document.activeElement).toBe(cell('d4'))
+    cell('d4').click()
+    expect(moves).toEqual(['d2d4'])
+  })
+
+  it('the second tap of a double tap on the move just played picks nothing up', () => {
+    const { cell, root } = afterE4()
+    cell('e4').click()
+    expect(root.querySelector('.sq-selected')).toBeNull()
   })
 })

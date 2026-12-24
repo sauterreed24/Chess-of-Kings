@@ -1204,15 +1204,17 @@ export function mountApp(app: HTMLDivElement) {
     window.requestAnimationFrame(() => {
       const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
       /* Compact: size the marble first, then reveal the marble itself (not the
-         stage, whose captured rows outgrew landscape bands). Desktop brings the
-         ledger's end to the fold (the Hint row sits just below it). The rival
+         stage, whose captured rows outgrew landscape bands). On desktop the
+         ledger stands beside the board; narrower ones stack it below, and there
+         its end is brought to the fold (the Hint row sits just below it). The rival
          dossier stays under the lab bar while the board still fits: always on
          phones, and on desktop in a relief game, so a rematch-relief handicap
          is seen (elsewhere the ledger-end reveal is kept as it was). */
       const relief = aiPersonaEl.classList.contains('ai-persona--relief')
       if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
-        revealBoardIn(playScreen, brass, relief ? aiPersonaEl : null, moveLedger)
+        const stacked = moveLedger.getBoundingClientRect().left < brass.getBoundingClientRect().right
+        revealBoardIn(playScreen, brass, relief ? aiPersonaEl : null, stacked ? moveLedger : undefined)
         window.requestAnimationFrame(() => mobileBoardFit.apply())
         return
       }
@@ -1283,13 +1285,14 @@ export function mountApp(app: HTMLDivElement) {
     if (blockedProof) btnNext.removeAttribute('aria-label')
     else btnNext.setAttribute('aria-label', revealPending ? 'Reveal dialogue' : readOn ? 'Read on: more text below' : 'Advance')
     if (revealPending) btnNextHint.textContent = 'then Advance'
-    /* On board scenes the Advance button lives below the board, ledger and
-     * tools. When the objective is met mid-play (checkmate, puzzle solved,
-     * calibration target reached), pull the now-enabled button into view so
-     * it is reachable without hunting — critical on small phone screens. */
+    /* Objective met on a board scene. Stacked layouts dock the ready button at
+       the foot of the screen (style.css), so nothing scrolls; beside a board it
+       may still sit below the fold. A verdict sheet carries its own Advance:
+       never scroll the page behind it. */
     if (becameReady && !narrative) {
       const reveal = () => {
         if (typeof btnNext.scrollIntoView !== 'function' || btnNext.disabled) return
+        if (rewardOverlayCtl.isOpen() || play.pendingSheet) return
         try {
           btnNext.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
         } catch {

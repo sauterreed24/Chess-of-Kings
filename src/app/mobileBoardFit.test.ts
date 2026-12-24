@@ -207,7 +207,7 @@ describe('mobileBoardFit', () => {
 
     boardTop = 180
     frames.shift()?.(16)
-    expect(playScreen.style.getPropertyValue('--mobile-board-max')).toBe('350px')
+    expect(playScreen.style.getPropertyValue('--mobile-board-max')).toBe('376px')
   })
 
   it('fits the board inside the visible scroll band, wherever it is scrolled', () => {

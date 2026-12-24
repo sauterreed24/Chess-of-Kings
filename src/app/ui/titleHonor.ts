@@ -1,5 +1,5 @@
 import type { Color, PieceSymbol } from 'chess.js'
-import { glyphForSkin, thickenOutline } from '../../chess/skins'
+import { glyphForSkin } from '../../chess/skins'
 import { isPhoneLabNav } from '../labModal'
 
 const HONOR_ROW: Array<[Color, PieceSymbol]> = [
@@ -47,7 +47,7 @@ export function paintTitleHonor(root: HTMLElement | null): void {
   if (root.dataset.painted !== '1') {
     root.innerHTML = `<span class="title-honor__row">${HONOR_ROW.map(
       ([color, piece]) =>
-        `<span class="title-honor__piece piece piece--${color}">${thickenOutline(glyphForSkin('classic-royal', color, piece))}</span>`,
+        `<span class="title-honor__piece piece piece--${color}">${glyphForSkin('classic-royal', color, piece)}</span>`,
     ).join('')}</span>`
     root.dataset.painted = '1'
   }

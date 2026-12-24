@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { buildReplayFens, formatEchoTimeline, renderEchoBoardFen } from './chronicleReplay'
+import { buildReplayFens, formatEchoTimeline, glideEchoStep, renderEchoBoardFen } from './chronicleReplay'
 import type { MatchHistoryEntry } from '../types'
 
 function entry(partial: Partial<MatchHistoryEntry> & Pick<MatchHistoryEntry, 'id'>): MatchHistoryEntry {
@@ -56,22 +56,20 @@ describe('chronicleReplay', () => {
 
   it('renderEchoBoardFen renders 64 cells', () => {
     const html = renderEchoBoardFen(new Chess().fen(), 'classic-royal')
-    const cells = html.match(/class="echo-sq echo-sq--/g)
+    const cells = html.match(/class="echo-sq sq-/g)
     expect(cells?.length).toBe(64)
-    expect(html.match(/class="sq-facet"/g)?.length).toBe(64)
     expect(html.match(/sq-label--rank/g)?.length).toBe(8)
     expect(html.match(/sq-label--file/g)?.length).toBe(8)
     expect(html).toContain('font-size:0.7rem')
-    expect(html).toContain('piece-carve')
     expect(html).toContain('class="piece piece--w"')
-    expect(html).toContain('stroke-width="2.4"')
-    expect(renderEchoBoardFen(new Chess().fen(), 'alexandrine-ornate')).toContain('--piece-stroke:#6b4e14')
+    expect(html.match(/class="svg-piece /g)?.length).toBe(32)
+    expect(renderEchoBoardFen(new Chess().fen(), 'alexandrine-ornate')).toContain('url(#pc-aw-b)')
     /* Standard chess parity: a8 (index 0) is light, h8 (7) dark, a1 (56) dark, h1 (63) light. */
-    const classes = [...html.matchAll(/class="echo-sq (echo-sq--(?:light|dark))"/g)].map((m) => m[1])
-    expect(classes[0]).toBe('echo-sq--light')
-    expect(classes[7]).toBe('echo-sq--dark')
-    expect(classes[56]).toBe('echo-sq--dark')
-    expect(classes[63]).toBe('echo-sq--light')
+    const classes = [...html.matchAll(/class="echo-sq (sq-(?:light|dark))"/g)].map((m) => m[1])
+    expect(classes[0]).toBe('sq-light')
+    expect(classes[7]).toBe('sq-dark')
+    expect(classes[56]).toBe('sq-dark')
+    expect(classes[63]).toBe('sq-light')
   })
 
   it('renderEchoBoardFen recovers from invalid FEN', () => {
@@ -80,10 +78,39 @@ describe('chronicleReplay', () => {
     console.warn = spy as typeof console.warn
     try {
       const html = renderEchoBoardFen('not-a-fen-at-all', 'classic-royal')
-      const cells = html.match(/class="echo-sq echo-sq--/g)
+      const cells = html.match(/class="echo-sq sq-/g)
       expect(cells?.length).toBe(64)
     } finally {
       console.warn = warn
+    }
+  })
+})
+
+describe('glideEchoStep', () => {
+  it('glides the moved piece from the square it left, and nothing without a step', () => {
+    const fens = buildReplayFens(entry({ id: 'g', replaySans: ['e4', 'e5', 'Nf3'] }))
+    const root = document.createElement('div')
+    root.innerHTML = renderEchoBoardFen(fens[3]!, 'classic-royal')
+    const started: Array<[Element, Keyframe[]]> = []
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+    Element.prototype.animate = function (this: Element, frames: unknown) {
+      started.push([this, frames as Keyframe[]])
+      return {} as Animation
+    }
+    try {
+      glideEchoStep(root, fens[3], fens[3])
+      expect(started).toHaveLength(0)
+      glideEchoStep(root, fens[2], fens[3])
+      expect(started).toHaveLength(1)
+      expect(started[0]![0].closest('.echo-sq')).toBe(root.querySelectorAll('.echo-sq')[45]) /* f3 */
+      expect(String(started[0]![1][0]!.transform)).toContain('translate(100.00%, 200.00%)')
+      document.documentElement.classList.add('force-reduced-motion')
+      glideEchoStep(root, fens[2], fens[3])
+      expect(started).toHaveLength(1)
+    } finally {
+      document.documentElement.classList.remove('force-reduced-motion')
+      if (own) Object.defineProperty(Element.prototype, 'animate', own)
+      else delete (Element.prototype as { animate?: unknown }).animate
     }
   })
 })

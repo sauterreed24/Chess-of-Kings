@@ -1,3 +1,4 @@
+import { glyphForSkin } from '../chess/skins'
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import {
@@ -10,6 +11,7 @@ import {
   diffStars,
   formatMoveLedger,
   getCaptured,
+  materialLead,
   gradeScore,
   labelForSpeaker,
   performanceDeltaLines,
@@ -123,16 +125,19 @@ describe('mainUiFormatters', () => {
 
   it('capturedRow paints board-skin SVGs instead of unicode glyphs', () => {
     const html = capturedRow(['q', 'p'], 'b', 'classic-royal')
-    expect(html).toContain('class="svg-piece"')
+    expect(html).toContain('class="svg-piece svg-piece--q"')
     expect(html).toContain('piece--b')
     expect(html).not.toMatch(/[♕♛♙♟]/)
-    expect(html).toContain('viewBox="0 0 45 45"')
-    expect(html).toContain('width:2rem')
-    expect(html).toContain('height:2rem')
-    expect(html).not.toContain('stroke-width="1.5"')
-    expect(capturedRow(['q'], 'w', 'alexandrine-ornate')).toContain('--piece-stroke:#6b4e14')
-    expect(capturedRow(['q'], 'w', 'alexandrine-ornate')).toContain('width:2rem')
-    expect(capturedRow(['q'], 'b', 'alexandrine-ornate')).not.toContain('--piece-stroke:#6b4e14')
+    /* The same drawing as on the board, in the board's own skin. */
+    expect(capturedRow(['q'], 'w', 'alexandrine-ornate')).toContain(glyphForSkin('alexandrine-ornate', 'w', 'q'))
+  })
+
+  it('says who is ahead on material, only on that side, and counts a queen made from a pawn', () => {
+    expect(materialLead(new Chess())).toBe(0)
+    expect(materialLead(new Chess('4k3/8/8/8/8/8/8/Q3K3 w - - 0 1'))).toBe(9)
+    expect(materialLead(new Chess('4k2r/8/8/8/8/8/8/N3K3 w - - 0 1'))).toBe(-2)
+    expect(capturedRow(['q'], 'b', 'classic-royal', 3)).toContain('+3')
+    expect(capturedRow(['q'], 'w', 'classic-royal', -3)).not.toContain('cap-lead')
   })
 
   it('shows eval HUD on rated and rehearsal boards only', () => {

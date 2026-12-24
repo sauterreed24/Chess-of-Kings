@@ -106,7 +106,7 @@ export function applyMobileBoardFit({
 
   const viewportW = window.visualViewport?.width ?? window.innerWidth
   const viewportH = window.visualViewport?.height ?? window.innerHeight
-  const widthCap = Math.max(0, viewportW - 40)
+  const widthCap = Math.max(0, viewportW - 14)
   /* Fit the marble inside the visible band of its scroll container (below the
      lab bar), not below wherever it currently sits: Duel labs scroll it into
      view first, and landscape phones have room only once it is at the top. */

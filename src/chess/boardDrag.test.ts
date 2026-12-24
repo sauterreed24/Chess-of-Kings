@@ -45,7 +45,7 @@ describe('dragging a piece', () => {
     expect(cell('e2').classList.contains('sq-selected')).toBe(true)
     expect(cell('e4').classList.contains('sq-legal')).toBe(true)
     expect(carried()).not.toBeNull()
-    expect(cell('e2').querySelector('.piece--fly-pending')).not.toBeNull()
+    expect(cell('e2').querySelector('.piece--away')).not.toBeNull()
     fire('pointermove', 'e4')
     fire('pointerup', 'e4')
     expect(onMove).toHaveBeenCalledExactlyOnceWith('e2', 'e4')
@@ -70,7 +70,7 @@ describe('dragging a piece', () => {
     fire('pointerup', 'h5')
     expect(onMove).not.toHaveBeenCalled()
     expect(carried()).toBeNull()
-    expect(cell('e2').querySelector('.piece--fly-pending')).toBeNull()
+    expect(cell('e2').querySelector('.piece--away')).toBeNull()
     expect(cell('e2').classList.contains('sq-selected')).toBe(true)
   })
 
@@ -143,5 +143,61 @@ describe('dragging a piece', () => {
     expect(cell('e2').style.touchAction).toBe('pinch-zoom')
     expect(cell('e7').style.touchAction).toBe('')
     expect(cell('e4').style.touchAction).toBe('')
+  })
+
+  it('glides the rest of the way from where it was let go, or back home from a bad square', () => {
+    const calls: Array<{ sq?: string; from: string }> = []
+    const original = Element.prototype.animate
+    Element.prototype.animate = function (this: Element, frames: unknown) {
+      const from = (frames as Keyframe[])[0]!.transform as string
+      calls.push({ sq: this.closest<HTMLElement>('.sq')?.dataset.square, from })
+      return {} as Animation
+    }
+    const { fire, view, chess, onMove } = setup()
+    const board = document.querySelector<HTMLElement>('[data-square="e2"]')!
+    board.getBoundingClientRect = () => ({ left: 160, top: 240, width: 40, height: 40 }) as DOMRect
+    onMove.mockImplementation((from: string, to: string) => {
+      view.draw(chess, chess.move({ from, to }), { mode: 'solo', soloColor: 'w' })
+    })
+    fire('pointerdown', 'e2')
+    fire('pointermove', 'h5')
+    fire('pointerup', 'h5')
+    expect(calls).toEqual([{ sq: 'e2', from: 'translate(300.00%, -300.00%) scale(1.1000)' }])
+    calls.length = 0
+    fire('pointerdown', 'e2')
+    fire('pointermove', 'e4')
+    fire('pointerup', 'e4', { clientX: at('e4').clientX + 10 })
+    Element.prototype.animate = original
+    /* A quarter of a square to the right of the centre of e4, not two squares away. */
+    expect(calls).toEqual([{ sq: 'e4', from: 'translate(25.00%, 0.00%) scale(1.1000)' }])
+  })
+
+  it('a drag begun while the rival thinks can end as a move once the reply is in', () => {
+    const { fire, view, chess, onMove, cell } = setup()
+    const pick = { mode: 'solo' as const, soloColor: 'w' as const }
+    view.draw(chess, chess.move('e4'), pick)
+    view.setInteraction(false, true)
+    fire('pointerdown', 'g1')
+    fire('pointermove', 'f3')
+    expect(carried()).not.toBeNull()
+    view.draw(chess, chess.move('e5'), pick)
+    view.setInteraction(true)
+    expect(cell('f3').classList.contains('sq-legal')).toBe(true)
+    fire('pointermove', 'f3')
+    fire('pointerup', 'f3')
+    expect(onMove).toHaveBeenCalledExactlyOnceWith('g1', 'f3')
+  })
+
+  it('a drag let go while the rival still thinks plays nothing and stays picked up', () => {
+    const { fire, view, chess, onMove, cell } = setup()
+    view.draw(chess, chess.move('e4'), { mode: 'solo', soloColor: 'w' })
+    view.setInteraction(false, true)
+    fire('pointerdown', 'g1')
+    fire('pointermove', 'f3')
+    fire('pointerup', 'f3')
+    expect(onMove).not.toHaveBeenCalled()
+    expect(carried()).toBeNull()
+    expect(cell('g1').classList.contains('sq-selected')).toBe(true)
+    expect(cell('g1').querySelector('.piece--away')).toBeNull()
   })
 })

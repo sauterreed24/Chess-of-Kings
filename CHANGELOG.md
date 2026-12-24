@@ -11,6 +11,17 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.152] — 2026-12-24
+
+Pass 160 — the board is the room (session 11):
+
+- **Smooth moves** — a blur around the board made every move redraw all of it. Drawing work for one move on a phone: 870 → 79 ms. The last blurs and endless drifting backgrounds are gone too.
+- **New pieces** — all four sets redrawn, on a larger board (390 px phone: 291 → 327 px; 1280×800: 341 → 490 px). Wide screens show story, board and live panel side by side; tablets on their side show the whole board.
+- **A board that holds still** — no shift during lessons, puzzles or at the end of a game; no scrolling behind the verdict sheet; Advance docks at the foot of phones and tablets when a board is won.
+- **Pick up early** — a piece can be picked up while the rival thinks; its targets show with the reply. Nothing can be played early.
+- **Take back and replays glide**, and the replay board is larger.
+- Docs: [`docs/PASS160_THE_BOARD_IS_THE_ROOM.md`](docs/PASS160_THE_BOARD_IS_THE_ROOM.md).
+
 ## [0.5.151] — 2026-12-24
 
 Pass 159 — study the turning point (session 10):

@@ -2,14 +2,9 @@ import { attachBoardDrag } from './boardDrag'
 import { Chess } from 'chess.js'
 import type { Color, Move, PieceSymbol, Square } from 'chess.js'
 import type { PieceSkinId } from '../types'
-import { applyPieceStrokeTone, glyphForSkin, pieceStrokeStyleAttr } from './skins'
-import {
-  buildFlyKeyframes,
-  capturedSquareFor,
-  castlingRookMove,
-  rectCenter,
-  type FlyPoint,
-} from './boardAnimation'
+import { glyphForSkin } from './skins'
+import { capturedSquareFor, carryKeyframes, carryMs, castlingRookMove, walkedPieces } from './boardAnimation'
+import type { PieceAt } from './boardAnimation'
 
 const FILES = 'abcdefgh'
 /** Avoid allocating `[...FILES].reverse()` on every square-order walk. */
@@ -18,16 +13,6 @@ const FILES_REV = 'hgfedcba'
 const PROMO_NAMES: Record<PieceSymbol, string> = {
   q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: '', k: '',
 }
-
-/** Carved lamp + shade on every square — inline so CSS gzip stays put. */
-const SQ_FACET_STYLE =
-  'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0'
-
-/** Quiet-move pearl sits above the 36%/22px ::after so phone squares still read. */
-const SQ_AIM_STYLE =
-  'position:absolute;left:50%;top:50%;width:58%;min-width:20px;max-width:28px;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;z-index:4;background:radial-gradient(circle,#fff6e0 0 40%,#e8c97ed9 58%,transparent 72%);box-shadow:0 0 0 2px #08070599,0 0 16px #e8c97e99'
-
-const SQ_AIM_HTML = `<span class="sq-aim" aria-hidden="true" style="${SQ_AIM_STYLE}"></span>`
 
 /** Corner file/rank marks beat the 0.4rem CSS floor so phone marble still reads. */
 export const SQ_LABEL_SIZE = '0.7rem'
@@ -44,29 +29,24 @@ export function squareEdgeLabelHtml(fileIndex: number, rank: number): string {
   return html
 }
 
-function syncLegalAim(btn: HTMLButtonElement, on: boolean): void {
-  const mark = btn.querySelector(':scope > .sq-aim') as HTMLElement | null
-  if (!on) {
-    if (mark) mark.hidden = true
-    return
-  }
-  if (!mark) {
-    btn.insertAdjacentHTML('beforeend', SQ_AIM_HTML)
-    return
-  }
-  mark.hidden = false
+/** Each square is cut from a different part of the slab, so no two show the same veins. */
+export function squareVeinStyle(file: number, rank: number): string {
+  return `${(file * 37 + rank * 61) % 100}% ${(file * 53 + rank * 29) % 100}%`
 }
 
-export function squareFacetSvg(light: boolean): string {
-  /* Soft lamp and shade: the gradients live once in shellMarkup, not 64 times. */
-  const lamp = `url(#sq-lamp-${light ? 'l' : 'd'})`
-  return (
-    `<svg class="sq-facet" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="${SQ_FACET_STYLE}">` +
-    `<ellipse class="sq-facet-lamp" cx="8.4" cy="7" rx="24" ry="19" fill="${lamp}"/>` +
-    `<ellipse class="sq-facet-shade" cx="31.6" cy="33.2" rx="24" ry="19" fill="url(#sq-shade)"/>` +
-    `</svg>`
-  )
-}
+const HIGHLIGHTS = [
+  'sq-mine',
+  'sq-selected',
+  'sq-legal',
+  'sq-legal-dot',
+  'sq-legal-capture',
+  'sq-legal-castle',
+  'sq-last',
+  'sq-last-from',
+  'sq-last-to',
+  'sq-check',
+  'sq-guard',
+] as const
 
 export type BoardPickMode = 'off' | 'solo' | 'free'
 
@@ -86,23 +66,8 @@ export interface BoardViewOptions {
   orientation: 'w' | 'b'
 }
 
-/** Carry duration: long enough to read as weight, short enough to stay snappy. */
-const FLY_MS = 280
-/** Captured piece dissolve — overlaps the incoming carry so it reads as a strike. */
-const CAPTURE_MS = 230
-/** Settle squash when the carried piece is set down on its square. */
-const LAND_MS = 180
-/** Trimmed timings for low-power / lean hardware. */
-const FLY_MS_LEAN = 150
-
-interface Flight {
-  from: FlyPoint
-  to: FlyPoint
-  glyph: string
-  colorClass: Color
-  toSquare: Square
-  size: number
-}
+/** Lift of a selected piece; the carry starts from this size. */
+const SELECTED_SCALE = 1.07
 
 export class BoardView {
   private root: HTMLElement
@@ -120,7 +85,6 @@ export class BoardView {
   private pendingChess: Chess | null = null
   private pickMode: BoardPickMode = 'off'
   private soloColor: 'w' | 'b' = 'w'
-  private flyGen = 0
   private promoBackdrop: HTMLElement | null = null
   private promoPanel: HTMLElement | null = null
   private readonly onBoardKeyDown = (e: KeyboardEvent) => this.handleBoardKeyNav(e)
@@ -128,13 +92,22 @@ export class BoardView {
   private moveGuard = false
   private guardFrom: Square | null = null
   private guardTo: Square | null = null
-  /** Tracks flying-piece overlays for O(1) cleanup instead of document-wide queries. */
-  private pieceFlyEls: HTMLElement[] = []
+  /** Struck pieces still fading on their square. */
+  private fading: HTMLElement[] = []
+  /** The rival is thinking: a piece may be picked up, not yet moved. */
+  private waiting = false
+  /** Picked up while waiting; its targets show the moment the turn comes back. */
+  private ready: Square | null = null
+  /** Squares pieces are walking back to (Take back): raised like a moved piece. */
+  private walkedTo = new Set<Square>()
+  private drawnAt = 0
+  /** Highlight classes and spoken label last written per square: unchanged squares are not touched. */
+  private lastLook = new Map<Square, string>()
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
   private lastPieceSig = new Map<Square, string>()
   private lastSelectionSig = ''
-  /** A drag set its piece down here; the draw that shows the move clears it. */
-  private carriedTo: Square | null = null
+  /** A drag set its piece down here, this far (in squares) from the centre; the next draw settles it. */
+  private carriedTo: { sq: Square; dx: number; dy: number; scale: number } | null = null
   /** performance.now() when the last move's carry and settle finish (0 = none). */
   private settleAt = 0
 
@@ -148,14 +121,22 @@ export class BoardView {
       canLift: (sq) =>
         !!this.pendingChess &&
         !this.promoPanel &&
-        !this.root.classList.contains('chess-grid--locked') &&
-        this.canPickPiece(this.pendingChess.get(sq), this.pendingChess),
-      lift: (sq) => this.showLegalFrom(this.pendingChess!, sq),
-      drop: (sq) => {
-        if (!sq || !this.selected || !this.legalTargets.has(sq)) return false
-        /* The piece is already there: the next draw does not fly it again
+        (this.waiting
+          ? this.isOwn(this.pendingChess.get(sq))
+          : !this.locked() && this.canPickPiece(this.pendingChess.get(sq), this.pendingChess)),
+      lift: (sq) => (this.waiting ? this.setReady(sq) : this.showLegalFrom(this.pendingChess!, sq)),
+      drop: (sq, at) => {
+        /* Still the rival's turn: it goes home and stays picked up. */
+        if (this.ready) this.bringHome(this.ready, at.dx, at.dy, at.scale)
+        if (!sq || !this.selected || !this.legalTargets.has(sq)) {
+          /* Not a move: the piece glides back to where it stood. */
+          if (this.selected) this.bringHome(this.selected, at.dx, at.dy, at.scale)
+          return false
+        }
+        const target = this.offsetBetween(this.selected, sq)
+        /* The piece is all but there: the next draw only settles it
            (unless the move still waits for the guard's second press). */
-        this.carriedTo = sq
+        this.carriedTo = { sq, dx: at.dx + target.dx, dy: at.dy + target.dy, scale: at.scale }
         this.clickSquare(sq)
         if (this.guardTo === sq) this.carriedTo = null
         return true
@@ -206,6 +187,7 @@ export class BoardView {
   private buildGrid() {
     this.root.innerHTML = ''
     this.lastPieceSig.clear()
+    this.lastLook.clear()
     this.root.classList.add('board-wrap', 'chess-grid')
     this.cells.clear()
     for (const sq of this.squareOrder()) {
@@ -220,7 +202,7 @@ export class BoardView {
       btn.tabIndex = -1
       btn.setAttribute('aria-label', `Square ${sq}`)
       btn.setAttribute('aria-pressed', 'false')
-      btn.insertAdjacentHTML('afterbegin', squareFacetSvg(light))
+      btn.style.backgroundPosition = squareVeinStyle(file, rank)
       btn.addEventListener('click', () => this.clickSquare(sq as Square))
       this.cells.set(sq as Square, btn)
       this.root.appendChild(btn)
@@ -241,7 +223,7 @@ export class BoardView {
 
   /** Screen-oriented navigation: DOM order matches visual rows (8×8). */
   private handleBoardKeyNav(e: KeyboardEvent) {
-    if (this.promoPanel || this.root.classList.contains('chess-grid--locked')) return
+    if (this.promoPanel || (this.locked() && !this.waiting)) return
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
     if (!keys.includes(e.key)) return
     const target = e.target
@@ -322,10 +304,30 @@ export class BoardView {
     return piece.color === this.soloColor && piece.color === ch.turn()
   }
 
+  private isOwn(piece: { color: Color } | undefined): boolean {
+    return this.pickMode === 'solo' && piece?.color === this.soloColor
+  }
+
+  private locked(): boolean {
+    return this.root.classList.contains('chess-grid--locked')
+  }
+
+  private setReady(sq: Square | null) {
+    if (this.ready === sq) return
+    this.ready = sq
+    this.updateHighlights()
+  }
+
   private clickSquare(sq: Square) {
     const ch = this.pendingChess
-    if (!ch || this.root.classList.contains('chess-grid--locked')) return
+    if (!ch || (this.locked() && !this.waiting)) return
     this.applyRovingTabindex(sq)
+    if (this.waiting) {
+      /* The second tap of a double tap on the square just moved to is not a pick-up. */
+      if (this.lastMove?.to === sq && performance.now() - this.drawnAt < 400) return
+      this.setReady(this.ready !== sq && this.isOwn(ch.get(sq)) ? sq : null)
+      return
+    }
 
     if (this.legalTargets.has(sq) && this.selected) {
       const from = this.selected
@@ -399,7 +401,7 @@ export class BoardView {
       btn.type = 'button'
       btn.className = 'promo-btn'
       btn.setAttribute('aria-label', PROMO_NAMES[p])
-      btn.innerHTML = `<span class="piece piece--${color}"${pieceStrokeStyleAttr(this.skin, color)} aria-hidden="true">${glyphForSkin(this.skin, color, p)}</span>`
+      btn.innerHTML = `<span class="piece piece--${color}" aria-hidden="true">${glyphForSkin(this.skin, color, p)}</span>`
       btn.addEventListener('click', () => {
         this.dismissPromo()
         this.onMove(from, to, p)
@@ -521,7 +523,7 @@ export class BoardView {
   /* ─── Draw board ───────────────────────────────────────────────────── */
   private pieceSpanHtml(p: { color: Color; type: PieceSymbol }) {
     const glyph = glyphForSkin(this.skin, p.color, p.type)
-    return `<span class="piece piece--${p.color}"${pieceStrokeStyleAttr(this.skin, p.color)} aria-hidden="true">${glyph}</span>`
+    return `<span class="piece piece--${p.color}" aria-hidden="true">${glyph}</span>`
   }
 
   private squareAriaLabel(sq: Square, p: { color: Color; type: PieceSymbol } | null): string {
@@ -543,48 +545,44 @@ export class BoardView {
       if (pick.soloColor) this.soloColor = pick.soloColor
     }
     this.lastMove = last ?? null
+    this.drawnAt = performance.now()
 
-    /* Clean up any leftover fly/capture sprites or pending promotions */
-    for (const el of this.pieceFlyEls) el.remove()
-    this.pieceFlyEls.length = 0
-    this.root.querySelectorAll<HTMLElement>('.piece--fly-pending').forEach((el) =>
-      el.classList.remove('piece--fly-pending'),
-    )
+    for (const el of this.fading) el.remove()
+    this.fading.length = 0
     this.dismissPromo()
 
-    const reduceMotion =
-      (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
-      (typeof document !== 'undefined' && document.documentElement.classList.contains('force-reduced-motion'))
-    const lean =
-      typeof document !== 'undefined' && document.documentElement.classList.contains('perf-lean')
-    const doFly =
-      !!last &&
-      !reduceMotion &&
-      typeof document !== 'undefined' &&
-      typeof document.body.animate === 'function'
+    const animate = !this.stillness() && typeof this.root.animate === 'function'
 
-    /* Capture the outgoing occupant's glyph BEFORE the diff overwrites cells. */
-    const captureSnapshot = doFly && last && !lean ? this.captureSnapshotFor(last) : null
-
+    const left: PieceAt[] = []
+    const came: PieceAt[] = []
     for (const [sq, btn] of this.cells) {
       const p = chess.get(sq)
       const sig = p ? `${p.color}${p.type}` : ''
-      const prevKnown = this.lastPieceSig.has(sq)
-      const prev = this.lastPieceSig.get(sq) ?? ''
-      if (prevKnown && prev === sig) continue
+      const was = this.lastPieceSig.get(sq)
+      if (was === sig) continue
+      if (was) left.push({ sq, sig: was })
+      if (sig) came.push({ sq, sig })
       this.lastPieceSig.set(sq, sig)
-      const keep = [...btn.querySelectorAll('.sq-label, .sq-facet, .sq-aim')]
-      btn.innerHTML = p ? this.pieceSpanHtml(p) : ''
+      btn.querySelector(':scope > .piece')?.remove()
+      if (p) btn.insertAdjacentHTML('afterbegin', this.pieceSpanHtml(p))
       btn.dataset.piece = sig
-      btn.setAttribute('aria-label', this.squareAriaLabel(sq, p ?? null))
-      for (const el of keep) btn.appendChild(el)
-      if (!btn.querySelector('.sq-facet')) {
-        btn.insertAdjacentHTML('afterbegin', squareFacetSvg(btn.classList.contains('sq-light')))
-      }
     }
 
+    /* A new position (not the rival's reply), or the piece was taken: nothing is picked up. */
+    if (this.ready && (!last || !this.isOwn(chess.get(this.ready)))) this.ready = null
+
     this.settleAt = 0
-    if (doFly && last) this.animateMove(last, captureSnapshot, lean)
+    const lean = document.documentElement.classList.contains('perf-lean')
+    this.walkedTo.clear()
+    if (animate && last) this.animateMove(last, lean)
+    else if (animate) {
+      /* Taken back: the pieces go home the way they came. */
+      for (const { from, to } of walkedPieces(left, came)) {
+        const { dx, dy } = this.offsetBetween(from, to)
+        this.bringHome(to, dx, dy, 1, lean)
+        this.walkedTo.add(to)
+      }
+    }
     this.carriedTo = null
 
     this.selected = null
@@ -597,63 +595,50 @@ export class BoardView {
     this.updateHighlights()
   }
 
-  /* ─── Piece-movement physics ───────────────────────────────────────── */
+  /* ─── Motion ───────────────────────────────────────────────────────── */
 
-  private captureSnapshotFor(
-    last: Move,
-  ): { square: Square; glyph: string; colorClass: Color } | null {
-    const square = capturedSquareFor(last)
-    if (!square) return null
-    const colorClass: Color = last.color === 'w' ? 'b' : 'w'
+  /** How far `from` lies from `to` on screen, in squares. */
+  private offsetBetween(from: Square, to: Square): { dx: number; dy: number } {
+    const side = this.orientation === 'w' ? 1 : -1
     return {
-      square,
-      glyph: glyphForSkin(this.skin, colorClass, last.captured ?? 'p'),
-      colorClass,
+      dx: (from.charCodeAt(0) - to.charCodeAt(0)) * side,
+      dy: (Number(to[1]) - Number(from[1])) * side,
     }
   }
 
-  /** Reads cell geometry and packages one piece's carry, or null if unmeasurable. */
-  private flightFor(from: Square, to: Square, color: Color, piece: PieceSymbol): Flight | null {
-    const fromBtn = this.cells.get(from)
-    const toBtn = this.cells.get(to)
-    if (!fromBtn || !toBtn) return null
-    const fromRect = fromBtn.getBoundingClientRect()
-    const toRect = toBtn.getBoundingClientRect()
-    if (fromRect.width === 0 || toRect.width === 0) return null
-    return {
-      from: rectCenter(fromRect),
-      to: rectCenter(toRect),
-      glyph: glyphForSkin(this.skin, color, piece),
-      colorClass: color,
-      toSquare: to,
-      size: fromRect.width,
+  /** The struck piece fades under the mover; the mover (and a castling rook) glide home. */
+  private animateMove(last: Move, lean: boolean) {
+    const struck = lean ? null : capturedSquareFor(last)
+    if (struck) this.fadeStruck(struck, last.color === 'w' ? 'b' : 'w', last.captured ?? 'p')
+
+    const dropped = this.carriedTo?.sq === last.to ? this.carriedTo : null
+    const start = dropped ?? {
+      ...this.offsetBetween(last.from, last.to),
+      scale: this.selected === last.from ? SELECTED_SCALE : 1,
     }
-  }
-
-  /**
-   * Orchestrates the move's motion: the captured piece dissolves, the mover
-   * (and a castling rook) are carried along a lifted arc, and each landed piece
-   * settles with a squash. A single `flyGen` token lets a follow-up draw cancel
-   * stale callbacks so the destination piece is never left hidden.
-   */
-  private animateMove(
-    last: Move,
-    captureSnapshot: { square: Square; glyph: string; colorClass: Color } | null,
-    lean: boolean,
-  ) {
-    const gen = ++this.flyGen
-    if (captureSnapshot) this.spawnCaptureDissolve(captureSnapshot)
-
-    const flights: Flight[] = []
-    const primary = this.flightFor(last.from, last.to, last.color, last.promotion ?? last.piece)
-    if (primary && this.carriedTo !== last.to) flights.push(primary)
+    this.bringHome(last.to, start.dx, start.dy, start.scale, lean)
     const rook = castlingRookMove(last)
     if (rook) {
-      const rookFlight = this.flightFor(rook.from, rook.to, last.color, 'r')
-      if (rookFlight) flights.push(rookFlight)
+      const { dx, dy } = this.offsetBetween(rook.from, rook.to)
+      this.bringHome(rook.to, dx, dy, 1, lean)
     }
-    for (const flight of flights) this.spawnFlight(flight, gen, lean)
-    if (flights.length) this.settleAt = performance.now() + (lean ? FLY_MS_LEAN : FLY_MS + LAND_MS)
+  }
+
+  /** The player asked for no motion, in the system or in the game. */
+  private stillness(): boolean {
+    return (
+      (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
+      document.documentElement.classList.contains('force-reduced-motion')
+    )
+  }
+
+  /** Glides the piece on `sq` home from `dx`, `dy` squares away. */
+  private bringHome(sq: Square, dx: number, dy: number, scale: number, lean = false) {
+    const piece = this.cells.get(sq)?.querySelector<HTMLElement>(':scope > .piece')
+    if (!piece || typeof piece.animate !== 'function' || this.stillness()) return
+    const duration = carryMs(dx, dy, lean)
+    piece.animate(carryKeyframes(dx, dy, scale), { duration, easing: 'linear' })
+    this.settleAt = Math.max(this.settleAt, performance.now() + duration)
   }
 
   /** Milliseconds until the last move has visibly landed (0 when nothing is moving). */
@@ -661,95 +646,55 @@ export class BoardView {
     return Math.max(0, this.settleAt - performance.now())
   }
 
-  private spawnFlight(flight: Flight, gen: number, lean: boolean) {
-    const toSpan = this.cells.get(flight.toSquare)?.querySelector<HTMLElement>('.piece') ?? null
-    if (toSpan) toSpan.classList.add('piece--fly-pending')
-
-    const fly = document.createElement('div')
-    fly.className = `piece-fly piece piece--${flight.colorClass}`
-    fly.dataset.skin = this.skin
-    applyPieceStrokeTone(fly, this.skin, flight.colorClass)
-    fly.innerHTML = flight.glyph
-    fly.style.width = `${flight.size}px`
-    fly.style.height = `${flight.size}px`
-    document.body.appendChild(fly)
-    this.pieceFlyEls.push(fly)
-
-    const duration = lean ? FLY_MS_LEAN : FLY_MS
-    const frames = buildFlyKeyframes(flight.from, flight.to, flight.size, lean ? 4 : 6)
-    const anim = fly.animate(frames, { duration, easing: 'linear', fill: 'forwards' })
-    anim.onfinish = () => {
-      fly.remove()
-      const ix = this.pieceFlyEls.indexOf(fly)
-      if (ix >= 0) this.pieceFlyEls.splice(ix, 1)
-      if (gen !== this.flyGen) return
-      if (toSpan) {
-        toSpan.classList.remove('piece--fly-pending')
-        if (!lean) this.settlePiece(toSpan)
-      }
-    }
-  }
-
-  /** A brief squash-and-settle as the carried piece is set down on its square. */
-  private settlePiece(span: HTMLElement) {
-    if (typeof span.animate !== 'function') return
-    span.style.transformOrigin = 'center 84%'
-    const anim = span.animate(
-      [
-        { transform: 'scale(1.02, 0.88)' },
-        { transform: 'scale(0.99, 1.04)', offset: 0.55 },
-        { transform: 'scale(1, 1)' },
-      ],
-      { duration: LAND_MS, easing: 'cubic-bezier(0.34,1.56,0.64,1)' },
-    )
-    anim.onfinish = () => {
-      span.style.transformOrigin = ''
-    }
-  }
-
-  private spawnCaptureDissolve(snap: { square: Square; glyph: string; colorClass: Color }) {
-    const cell = this.cells.get(snap.square)
+  private fadeStruck(sq: Square, color: Color, piece: PieceSymbol) {
+    const cell = this.cells.get(sq)
     if (!cell) return
-    const rect = cell.getBoundingClientRect()
-    if (rect.width === 0) return
-    const el = document.createElement('div')
-    el.className = `piece-fly piece-capture piece piece--${snap.colorClass}`
-    el.dataset.skin = this.skin
-    applyPieceStrokeTone(el, this.skin, snap.colorClass)
-    el.innerHTML = snap.glyph
-    el.style.width = `${rect.width}px`
-    el.style.height = `${rect.height}px`
-    const center = rectCenter(rect)
-    const base = `translate(${center.x}px, ${center.y}px) translate(-50%, -50%)`
-    el.style.transform = base
-    document.body.appendChild(el)
-    this.pieceFlyEls.push(el)
-
-    const anim = el.animate(
-      [
-        { transform: `${base} scale(1) rotate(0deg)`, opacity: 1 },
-        { transform: `${base} scale(1.06) rotate(-3deg)`, opacity: 1, offset: 0.2 },
-        { transform: `${base} translateY(10px) scale(0.5) rotate(-18deg)`, opacity: 0 },
-      ],
-      { duration: CAPTURE_MS, easing: 'cubic-bezier(0.4,0,0.7,0.2)', fill: 'forwards' },
-    )
-    anim.onfinish = () => {
+    const el = document.createElement('span')
+    el.className = `piece piece--${color} piece-struck`
+    el.setAttribute('aria-hidden', 'true')
+    el.innerHTML = glyphForSkin(this.skin, color, piece)
+    cell.appendChild(el)
+    this.fading.push(el)
+    const done = () => {
       el.remove()
-      const ix = this.pieceFlyEls.indexOf(el)
-      if (ix >= 0) this.pieceFlyEls.splice(ix, 1)
+      this.fading = this.fading.filter((other) => other !== el)
     }
+    el.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: 'none', opacity: 1, offset: 0.35 },
+        { transform: 'scale(0.82)', opacity: 0 },
+      ],
+      { duration: 240, easing: 'ease-out', fill: 'forwards' },
+    ).onfinish = done
   }
 
   setCheckSquare(sq: Square | null) {
+    if (this.checkSquare === sq) return
     this.checkSquare = sq
     this.updateHighlights()
   }
 
-  setInteraction(enabled: boolean) {
+  /** `waiting`: locked only until the rival has replied, so a piece can be picked up already. */
+  setInteraction(enabled: boolean, waiting = false) {
     this.root.classList.toggle('chess-grid--locked', !enabled)
+    this.waiting = !enabled && waiting
+    this.root.classList.toggle('chess-grid--waiting', this.waiting)
+    if (this.waiting) return
+    const sq = this.ready
+    this.setReady(null)
+    const ch = this.pendingChess
+    /* Focus stays where the player has taken it meanwhile. */
+    if (enabled && sq && ch && this.canPickPiece(ch.get(sq), ch)) this.showTargets(ch, sq)
   }
 
   showLegalFrom(chess: Chess, from: Square, onlyTo?: Square | null) {
+    this.applyRovingTabindex(from)
+    this.showTargets(chess, from, onlyTo)
+    this.cells.get(from)?.focus()
+  }
+
+  private showTargets(chess: Chess, from: Square, onlyTo?: Square | null) {
     this.selected = from
     this.hintNarrowed = Boolean(onlyTo)
     this.guardFrom = null
@@ -763,70 +708,67 @@ export class BoardView {
       if (m.captured || m.flags.includes('c') || m.flags.includes('e')) this.captureTargets.add(m.to)
       if (m.flags.includes('k') || m.flags.includes('q')) this.castleTargets.add(m.to)
     }
-    this.applyRovingTabindex(from)
     this.updateHighlights()
-    this.cells.get(from)?.focus()
   }
 
   private updateHighlights() {
     const ch = this.pendingChess
+    /* The piece in motion passes over its neighbours. */
+    const rookTo = this.lastMove ? castlingRookMove(this.lastMove)?.to : undefined
     for (const [sq, btn] of this.cells) {
       const piece = ch?.get(sq) ?? null
-      const labels = [this.squareAriaLabel(sq, piece)]
-      btn.classList.remove(
-        'sq-selected',
-        'sq-legal',
-        'sq-legal-dot',
-        'sq-legal-capture',
-        'sq-legal-castle',
-        'sq-last',
-        'sq-last-from',
-        'sq-last-to',
-        'sq-check',
-        'sq-guard',
-      )
-      if (this.lastMove && sq === this.lastMove.from) {
-        btn.classList.add('sq-last', 'sq-last-from')
-        labels.push('last move origin')
+      const on: Array<(typeof HIGHLIGHTS)[number]> = []
+      let label = this.squareAriaLabel(sq, piece)
+      /* Marked through the rival's turn too: only the lock says when it may move. */
+      const mine = !!ch && (this.isOwn(piece ?? undefined) || this.canPickPiece(piece ?? undefined, ch))
+      if (mine) on.push('sq-mine')
+      if (this.lastMove?.from === sq) {
+        on.push('sq-last', 'sq-last-from')
+        label += ', last move origin'
       }
-      if (this.lastMove && sq === this.lastMove.to) {
-        btn.classList.add('sq-last', 'sq-last-to')
-        labels.push('last move destination')
+      if (this.lastMove?.to === sq) {
+        on.push('sq-last', 'sq-last-to')
+        label += ', last move destination'
       }
-      /* Your own movable pieces are for dragging; the page scrolls from any other square. */
-      btn.style.touchAction = ch && this.canPickPiece(piece ?? undefined, ch) ? 'pinch-zoom' : ''
-      btn.style.zIndex = this.lastMove && sq === this.lastMove.to ? '2' : ''
       if (this.checkSquare === sq) {
-        btn.classList.add('sq-check')
-        labels.push('king in check')
+        on.push('sq-check')
+        label += ', king in check'
       }
       if (this.selected === sq) {
-        btn.classList.add('sq-selected')
-        labels.push(`selected; ${this.legalTargets.size} legal target${this.legalTargets.size === 1 ? '' : 's'}`)
+        on.push('sq-selected')
+        label += `, selected; ${this.legalTargets.size} legal target${this.legalTargets.size === 1 ? '' : 's'}`
       }
-      let quietAim = false
+      if (this.ready === sq) {
+        on.push('sq-selected')
+        label += ', picked up; its targets show after the reply'
+      }
       if (this.legalTargets.has(sq)) {
-        btn.classList.add('sq-legal')
-        const occ = piece
+        on.push('sq-legal')
         if (this.castleTargets.has(sq)) {
-          btn.classList.add('sq-legal-castle')
-          labels.push('legal castle destination')
-        } else if (occ || this.captureTargets.has(sq)) {
-          btn.classList.add('sq-legal-capture')
-          labels.push('legal capture target')
+          on.push('sq-legal-castle')
+          label += ', legal castle destination'
+        } else if (piece || this.captureTargets.has(sq)) {
+          on.push('sq-legal-capture')
+          label += ', legal capture target'
         } else {
-          btn.classList.add('sq-legal-dot')
-          labels.push('legal move target')
-          quietAim = true
+          on.push('sq-legal-dot')
+          label += ', legal move target'
         }
       }
-      syncLegalAim(btn, quietAim)
       if (this.guardTo === sq && this.guardFrom && this.guardFrom === this.selected) {
-        btn.classList.add('sq-guard')
-        labels.push('confirm move target; activate again to move')
+        on.push('sq-guard')
+        label += ', confirm move target; activate again to move'
       }
-      btn.setAttribute('aria-pressed', this.selected === sq ? 'true' : 'false')
-      btn.setAttribute('aria-label', labels.join(', '))
+      const raised = this.lastMove?.to === sq || rookTo === sq || this.walkedTo.has(sq)
+      const look = `${on.join(' ')}|${label}|${raised}`
+      if (this.lastLook.get(sq) === look) continue
+      this.lastLook.set(sq, look)
+      for (const cls of HIGHLIGHTS) btn.classList.toggle(cls, on.includes(cls))
+      /* Your own movable pieces are for dragging; the page scrolls from any other square. */
+      btn.style.touchAction = mine ? 'pinch-zoom' : ''
+      btn.style.zIndex = raised ? '5' : ''
+      btn.setAttribute('aria-pressed', String(this.selected === sq || this.ready === sq))
+      btn.setAttribute('aria-label', label)
     }
     this.emitSelectionChange()
   }
@@ -870,18 +812,18 @@ export class BoardView {
   }
 
   hasSelection(): boolean {
-    return this.selected !== null
+    return this.selected !== null || this.ready !== null
   }
 
   clearSelection() {
     this.dismissPromo()
     this.carriedTo = null
     this.selected = null
+    this.ready = null
     this.hintNarrowed = false
     this.legalTargets.clear()
     this.captureTargets.clear()
     this.castleTargets.clear()
     this.clearGuard()
-    this.updateHighlights()
   }
 }

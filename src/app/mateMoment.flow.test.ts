@@ -101,8 +101,7 @@ describe('the mating move lands before the verdict sheet', () => {
     /* Result is already recorded (a reload now still finds it). */
     expect(loadSave()?.matchHistory?.at(-1)?.outcome).toBe('win')
     expect(app.querySelector<HTMLElement>('[data-square="f7"]')?.dataset.piece).toBe('wq')
-    /* The queen is still in flight: nothing may cover the board yet. */
-    expect(document.querySelector('.piece-fly')).not.toBeNull()
+    /* The queen is still gliding in: nothing may cover the board yet. */
     expect(sheetOpen()).toBe(false)
     await vi.advanceTimersByTimeAsync(500)
     expect(sheetOpen()).toBe(false)
@@ -113,15 +112,15 @@ describe('the mating move lands before the verdict sheet', () => {
     expect(overlay.querySelectorAll('.reward-sheet')).toHaveLength(1)
   })
 
-  it('keeps the board in view during the beat: Advance is scrolled to only after the move lands', async () => {
+  it('keeps the board in view: the page never scrolls behind the verdict sheet, which has its own Advance', async () => {
     const { app, mate } = bootAtMate()
     const scroll = vi.fn()
     app.querySelector<HTMLButtonElement>('#btn-next')!.scrollIntoView = scroll
     await mate()
     await vi.advanceTimersByTimeAsync(400)
     expect(scroll).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(500)
-    expect(scroll).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(scroll).not.toHaveBeenCalled()
   })
 
   it('Escape during the beat opens the sheet at once; the leave confirm does not open', async () => {

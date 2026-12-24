@@ -449,7 +449,25 @@ describe('applyChessUi', () => {
     applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', aiThinking: true }, rt, cbs)
     expect(header.classList.contains('instrument-header--steady')).toBe(true)
     applyChessUi({ ...payload(chess), calibration: undefined, aiPersona: 'Amara', matchOutcome: 'win' }, rt, cbs)
-    expect(header.classList.contains('instrument-header--steady')).toBe(false)
+    expect(header.classList.contains('instrument-header--steady')).toBe(true)
+    expect(header.classList.contains('instrument-header--over')).toBe(true)
+    expect(dom.boardStatus.closest('.sr-only')).toBeNull()
+  })
+
+  it('a lesson speaks its Thinking and Check pill without giving it a row', () => {
+    const chess = new Chess()
+    const dom = refs()
+    const rt = {
+      dom,
+      play: createMountPlayState(),
+      getFlow: () => null,
+      sfx: createSfxController({ enabled: false }),
+      announcer: createAnnouncer(node()),
+    }
+    const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi({ ...payload(chess), calibration: undefined, aiThinking: true }, rt, cbs)
+    expect(dom.boardStatus.classList.contains('hidden')).toBe(false)
+    expect(dom.boardStatus.closest('.sr-only')).not.toBeNull()
   })
 
   it('a relief game keeps the handicap in view: a fixed two-line dossier, relief before the school (NP4)', () => {
@@ -1002,11 +1020,11 @@ describe('applyChessUi', () => {
     }
     const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
-    expect(dom.capturedBot.innerHTML).not.toContain('--piece-stroke:#6b4e14')
+    expect(dom.capturedBot.innerHTML).not.toContain('url(#pc-aw-b)')
 
     skin = 'alexandrine-ornate'
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
-    expect(dom.capturedBot.innerHTML).toContain('--piece-stroke:#6b4e14')
+    expect(dom.capturedBot.innerHTML).toContain('url(#pc-aw-b)')
   })
 })
 

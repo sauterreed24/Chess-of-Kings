@@ -1,192 +1,186 @@
 /**
- * DOM-level coverage for the piece-movement physics in {@link BoardView}.
- *
- * jsdom implements neither layout nor the Web Animations API, so we stub
- * `getBoundingClientRect` (to hand the carry real geometry) and
- * `Element.prototype.animate` (to resolve `onfinish` on a microtask). With
- * those in place we can assert the orchestration: fly sprites are spawned and
- * cleaned up, the destination piece is hidden then revealed, captures dissolve
- * on the right square, castling carries the rook too, and the motion gates off
- * under reduced-motion.
+ * How {@link BoardView} moves pieces. jsdom has no Web Animations API, so
+ * `animate` is stubbed to record each call and finish on demand.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
 import type { Move } from 'chess.js'
 import { BoardView } from './boardView'
 
-const FILES = 'abcdefgh'
-let originalRect: typeof Element.prototype.getBoundingClientRect
+interface Played {
+  el: Element
+  frames: Keyframe[]
+  finish: () => void
+}
+let played: Played[] = []
 let originalAnimate: typeof Element.prototype.animate | undefined
 
 beforeEach(() => {
-  originalRect = Element.prototype.getBoundingClientRect
+  played = []
   originalAnimate = Element.prototype.animate
-  Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
-    const sq = (this as HTMLElement).dataset?.square
-    let x = 0
-    let y = 0
-    if (sq) {
-      x = FILES.indexOf(sq[0]!) * 60
-      y = (8 - Number(sq[1])) * 60
-    }
-    return { width: 60, height: 60, left: x, top: y, right: x + 60, bottom: y + 60, x, y, toJSON() {} } as DOMRect
-  }
-  Element.prototype.animate = function (this: Element): Animation {
-    const anim = { onfinish: null as null | (() => void), cancel() {}, finish() {} }
-    queueMicrotask(() => anim.onfinish?.())
+  Element.prototype.animate = function (this: Element, frames: unknown): Animation {
+    const anim = { onfinish: null as null | (() => void) }
+    played.push({ el: this, frames: frames as Keyframe[], finish: () => anim.onfinish?.() })
     return anim as unknown as Animation
   }
 })
 
 afterEach(() => {
-  Element.prototype.getBoundingClientRect = originalRect
   if (originalAnimate) Element.prototype.animate = originalAnimate
+  else delete (Element.prototype as { animate?: unknown }).animate
   document.documentElement.classList.remove('perf-lean', 'force-reduced-motion')
-  document.querySelectorAll('.piece-fly, .promo-panel, .promo-backdrop').forEach((el) => el.remove())
+  document.body.innerHTML = ''
   // @ts-expect-error optional test shim
   delete window.matchMedia
 })
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
-
-function mount(fen?: string): { view: BoardView; root: HTMLDivElement; chess: Chess } {
+function mount(fen?: string, orientation: 'w' | 'b' = 'w') {
   const root = document.createElement('div')
   document.body.appendChild(root)
-  const view = new BoardView({ root, orientation: 'w', onMove() {} })
-  const chess = fen ? new Chess(fen) : new Chess()
+  const view = new BoardView({ root, orientation, onMove() {} })
+  const chess = new Chess(fen)
   view.draw(chess, null, { mode: 'free' })
-  return { view, root, chess }
+  const cell = (sq: string) => root.querySelector<HTMLElement>(`[data-square="${sq}"]`)!
+  const play = (from: string, to: string) => {
+    const move = chess.move({ from, to }) as Move
+    view.draw(chess, move, { mode: 'free' })
+    return move
+  }
+  return { view, root, chess, cell, play }
 }
+const start = (p: Played) => (p.frames[0]!.transform as string).split(' scale')[0]
 
-describe('BoardView piece-movement physics', () => {
-  it('carries the mover, hides the destination during flight, then reveals + cleans up', async () => {
-    const { view, root, chess } = mount()
-    view.setSkin('obsidian-neon')
-    const move = chess.move({ from: 'e2', to: 'e4' }) as Move
-    view.draw(chess, move, { mode: 'free' })
-
-    const flies = document.querySelectorAll<HTMLElement>('.piece-fly')
-    expect(flies).toHaveLength(1)
-    // The latent skin bug: the carried sprite must inherit the active skin.
-    expect(flies[0]!.dataset.skin).toBe('obsidian-neon')
-
-    const dest = root.querySelector<HTMLElement>('[data-square="e4"] .piece')!
-    expect(dest.classList.contains('piece--fly-pending')).toBe(true)
-
-    await flush()
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
-    expect(dest.classList.contains('piece--fly-pending')).toBe(false)
-    root.remove()
+describe('BoardView motion', () => {
+  it('moves the real piece from its old square: no stand-in, nothing hidden, nothing to swap back', () => {
+    const { root, cell, play } = mount()
+    play('e2', 'e4')
+    expect(played).toHaveLength(1)
+    expect(played[0]!.el).toBe(cell('e4').querySelector('.piece'))
+    expect(start(played[0]!)).toBe('translate(0.00%, 200.00%)')
+    expect(root.querySelectorAll('.piece')).toHaveLength(32)
+    expect(document.querySelector('.piece-fly, .piece--away')).toBeNull()
   })
 
-  it('spawns a dissolving capture sprite on the destination of a standard capture', async () => {
-    const { view, root, chess } = mount('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1')
-    const move = chess.move({ from: 'e4', to: 'd5' }) as Move
-    expect(move.captured).toBe('p')
-    view.draw(chess, move, { mode: 'free' })
-
-    expect(document.querySelectorAll('.piece-capture')).toHaveLength(1)
-    expect(document.querySelectorAll('.piece-fly:not(.piece-capture)')).toHaveLength(1)
-
-    await flush()
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
-    root.remove()
+  it('comes from the right side when Black sits at the bottom', () => {
+    const { play } = mount(undefined, 'b')
+    play('b1', 'c3')
+    expect(start(played[0]!)).toBe('translate(100.00%, -200.00%)')
   })
 
-  it('places the capture sprite on the taken pawn for en-passant, not on the destination', async () => {
-    const { view, root, chess } = mount('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1')
-    const move = chess.move({ from: 'e5', to: 'd6' }) as Move
-    expect(move.flags).toContain('e')
-    view.draw(chess, move, { mode: 'free' })
-
-    const capture = document.querySelector<HTMLElement>('.piece-capture')!
-    // d5 cell stub center: file 'd' => 3*60+30 = 210, rank 5 => (8-5)*60+30 = 210.
-    expect(capture.style.transform).toContain('translate(210px, 210px)')
-    root.remove()
+  it('measures nothing: reading the layout here cost a phone a frame', () => {
+    const { play } = mount()
+    const original = Element.prototype.getBoundingClientRect
+    let reads = 0
+    Element.prototype.getBoundingClientRect = function () {
+      reads++
+      return original.call(this)
+    }
+    play('e2', 'e4')
+    Element.prototype.getBoundingClientRect = original
+    expect(reads).toBe(0)
   })
 
-  it('carries both king and rook when castling', () => {
-    const { view, root, chess } = mount('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1')
-    const move = chess.move({ from: 'e1', to: 'g1' }) as Move
-    expect(move.flags).toContain('k')
-    view.draw(chess, move, { mode: 'free' })
-
-    // King (e1->g1) and rook (h1->f1) both fly.
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(2)
-    expect(root.querySelector('[data-square="g1"] .piece')!.classList.contains('piece--fly-pending')).toBe(true)
-    expect(root.querySelector('[data-square="f1"] .piece')!.classList.contains('piece--fly-pending')).toBe(true)
-    root.remove()
+  it('leaves from the lifted size when the piece was selected', () => {
+    const { view, chess, play } = mount()
+    view.showLegalFrom(chess, 'e2')
+    play('e2', 'e4')
+    expect(played[0]!.frames[0]!.transform).toContain('scale(1.0700)')
   })
 
-  it('skips the capture sprite under the lean profile but still carries the mover', () => {
+  it('fades the struck piece under the mover, then removes it', () => {
+    const { cell, play } = mount('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1')
+    play('e4', 'd5')
+    const struck = cell('d5').querySelector('.piece-struck')!
+    expect(struck.classList.contains('piece--b')).toBe(true)
+    played.find((p) => p.el === struck)!.finish()
+    expect(cell('d5').querySelectorAll('.piece')).toHaveLength(1)
+  })
+
+  it('fades an en-passant pawn on its own square, not the destination', () => {
+    const { cell, play } = mount('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1')
+    expect(play('e5', 'd6').flags).toContain('e')
+    expect(cell('d5').querySelector('.piece-struck')).not.toBeNull()
+    expect(cell('d6').querySelector('.piece-struck')).toBeNull()
+  })
+
+  it('carries both king and rook when castling, both above their neighbours', () => {
+    const { cell, play } = mount('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1')
+    play('e1', 'g1')
+    expect(played.map((p) => p.el)).toEqual([cell('g1').querySelector('.piece'), cell('f1').querySelector('.piece')])
+    expect(start(played[0]!)).toBe('translate(-200.00%, 0.00%)')
+    expect(start(played[1]!)).toBe('translate(200.00%, 0.00%)')
+    expect([cell('g1').style.zIndex, cell('f1').style.zIndex]).toEqual(['5', '5'])
+  })
+
+  it('drops the fade on slow devices but still carries the mover', () => {
     document.documentElement.classList.add('perf-lean')
-    const { view, root, chess } = mount('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1')
-    const move = chess.move({ from: 'e4', to: 'd5' }) as Move
-    view.draw(chess, move, { mode: 'free' })
-
-    expect(document.querySelectorAll('.piece-capture')).toHaveLength(0)
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(1)
-    root.remove()
+    const { root, play } = mount('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1')
+    play('e4', 'd5')
+    expect(root.querySelector('.piece-struck')).toBeNull()
+    expect(played).toHaveLength(1)
   })
 
-  it('does not animate when prefers-reduced-motion is set', () => {
+  it('does not animate under the system or the in-app reduced-motion setting', () => {
+    const { view, play } = mount()
+    document.documentElement.classList.add('force-reduced-motion')
+    play('e2', 'e4')
+    document.documentElement.classList.remove('force-reduced-motion')
     // @ts-expect-error optional test shim
     window.matchMedia = () => ({ matches: true })
-    const { view, root, chess } = mount()
-    const move = chess.move({ from: 'e2', to: 'e4' }) as Move
-    view.draw(chess, move, { mode: 'free' })
-
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
-    expect(root.querySelector('[data-square="e4"] .piece')!.classList.contains('piece--fly-pending')).toBe(false)
-    root.remove()
-  })
-
-  it('does not animate when the in-app force-reduced-motion class is set (positive control included)', async () => {
-    const { view, root, chess } = mount()
-    /* Positive control: without the class, a flight sprite IS spawned. */
-    const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move
-    view.draw(chess, m1, { mode: 'free' })
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(1)
-    await flush()
-
-    document.documentElement.classList.add('force-reduced-motion')
-    const m2 = chess.move({ from: 'e7', to: 'e5' }) as Move
-    view.draw(chess, m2, { mode: 'free' })
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
-    expect(root.querySelector('[data-square="e5"] .piece')!.classList.contains('piece--fly-pending')).toBe(false)
-    root.remove()
-  })
-
-  it('reports how long until the move has landed (0 when still, under reduced motion, or after a plain redraw)', () => {
-    const { view, root, chess } = mount()
+    play('e7', 'e5')
+    expect(played).toHaveLength(0)
     expect(view.settleMs()).toBe(0)
-    const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move
-    view.draw(chess, m1, { mode: 'free' })
-    /* Carry (280 ms) plus settle (180 ms). */
-    expect(view.settleMs()).toBeGreaterThan(400)
-    expect(view.settleMs()).toBeLessThanOrEqual(460)
+  })
+
+  it('Take back walks both pieces home and simply returns the one that was struck', () => {
+    const { view, chess, cell, play, root } = mount('4k3/8/2n5/4p3/8/5N2/8/4K3 w - - 0 1')
+    play('f3', 'e5')
+    play('c6', 'e5')
+    played = []
+    chess.undo()
+    chess.undo()
+    view.draw(chess, null, { mode: 'free' })
+    expect(played.map((p) => [p.el === cell('c6').querySelector('.piece'), start(p)])).toEqual([
+      [true, 'translate(200.00%, 100.00%)'],
+    ])
+    expect(cell('c6').style.zIndex).toBe('5')
+    expect(root.querySelectorAll('.piece')).toHaveLength(5)
+    play('f3', 'g5')
+    expect(cell('c6').style.zIndex).toBe('')
+  })
+
+  it('sets up a new position without motion', () => {
+    const { view } = mount()
+    view.draw(new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), null, { mode: 'free' })
+    expect(played).toHaveLength(0)
+  })
+
+  it('puts a dragged piece back without motion under reduced motion', () => {
+    const { view, cell } = mount()
+    const lift = view as unknown as { bringHome(sq: string, dx: number, dy: number, scale: number): void }
+    document.documentElement.classList.add('force-reduced-motion')
+    lift.bringHome('d2', 1, -3, 1.5)
+    expect(played).toHaveLength(0)
+    document.documentElement.classList.remove('force-reduced-motion')
+    lift.bringHome('d2', 1, -3, 1.5)
+    expect(played[0]!.el).toBe(cell('d2').querySelector('.piece'))
+  })
+
+  it('reports how long until the move has landed, and 0 after a plain redraw', () => {
+    const { view, chess, play } = mount()
+    expect(view.settleMs()).toBe(0)
+    play('e2', 'e4')
+    expect(view.settleMs()).toBeGreaterThan(150)
+    expect(view.settleMs()).toBeLessThanOrEqual(300)
     view.draw(chess, null, { mode: 'free' })
     expect(view.settleMs()).toBe(0)
-    document.documentElement.classList.add('force-reduced-motion')
-    const m2 = chess.move({ from: 'e7', to: 'e5' }) as Move
-    view.draw(chess, m2, { mode: 'free' })
-    expect(view.settleMs()).toBe(0)
-    root.remove()
   })
 
-  it('cancels a stale flight cleanup when a new draw supersedes it', async () => {
-    const { view, root, chess } = mount()
-    const m1 = chess.move({ from: 'e2', to: 'e4' }) as Move
-    view.draw(chess, m1, { mode: 'free' })
-    // A second draw lands before the first flight's onfinish microtask runs.
-    const m2 = chess.move({ from: 'e7', to: 'e5' }) as Move
-    view.draw(chess, m2, { mode: 'free' })
-
-    await flush()
-    // No orphaned sprites and no permanently-hidden pieces.
-    expect(document.querySelectorAll('.piece-fly')).toHaveLength(0)
-    expect(root.querySelectorAll('.piece--fly-pending')).toHaveLength(0)
-    expect(root.querySelector('[data-square="e5"] .piece')).toBeTruthy()
-    root.remove()
+  it('leaves no struck piece behind when the next move comes early', () => {
+    const { root, play } = mount('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1')
+    play('e4', 'd5')
+    play('e8', 'd7')
+    expect(root.querySelector('.piece-struck')).toBeNull()
+    expect(root.querySelectorAll('.piece')).toHaveLength(3)
   })
 })
