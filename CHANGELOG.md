@@ -11,6 +11,8 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+- **The board opens at its full size on phones** — for a moment (80–300 ms) it was small and not square, then popped to size.
+
 ## [0.5.152] — 2026-12-24
 
 Pass 160 — the board is the room (session 11):

@@ -3571,8 +3571,8 @@ html.perf-lean .board-brass::before {
   }
 
   .screen-play--board-scene :is(.board-brass, .board-wrap) {
-    max-width: var(--mobile-board-max, 42vh);
-    max-height: var(--mobile-board-max, 42vh);
+    max-width: var(--mobile-board-max, var(--board-guess, 42vh));
+    max-height: var(--mobile-board-max, var(--board-guess, 42vh));
     margin-inline: auto;
   }
 }
@@ -3626,8 +3626,8 @@ html.perf-lean .board-brass::before {
     }
     .screen-play--board-scene .board-stage { order: -1; }
     .screen-play--board-scene :is(.board-brass, .board-wrap) {
-      max-width: var(--mobile-board-max, 72vh);
-      max-height: var(--mobile-board-max, 72vh);
+      max-width: var(--mobile-board-max, var(--board-guess, 72vh));
+      max-height: var(--mobile-board-max, var(--board-guess, 72vh));
     }
   }
   /* Landscape phones: the board takes the full height on the left and the
@@ -3646,7 +3646,7 @@ html.perf-lean .board-brass::before {
       gap: 0 0.8rem;
     }
     .screen-play--board-scene .board-stage { grid-area: 1 / 1 / span 9; }
-    .screen-play--board-scene .board-brass { width: var(--mobile-board-max, 60vh); }
+    .screen-play--board-scene .board-brass { width: var(--mobile-board-max, var(--board-guess, 60vh)); }
     /* The marble's top rides 16px under the lab bar with the captured row above
        it out of view; start the dossier beside it so it (and a relief note) is
        seen, and pay for that drop inside the header so Hint and Take back keep
@@ -3897,6 +3897,15 @@ html.perf-lean .board-brass::before {
   .screen-play--board-scene .board-stage__inner { gap: 4px; }
   .screen-play--board-scene .board-stage { margin-block: 0; }
   .screen-play--board-scene .board-brass { padding: 5px; max-width: var(--mobile-board-max, 100%); }
+  /* Until the fit is measured (mobileBoardFit): the size it will find, so the board never opens small. */
+  .screen-play--board-scene { --board-guess: calc(100vw - 14px); }
+}
+
+@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  .screen-play--board-scene { --board-guess: calc(100svh - 125px); }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .screen-play--board-scene { --board-guess: calc(100svh - 72px); }
 }
 
 /* Trial coach-up (phones): Hint/Take back lifted under the board. */

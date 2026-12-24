@@ -255,6 +255,8 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - One independent reviewer (code and a real browser) found no way to play early or illegally, and 4 defects,
   all fixed: side panel collapsed at 961–1024 px × 621–700 px, the reply pulled keyboard focus back to the
   picked-up piece, a dragged piece returned with motion under reduced motion, the outcome ring too.
+- After the merge the browser suite failed on `main` (passed on the PR): the board opened small and not square for
+  80–300 ms until its fit was measured. A real pop, not a flake; CSS now guesses the measured size exactly.
 - Kept simple: pick up early instead of premoves (a premove can blunder into a reply not seen).
 - A scripted CSS edit once deleted 950 lines (the end anchor matched a later rule); found by comparing
   selectors with the previous build. Lesson: compare the rule list after bulk CSS edits.
