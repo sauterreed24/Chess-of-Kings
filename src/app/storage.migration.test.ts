@@ -342,3 +342,37 @@ describe('matchHistory precision (accuracy) forward-compat', () => {
     expect(s?.highestUnlockedChapter).toBe(0)
   })
 })
+
+describe('inProgress.scored / study (optional, v0.5.151)', () => {
+  const load = (mode: string, extra: Record<string, unknown>) => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({
+        chapterIndex: 0,
+        sceneIndex: 0,
+        inProgress: { mode, chapterIndex: 0, sceneIndex: 0, fen, history: [fen], sanLog: [], sanQuality: [], ...extra },
+      }),
+    )
+    const s = loadSave()!.inProgress! as unknown as Record<string, unknown>
+    return { ...('scored' in s ? { scored: s.scored } : {}), ...('study' in s ? { study: s.study } : {}) }
+  }
+
+  it('an older save stays free of both fields', () => {
+    expect(load('match', {})).toEqual({})
+  })
+
+  it('keeps valid values for matches and duels only', () => {
+    expect(load('match', { scored: 'loss', study: true })).toEqual({ scored: 'loss', study: true })
+    expect(load('duel', { scored: 'draw' })).toEqual({ scored: 'draw' })
+    expect(load('puzzle', { scored: 'loss', study: true })).toEqual({})
+  })
+
+  it('drops corrupt values, and a study line without a loss or draw', () => {
+    expect(load('match', { scored: 'victory', study: true })).toEqual({})
+    expect(load('match', { scored: 1 })).toEqual({})
+    expect(load('match', { scored: 'loss', study: 'yes' })).toEqual({ scored: 'loss' })
+    expect(load('match', { scored: 'win', study: true })).toEqual({ scored: 'win' })
+    expect(load('match', { study: true })).toEqual({})
+  })
+})

@@ -28,6 +28,10 @@ export type SnapshotBuildContext = {
   rivalResigned?: boolean
   /** Rematch-relief streak frozen for the current campaign attempt. */
   reliefStreak?: number
+  /** This game's recorded result, if it has one. */
+  scored?: InProgressSnapshot['scored'] | null
+  /** A take-back after that record. */
+  study?: boolean
   duel?: {
     opponentId: string
     variantId: string
@@ -159,6 +163,10 @@ export function buildInProgressSnapshot(ctx: SnapshotBuildContext): InProgressSn
     snap.rivalResigned = true
   }
   if (ctx.mode === 'match' && typeof ctx.reliefStreak === 'number') snap.reliefStreak = ctx.reliefStreak
+  if (ctx.scored && (ctx.mode === 'match' || ctx.mode === 'duel')) {
+    snap.scored = ctx.scored
+    if (ctx.study) snap.study = true
+  }
 
   if (ctx.mode === 'duel' && ctx.duel) {
     snap.duel = {

@@ -52,6 +52,7 @@ export function buildRewardOverlayHtml(
      the sheet opens without it and `fillRecapLesson` adds it a moment later. */
   const lessonPending = flow.costliestLessonPending?.() ?? false
   const studyLine = latestResolvedForRecap && !lessonPending ? flow.getCostliestMomentLine() : null
+  const returnMove = studyLine ? (flow.costliestMoveNumber?.() ?? null) : null
   const evalArc = latestResolvedForRecap
     ? buildEvalArcSvg({
         sanLog: latestResolvedForRecap.sanLog,
@@ -69,7 +70,7 @@ export function buildRewardOverlayHtml(
             <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap))}</li>
             <li><strong>Result:</strong> ${escapeHtml(latestResolvedForRecap.status)}</li>
             ${flow.getLastRivalRemark() ? `<li><strong>Rival:</strong> ${escapeHtml(flow.getLastRivalRemark()!)}</li>` : ''}
-            <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span></li>
+            <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span><button type="button" class="ghost" id="btn-reward-moment"${returnMove ? '' : ' hidden'}>${returnMoveLabel(returnMove)}</button></li>
           </ul>
         </div>`
     : ''
@@ -169,6 +170,8 @@ export function buildRewardOverlayHtml(
       </div>`
 }
 
+const returnMoveLabel = (move: number | null) => (move ? `Try again from move ${move}` : '')
+
 /**
  * Verify the finished game's lesson (engine work) after the sheet has
  * painted, then show it and mark the same move on the arc.
@@ -181,6 +184,12 @@ export function fillRecapLesson(root: HTMLElement, flow: GameFlow, recap: ChessU
   const text = item.querySelector('.recap-study__line')
   if (text) text.textContent = line
   item.hidden = false
+  const returnMove = flow.costliestMoveNumber?.() ?? null
+  const back = item.querySelector<HTMLButtonElement>('#btn-reward-moment')
+  if (back && returnMove) {
+    back.textContent = returnMoveLabel(returnMove)
+    back.hidden = false
+  }
   const arc = root.querySelector('.eval-arc')
   if (arc && recap) {
     const svg = buildEvalArcSvg({
@@ -242,34 +251,18 @@ export function showRewardBundles(
           fillRecapLesson(root, flow, latestResolvedForRecap)
         }, 60)
       }
-    root.querySelector<HTMLButtonElement>('#btn-reward-rematch')?.addEventListener('click', () => {
-      if (early()) return
-      const ok = flow.rematchLastDuel()
-      if (ok) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
-    root.querySelector<HTMLButtonElement>('#btn-reward-retry')?.addEventListener('click', () => {
-      if (early()) return
-      if (flow.retryCurrentBattle()) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
-    root.querySelector<HTMLButtonElement>('#btn-reward-full-strength')?.addEventListener('click', () => {
-      if (early()) return
-      if (flow.rematchAtFullStrength()) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
+      const boardAction = (selector: string, action: () => boolean) =>
+        root.querySelector<HTMLButtonElement>(selector)?.addEventListener('click', () => {
+          if (early() || !action()) return
+          callbacks.closeRewardOverlay()
+          callbacks.clearLatestRecap()
+          callbacks.openLab()
+          callbacks.updateAdvance(flow)
+        })
+      boardAction('#btn-reward-rematch', () => flow.rematchLastDuel())
+      boardAction('#btn-reward-retry', () => flow.retryCurrentBattle())
+      boardAction('#btn-reward-full-strength', () => flow.rematchAtFullStrength())
+      boardAction('#btn-reward-moment', () => flow.returnToCostliestMoment())
       const closeBtn = root.querySelector<HTMLButtonElement>('#btn-reward-close')
       closeBtn?.addEventListener('click', () => {
         if (early()) return

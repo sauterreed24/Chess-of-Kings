@@ -222,6 +222,9 @@ function sanitizeInProgress(v: unknown): InProgressSnapshot | null {
     ...(x.mode === 'match' && typeof x.reliefStreak === 'number' && Number.isFinite(x.reliefStreak)
       ? { reliefStreak: Math.max(0, Math.min(SAVED_RELIEF_STREAK_CAP, Math.floor(x.reliefStreak))) }
       : {}),
+    ...((x.mode === 'match' || x.mode === 'duel') && (x.scored === 'win' || x.scored === 'loss' || x.scored === 'draw')
+      ? { scored: x.scored, ...(x.study === true && x.scored !== 'win' ? { study: true as const } : {}) }
+      : {}),
     scriptedMoveIndex: typeof x.scriptedMoveIndex === 'number' ? Math.max(0, Math.floor(x.scriptedMoveIndex)) : 0,
     sceneTendencies,
     duel,

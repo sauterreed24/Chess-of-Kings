@@ -76,89 +76,64 @@ export const PLATEAU_COPY = {
   resumeCta: 'Resume Recovered Session',
 } as const
 
-/** Softer hub while Chapter III freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Professor\'s Law reflection is inscribed. Finish the Chapter III rehearsal to claim the classical seal, then the Paradox Masters open.',
-} as const
+/** Heading while a chapter's rehearsal / clear rewards are still outstanding after its reflection. */
+export const HUB_PENDING_HEADING = 'Almost sealed'
+/** Heading when a chapter is sealed and the next is waiting, including migrated saves. */
+export const HUB_OPENED_HEADING = 'A new age is open'
 
-/** Hub after Chapter IV reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH4_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Paradox Masters reflection is inscribed. Finish the Chapter IV rehearsal to claim the hypermodern seal, then the Machine of Discipline opens.',
-} as const
-
-/** Hub after Chapter V reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH5_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Machine of Discipline reflection is inscribed. Finish the Chapter V rehearsal to claim the discipline seal, then the Silicon Threshold opens.',
-} as const
-
-/** Hub after Chapter VI reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH6_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Silicon Threshold reflection is inscribed. Finish the Chapter VI rehearsal to claim the ledger seal, then the Human Synthesis opens.',
-} as const
-
-/** Hub after Chapter VII reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH7_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Human Synthesis reflection is inscribed. Finish the Chapter VII rehearsal to claim the synthesis seal, then the Alexandrine Board opens.',
-} as const
-
-/** Hub after Chapter VIII reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH8_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Alexandrine Board reflection is inscribed. Finish the Chapter VIII rehearsal to claim the stratarchic seal, then the Apotheosis Engine opens.',
-} as const
-
-/** Hub after Chapter IX reflection while freeplay / clear rewards are still outstanding. */
-export const PLATEAU_PENDING_CH9_COPY = {
-  heading: 'Almost sealed',
-  lede: 'The Apotheosis Engine reflection is inscribed. Finish the Chapter IX rehearsal to claim the last seal, then the mastery plateau opens fully.',
-} as const
-
-/** Shown when Chapter III is sealed and Chapter IV is waiting, including migrated saves. */
-export const PARADOX_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Professor\'s Law is sealed. The Paradox Masters wait in the vestibule — refuse the center to own it later.',
-  enterCta: 'Enter the Paradox Masters',
-} as const
-
-/** Shown when Chapter IV is sealed and Chapter V is waiting, including migrated saves. */
-export const MACHINE_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Paradox Masters are sealed. The Machine of Discipline waits in the vestibule — prophylaxis, luft, and the long squeeze.',
-  enterCta: 'Enter the Machine of Discipline',
-} as const
-
-/** Shown when Chapter V is sealed and Chapter VI is waiting, including migrated saves. */
-export const SILICON_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Machine of Discipline is sealed. The Silicon Threshold waits in the vestibule — occupy the hole, take what hangs, finish the file.',
-  enterCta: 'Enter the Silicon Threshold',
-} as const
-
-/** Shown when Chapter VI is sealed and Chapter VII is waiting, including migrated saves. */
-export const SYNTHESIS_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Silicon Threshold is sealed. The Human Synthesis waits in the vestibule — switch schools, castle the safer wing, finish the tactic.',
-  enterCta: 'Enter the Human Synthesis',
-} as const
-
-/** Shown when Chapter VII is sealed and Chapter VIII is waiting, including migrated saves. */
-export const ALEXANDRINE_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Human Synthesis is sealed. The Alexandrine Board waits in the vestibule — take the vacant office, fork two futures, file the mate.',
-  enterCta: 'Enter the Alexandrine Board',
-} as const
-
-/** Shown when Chapter VIII is sealed and Chapter IX is waiting, including migrated saves. */
-export const APOTHEOSIS_OPENED_COPY = {
-  heading: 'A new age is open',
-  lede: 'The Alexandrine Board is sealed. The Apotheosis Engine waits in the vestibule — read the census, survive the compiled school, file the last rank.',
-  enterCta: 'Enter the Apotheosis Engine',
-} as const
+/**
+ * Chapters-screen hub, one row per chapter from III on: `pending` is the lede
+ * while that chapter waits on its rehearsal; `opened` the lede while it waits
+ * unopened in the vestibule (Chapter III opens without a hub card).
+ */
+export const HUB_STAGES = [
+  {
+    chapter: 3,
+    pending: 'The Professor\'s Law reflection is inscribed. Finish the Chapter III rehearsal to claim the classical seal, then the Paradox Masters open.',
+  },
+  {
+    chapter: 4,
+    pending: 'The Paradox Masters reflection is inscribed. Finish the Chapter IV rehearsal to claim the hypermodern seal, then the Machine of Discipline opens.',
+    opened: 'The Professor\'s Law is sealed. The Paradox Masters wait in the vestibule — refuse the center to own it later.',
+    enterCta: 'Enter the Paradox Masters',
+    btn: 'paradox',
+  },
+  {
+    chapter: 5,
+    pending: 'The Machine of Discipline reflection is inscribed. Finish the Chapter V rehearsal to claim the discipline seal, then the Silicon Threshold opens.',
+    opened: 'The Paradox Masters are sealed. The Machine of Discipline waits in the vestibule — prophylaxis, luft, and the long squeeze.',
+    enterCta: 'Enter the Machine of Discipline',
+    btn: 'machine',
+  },
+  {
+    chapter: 6,
+    pending: 'The Silicon Threshold reflection is inscribed. Finish the Chapter VI rehearsal to claim the ledger seal, then the Human Synthesis opens.',
+    opened: 'The Machine of Discipline is sealed. The Silicon Threshold waits in the vestibule — occupy the hole, take what hangs, finish the file.',
+    enterCta: 'Enter the Silicon Threshold',
+    btn: 'silicon',
+  },
+  {
+    chapter: 7,
+    pending: 'The Human Synthesis reflection is inscribed. Finish the Chapter VII rehearsal to claim the synthesis seal, then the Alexandrine Board opens.',
+    opened: 'The Silicon Threshold is sealed. The Human Synthesis waits in the vestibule — switch schools, castle the safer wing, finish the tactic.',
+    enterCta: 'Enter the Human Synthesis',
+    btn: 'synthesis',
+  },
+  {
+    chapter: 8,
+    pending: 'The Alexandrine Board reflection is inscribed. Finish the Chapter VIII rehearsal to claim the stratarchic seal, then the Apotheosis Engine opens.',
+    opened: 'The Human Synthesis is sealed. The Alexandrine Board waits in the vestibule — take the vacant office, fork two futures, file the mate.',
+    enterCta: 'Enter the Alexandrine Board',
+    btn: 'alexandrine',
+  },
+  {
+    chapter: 9,
+    pending: 'The Apotheosis Engine reflection is inscribed. Finish the Chapter IX rehearsal to claim the last seal, then the mastery plateau opens fully.',
+    opened: 'The Alexandrine Board is sealed. The Apotheosis Engine waits in the vestibule — read the census, survive the compiled school, file the last rank.',
+    enterCta: 'Enter the Apotheosis Engine',
+    btn: 'apotheosis',
+  },
+] as const
 
 export const ECHO_OUTCOME_LABELS = {
   win: 'Victory',
@@ -290,6 +265,9 @@ export const STUDY_LINE_GUIDE = {
   loss: 'Study line — this game is already scored as a loss. Run it back for a new game.',
   draw: 'Study line — this game is already scored as a draw. Run it back for a new game.',
 } as const
+
+/** Board guide after "Try again from move N": the lesson, then the task. */
+export const studyMomentGuide = (lesson: string) => `${lesson} Try it, or find your own answer. Study line: the result stands.`
 
 /** Fixed board-guide lines (GameFlow.boardGuideText). */
 export const BOARD_GUIDE = {

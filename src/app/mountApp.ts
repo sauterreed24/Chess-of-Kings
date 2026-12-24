@@ -25,20 +25,10 @@ import {
   confirmCopyForLabExit,
   type LabExitDest,
   KEYBOARD_HELP_HTML,
-  MACHINE_OPENED_COPY,
-  PARADOX_OPENED_COPY,
+  HUB_OPENED_HEADING,
+  HUB_PENDING_HEADING,
+  HUB_STAGES,
   PLATEAU_COPY,
-  PLATEAU_PENDING_CH4_COPY,
-  PLATEAU_PENDING_CH5_COPY,
-  PLATEAU_PENDING_CH6_COPY,
-  PLATEAU_PENDING_CH7_COPY,
-  PLATEAU_PENDING_CH8_COPY,
-  PLATEAU_PENDING_CH9_COPY,
-  PLATEAU_PENDING_COPY,
-  SILICON_OPENED_COPY,
-  SYNTHESIS_OPENED_COPY,
-  ALEXANDRINE_OPENED_COPY,
-  APOTHEOSIS_OPENED_COPY,
   RIBBON_LABELS,
   STORAGE_FAILURE_MESSAGE,
   CAMPAIGN_FINISHED_COPY,
@@ -719,6 +709,16 @@ export function mountApp(app: HTMLDivElement) {
     focusTitleEntry()
   }
 
+  /** Open a chapter from its start; asks first when that would replace a session in progress. */
+  async function enterChapter(index: number) {
+    if (index < 0) return
+    if (flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()) {
+      if (!(await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession))) return
+    }
+    flow.jumpToChapter(index)
+    openLab()
+  }
+
   function showChapters() {
     leaveBoardOverlays()
     screenCtl.setLabOpen(false)
@@ -732,121 +732,45 @@ export function mountApp(app: HTMLDivElement) {
     chapterList.innerHTML = ''
 
     const plateau = flow.chapter9Complete
-    const plateauPendingCh3 = !flow.chapter3Complete && flow.chapter3ReflectionComplete
-    const plateauPendingCh4 = flow.chapter3Complete && !flow.chapter4Complete && flow.chapter4ReflectionComplete
-    const plateauPendingCh5 = flow.chapter4Complete && !flow.chapter5Complete && flow.chapter5ReflectionComplete
-    const plateauPendingCh6 = flow.chapter5Complete && !flow.chapter6Complete && flow.chapter6ReflectionComplete
-    const plateauPendingCh7 = flow.chapter6Complete && !flow.chapter7Complete && flow.chapter7ReflectionComplete
-    const plateauPendingCh8 = flow.chapter7Complete && !flow.chapter8Complete && flow.chapter8ReflectionComplete
-    const plateauPendingCh9 = flow.chapter8Complete && !plateau && flow.chapter9ReflectionComplete
-    const paradoxOpened = flow.chapter3Complete && !flow.chapter4Complete && !flow.chapter4ReflectionComplete
-    const machineOpened = flow.chapter4Complete && !flow.chapter5Complete && !flow.chapter5ReflectionComplete
-    const siliconOpened = flow.chapter5Complete && !flow.chapter6Complete && !flow.chapter6ReflectionComplete
-    const synthesisOpened = flow.chapter6Complete && !flow.chapter7Complete && !flow.chapter7ReflectionComplete
-    const alexandrineOpened = flow.chapter7Complete && !flow.chapter8Complete && !flow.chapter8ReflectionComplete
-    const apotheosisOpened = flow.chapter8Complete && !plateau && !flow.chapter9ReflectionComplete
-    const plateauPending = plateauPendingCh3 || plateauPendingCh4 || plateauPendingCh5 || plateauPendingCh6 || plateauPendingCh7 || plateauPendingCh8 || plateauPendingCh9
+    /* Which chapter waits: opened (sealed predecessor, not begun) or pending (reflection read, rehearsal owed). */
+    const waiting = HUB_STAGES.filter(
+      ({ chapter: n }) => !flow[`chapter${n}Complete`] && (n === 3 || flow[`chapter${(n - 1) as 3 | 4 | 5 | 6 | 7 | 8}Complete`]),
+    ).reverse()
+    const opened = waiting.filter((stage) => 'opened' in stage && !flow[`chapter${stage.chapter}ReflectionComplete`])
+    const pending = waiting.find((stage) => flow[`chapter${stage.chapter}ReflectionComplete`])
     const recoverable = flow.hasRecoverableSession()
     const dailyRaw = pickDailyCalculus(PLAYABLE_CHAPTERS)
     const daily =
       dailyRaw && dailyRaw.chapterIndex <= flow.highestUnlockedChapter ? dailyRaw : null
-    const ch4Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch4')
-    const ch5Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch5')
-    const ch6Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch6')
-    const ch7Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch7')
-    const ch8Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch8')
-    const ch9Index = PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === 'ch9')
+    const hub = plateau
+      ? PLATEAU_COPY
+      : opened[0]
+        ? { heading: HUB_OPENED_HEADING, lede: 'opened' in opened[0] ? opened[0].opened : '' }
+        : pending
+          ? { heading: HUB_PENDING_HEADING, lede: pending.pending }
+          : null
 
-    if (plateau || plateauPending || paradoxOpened || machineOpened || siliconOpened || synthesisOpened || alexandrineOpened || apotheosisOpened || recoverable) {
+    if (hub || recoverable) {
       const resumeBtn = recoverable
         ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-resume-recovered">
             ${escapeHtml(PLATEAU_COPY.resumeCta)}
           </button>`
         : ''
-      const pendingCopy = plateauPendingCh9
-        ? PLATEAU_PENDING_CH9_COPY
-        : plateauPendingCh8
-        ? PLATEAU_PENDING_CH8_COPY
-        : plateauPendingCh7
-        ? PLATEAU_PENDING_CH7_COPY
-        : plateauPendingCh6
-          ? PLATEAU_PENDING_CH6_COPY
-          : plateauPendingCh5
-          ? PLATEAU_PENDING_CH5_COPY
-          : plateauPendingCh4
-            ? PLATEAU_PENDING_CH4_COPY
-            : PLATEAU_PENDING_COPY
-      const hubHeading = plateau
-        ? PLATEAU_COPY.heading
-        : apotheosisOpened
-          ? APOTHEOSIS_OPENED_COPY.heading
-          : alexandrineOpened
-          ? ALEXANDRINE_OPENED_COPY.heading
-          : synthesisOpened
-          ? SYNTHESIS_OPENED_COPY.heading
-          : siliconOpened
-          ? SILICON_OPENED_COPY.heading
-          : machineOpened
-            ? MACHINE_OPENED_COPY.heading
-            : paradoxOpened
-              ? PARADOX_OPENED_COPY.heading
-              : pendingCopy.heading
-      const hubLede = plateau
-        ? PLATEAU_COPY.lede
-        : apotheosisOpened
-          ? APOTHEOSIS_OPENED_COPY.lede
-          : alexandrineOpened
-          ? ALEXANDRINE_OPENED_COPY.lede
-          : synthesisOpened
-          ? SYNTHESIS_OPENED_COPY.lede
-          : siliconOpened
-          ? SILICON_OPENED_COPY.lede
-          : machineOpened
-            ? MACHINE_OPENED_COPY.lede
-            : paradoxOpened
-              ? PARADOX_OPENED_COPY.lede
-              : pendingCopy.lede
-      const paradoxBtn = paradoxOpened && ch4Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-paradox">
-            ${escapeHtml(PARADOX_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const machineBtn = machineOpened && ch5Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-machine">
-            ${escapeHtml(MACHINE_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const siliconBtn = siliconOpened && ch6Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-silicon">
-            ${escapeHtml(SILICON_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const synthesisBtn = synthesisOpened && ch7Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-synthesis">
-            ${escapeHtml(SYNTHESIS_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const alexandrineBtn = alexandrineOpened && ch8Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-alexandrine">
-            ${escapeHtml(ALEXANDRINE_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const apotheosisBtn = apotheosisOpened && ch9Index >= 0
-        ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-apotheosis">
-            ${escapeHtml(APOTHEOSIS_OPENED_COPY.enterCta)}
-          </button>`
-        : ''
-      const plateauBlock = (plateau || plateauPending || paradoxOpened || machineOpened || siliconOpened || synthesisOpened || alexandrineOpened || apotheosisOpened)
-        ? `<div class="plateau-hub" role="region" aria-label="${escapeHtml(hubHeading)}">
-            <p class="plateau-hub__eyebrow">${escapeHtml(hubHeading)}</p>
-            <p class="plateau-hub__lede">${escapeHtml(hubLede)}</p>
+      const enterBtns = opened
+        .map((stage) =>
+          'btn' in stage
+            ? `<button type="button" class="primary chapter-quick-actions__btn" id="btn-plateau-${stage.btn}" data-chapter="ch${stage.chapter}">
+                ${escapeHtml(stage.enterCta)}
+              </button>`
+            : '',
+        )
+        .join('')
+      const plateauBlock = hub
+        ? `<div class="plateau-hub" role="region" aria-label="${escapeHtml(hub.heading)}">
+            <p class="plateau-hub__eyebrow">${escapeHtml(hub.heading)}</p>
+            <p class="plateau-hub__lede">${escapeHtml(hub.lede)}</p>
             <div class="plateau-hub__actions">
-              ${paradoxBtn}
-              ${machineBtn}
-              ${siliconBtn}
-              ${synthesisBtn}
-              ${alexandrineBtn}
-              ${apotheosisBtn}
+              ${enterBtns}
               ${daily
                 ? `<button type="button" class="secondary chapter-quick-actions__btn" id="btn-plateau-daily"
                     aria-label="${escapeHtml(PLATEAU_COPY.dailyCta)}: ${escapeHtml(daily.title)}">
@@ -885,66 +809,11 @@ export function mountApp(app: HTMLDivElement) {
       chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-duel')?.addEventListener('click', () => {
         showDuel()
       })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-paradox')?.addEventListener('click', async () => {
-        if (ch4Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch4Index)
-        openLab()
-      })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-machine')?.addEventListener('click', async () => {
-        if (ch5Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch5Index)
-        openLab()
-      })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-silicon')?.addEventListener('click', async () => {
-        if (ch6Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch6Index)
-        openLab()
-      })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-synthesis')?.addEventListener('click', async () => {
-        if (ch7Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch7Index)
-        openLab()
-      })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-alexandrine')?.addEventListener('click', async () => {
-        if (ch8Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch8Index)
-        openLab()
-      })
-      chapterQuickActions.querySelector<HTMLButtonElement>('#btn-plateau-apotheosis')?.addEventListener('click', async () => {
-        if (ch9Index < 0) return
-        const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-        if (mustConfirm) {
-          const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-          if (!ok) return
-        }
-        flow.jumpToChapter(ch9Index)
-        openLab()
-      })
+      for (const btn of chapterQuickActions.querySelectorAll<HTMLButtonElement>('[data-chapter]')) {
+        btn.addEventListener('click', () => {
+          void enterChapter(PLAYABLE_CHAPTERS.findIndex((chapter) => chapter.id === btn.dataset.chapter))
+        })
+      }
     } else {
       chapterQuickActions.classList.add('hidden')
       chapterQuickActions.innerHTML = ''
@@ -971,18 +840,9 @@ export function mountApp(app: HTMLDivElement) {
             <span class="chapter-btn__arrow" aria-hidden="true">→</span>
           </button>`
       if (!locked) {
-        li.querySelector('button')?.addEventListener('click', async () => {
-          if (i === flow.chapterIndex) {
-            openLab()
-            return
-          }
-          const mustConfirm = flow.hasRecoverableSession() || flow.hasUnsavedPassageProgress()
-          if (mustConfirm) {
-            const ok = await confirmDialogCtl.open(CONFIRM_COPY.replaceRecoveredSession)
-            if (!ok) return
-          }
-          flow.jumpToChapter(i)
-          openLab()
+        li.querySelector('button')?.addEventListener('click', () => {
+          if (i === flow.chapterIndex) openLab()
+          else void enterChapter(i)
         })
       }
       chapterList.appendChild(li)

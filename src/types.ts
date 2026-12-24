@@ -310,6 +310,11 @@ export interface InProgressSnapshot {
   rivalResigned?: true
   /** Rematch-relief streak frozen for this campaign attempt (match only). */
   reliefStreak?: number
+  /** This game's recorded result, so a reload never scores it twice (match/duel).
+      Saves from before v0.5.151 lack it: the result is then inferred. */
+  scored?: 'win' | 'loss' | 'draw'
+  /** Taken back after that result was recorded: a study line (with `scored`). */
+  study?: true
 }
 
 export interface DuelVariant {

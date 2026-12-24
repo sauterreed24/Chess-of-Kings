@@ -49,12 +49,12 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          /* Pure narrative/data modules (type-only imports → no runtime
+          /* Pure narrative/data modules, and the static shell markup (type-only imports → no runtime
              duplication). Peeling them out of the budgeted index chunk
              reclaims gzip headroom; they still load at boot in parallel
              via modulepreload. Keep these modules data-only so nothing
              runtime leaks into this chunk. */
-          if (/\/src\/data\/(chapters|roadmap|rivals|matchAims|duelRoster|rewards|strings)\.ts$/.test(id)) {
+          if (/\/src\/(data\/(chapters|roadmap|rivals|matchAims|duelRoster|rewards|strings)|app\/shellMarkup)\.ts$/.test(id)) {
             return 'game-data'
           }
         },

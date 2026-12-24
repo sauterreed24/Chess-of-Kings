@@ -386,3 +386,69 @@ describe('showRewardBundles html', () => {
     expect(html).not.toContain('Quick Rematch')
   })
 })
+
+describe('try again from the costliest move', () => {
+  const lossFlow = (extra: Record<string, unknown>) =>
+    ({
+      ...createRewardFlowWithoutHistory(),
+      getLatestMatchHistoryEntry: () => ({ id: 'm1', mode: 'match', outcome: 'loss', timestamp: 1, moves: 24, styleGrade: 'C', turningPointSan: 'Qh5' }),
+      getLastRivalRemark: () => null,
+      getCostliestMomentLine: () => '12. Nf6 cost about 3.1 pawns — the archive preferred Bd3.',
+      getCostliestMomentPly: () => 22,
+      costliestLessonPending: () => true,
+      costliestMoveNumber: () => 12,
+      ...extra,
+    }) as unknown as GameFlow
+  const recap = { sanLog: ['e4'], evalTrace: [], sanQuality: [], playerColor: 'w', matchOutcome: 'loss', status: 'Checkmate', canRetry: true } as unknown as ChessUiPayload
+
+  function openSheet(flow: GameFlow) {
+    const root = document.createElement('div')
+    const callbacks = {
+      openRewardOverlay: (html: string, setup?: (r: HTMLDivElement) => void) => {
+        root.innerHTML = html
+        setup?.(root)
+      },
+      closeRewardOverlay: vi.fn(),
+      openLab: vi.fn(),
+      updateAdvance: vi.fn(),
+      maybeShowPendingChapterPrompt: vi.fn(),
+      clearLatestRecap: vi.fn(),
+    }
+    showRewardBundles([], flow, recap, { playEventSfx: vi.fn() } as unknown as SfxController, { say: vi.fn() } as unknown as Announcer, callbacks)
+    return { root, callbacks, button: () => root.querySelector<HTMLButtonElement>('#btn-reward-moment')! }
+  }
+
+  it('appears with the verified lesson, names the move, and ignores the opening double tap', () => {
+    vi.useFakeTimers()
+    try {
+      const returnToCostliestMoment = vi.fn(() => true)
+      const { root, callbacks, button } = openSheet(lossFlow({ returnToCostliestMoment }))
+      expect(button().hidden).toBe(true)
+      vi.advanceTimersByTime(60)
+      expect(root.querySelector<HTMLElement>('.recap-study')!.hidden).toBe(false)
+      expect(button().hidden).toBe(false)
+      expect(button().textContent).toBe('Try again from move 12')
+      button().click()
+      expect(returnToCostliestMoment).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(400)
+      button().click()
+      expect(returnToCostliestMoment).toHaveBeenCalledOnce()
+      expect(callbacks.closeRewardOverlay).toHaveBeenCalledOnce()
+      expect(callbacks.updateAdvance).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays hidden when the board cannot go back (a win, or a dead draw)', () => {
+    vi.useFakeTimers()
+    try {
+      const { root, button } = openSheet(lossFlow({ costliestMoveNumber: () => null }))
+      vi.advanceTimersByTime(60)
+      expect(root.querySelector<HTMLElement>('.recap-study')!.hidden).toBe(false)
+      expect(button().hidden).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

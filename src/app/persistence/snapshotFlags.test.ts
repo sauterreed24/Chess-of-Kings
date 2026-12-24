@@ -36,4 +36,15 @@ describe('in-progress snapshot flags', () => {
     expect(buildInProgressSnapshot(ctx(10, { reliefStreak: 2 }))?.reliefStreak).toBe(2)
     expect(buildInProgressSnapshot(ctx(10, { mode: 'puzzle', reliefStreak: 2 }))?.reliefStreak).toBeUndefined()
   })
+
+  it('says how a match or duel was scored, and nothing for other boards', () => {
+    expect(buildInProgressSnapshot(ctx(10, { scored: 'loss', study: true }))).toMatchObject({ scored: 'loss', study: true })
+    const finished = buildInProgressSnapshot(ctx(10, { scored: 'draw', study: false }))!
+    expect(finished.scored).toBe('draw')
+    expect('study' in finished).toBe(false)
+    const unscored = buildInProgressSnapshot(ctx(10, { scored: null, study: false }))!
+    expect('scored' in unscored || 'study' in unscored).toBe(false)
+    const puzzle = buildInProgressSnapshot(ctx(10, { mode: 'puzzle', scored: 'loss', study: true }))!
+    expect('scored' in puzzle || 'study' in puzzle).toBe(false)
+  })
 })
