@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildFlyKeyframes,
   capturedSquareFor,
+  carryKeyframes,
+  carryMs,
   castlingRookMove,
-  easeInOut,
-  flightLift,
-  rectCenter,
+  easeCarry,
   type AnimatableMove,
 } from './boardAnimation'
 
@@ -71,101 +70,47 @@ describe('castlingRookMove', () => {
   })
 })
 
-describe('easeInOut', () => {
-  it('pins the endpoints and the midpoint', () => {
-    expect(easeInOut(0)).toBe(0)
-    expect(easeInOut(1)).toBe(1)
-    expect(easeInOut(0.5)).toBeCloseTo(0.5, 6)
-  })
+/** x and y (in squares) and size of a keyframe. */
+function read(frame: Keyframe): { x: number; y: number; size: number } {
+  const m = /^translate\(([-\d.]+)%, ([-\d.]+)%\) scale\(([\d.]+)\)$/.exec(frame.transform as string)!
+  return { x: Number(m[1]) / 100, y: Number(m[2]) / 100, size: Number(m[3]) }
+}
 
-  it('clamps out-of-range input', () => {
-    expect(easeInOut(-1)).toBe(0)
-    expect(easeInOut(2)).toBe(1)
-  })
-
-  it('is monotonically increasing', () => {
-    let prev = -Infinity
-    for (let i = 0; i <= 20; i++) {
-      const v = easeInOut(i / 20)
-      expect(v).toBeGreaterThanOrEqual(prev)
-      prev = v
-    }
-  })
-})
-
-describe('flightLift', () => {
-  it('clamps tiny moves to a minimum hop', () => {
-    expect(flightLift({ x: 0, y: 0 }, { x: 1, y: 0 }, 80)).toBe(8)
-  })
-
-  it('grows with distance', () => {
-    const near = flightLift({ x: 0, y: 0 }, { x: 200, y: 0 }, 80)
-    const far = flightLift({ x: 0, y: 0 }, { x: 360, y: 0 }, 80)
-    expect(far).toBeGreaterThan(near)
-    expect(near).toBeCloseTo(200 * 0.22, 6)
-  })
-
-  it('clamps to the cell-size ceiling for long slides', () => {
-    const lift = flightLift({ x: 0, y: 0 }, { x: 1000, y: 0 }, 80)
-    expect(lift).toBe(80 * 0.9)
-  })
-})
-
-describe('buildFlyKeyframes', () => {
-  const from = { x: 100, y: 500 }
-  const to = { x: 420, y: 500 }
-
-  it('produces steps + 1 keyframes with offsets ascending from 0 to 1', () => {
-    const frames = buildFlyKeyframes(from, to, 80, 6)
-    expect(frames).toHaveLength(7)
+describe('carryKeyframes', () => {
+  it('starts where the piece stood and ends exactly on its own square', () => {
+    const frames = carryKeyframes(-3, 2)
+    expect(read(frames[0]!)).toEqual({ x: -3, y: 2, size: 1 })
+    expect(read(frames.at(-1)!)).toEqual({ x: 0, y: 0, size: 1 })
     expect(frames[0]!.offset).toBe(0)
-    expect(frames[frames.length - 1]!.offset).toBe(1)
-    let prev = -1
-    for (const f of frames) {
-      expect(f.offset as number).toBeGreaterThan(prev)
-      prev = f.offset as number
-    }
+    expect(frames.at(-1)!.offset).toBe(1)
   })
 
-  it('starts at the origin and ends at the target, both at scale 1', () => {
-    const frames = buildFlyKeyframes(from, to, 80, 6)
-    expect(frames[0]!.transform).toContain('translate(100.00px, 500.00px)')
-    expect(frames[0]!.transform).toContain('scale(1.0000)')
-    const last = frames[frames.length - 1]!
-    expect(last.transform).toContain('translate(420.00px, 500.00px)')
-    expect(last.transform).toContain('scale(1.0000)')
+  it('never turns back on the way, and is lifted while it travels', () => {
+    const frames = carryKeyframes(5, 0).map(read)
+    for (let i = 1; i < frames.length; i++) expect(frames[i]!.x).toBeLessThanOrEqual(frames[i - 1]!.x)
+    const mid = frames[Math.floor(frames.length / 2)]!
+    expect(mid.y).toBeLessThan(0)
+    expect(mid.size).toBeGreaterThan(1)
   })
 
-  it('arcs above a horizontal path (midpoint lifted) and peaks scale > 1', () => {
-    const frames = buildFlyKeyframes(from, to, 80, 6)
-    const mid = frames[3]!.transform as string
-    const yMatch = mid.match(/translate\([-\d.]+px, ([-\d.]+)px\)/)
-    const sMatch = mid.match(/scale\(([\d.]+)\)/)
-    expect(yMatch).toBeTruthy()
-    expect(sMatch).toBeTruthy()
-    // Screen-y decreases upward, so a lifted apex is < the shared endpoint y.
-    expect(Number(yMatch![1])).toBeLessThan(500)
-    expect(Number(sMatch![1])).toBeGreaterThan(1)
+  it('leaves at once: more than half the way is done in the first third', () => {
+    expect(easeCarry(1 / 3)).toBeGreaterThan(0.5)
+    expect([easeCarry(-1), easeCarry(0), easeCarry(1), easeCarry(2)]).toEqual([0, 0, 1, 1])
   })
 
-  it('interpolates x monotonically along the travel direction', () => {
-    const frames = buildFlyKeyframes(from, to, 80, 6)
-    let prevX = -Infinity
-    for (const f of frames) {
-      const x = Number((f.transform as string).match(/translate\(([-\d.]+)px,/)![1])
-      expect(x).toBeGreaterThanOrEqual(prevX)
-      prevX = x
-    }
+  it('starts at the size of a piece already in hand', () => {
+    expect(read(carryKeyframes(0.2, 0.1, 1.5)[0]!).size).toBe(1.5)
   })
 
   it('stays robust with degenerate step counts', () => {
-    expect(buildFlyKeyframes(from, to, 80, 0)).toHaveLength(3)
-    expect(buildFlyKeyframes(from, to, 80, 1)).toHaveLength(3)
+    expect(carryKeyframes(1, 1, 1, 0)).toHaveLength(3)
   })
 })
 
-describe('rectCenter', () => {
-  it('returns the geometric center of a rect', () => {
-    expect(rectCenter({ left: 10, top: 20, width: 40, height: 60 })).toEqual({ x: 30, y: 50 })
+describe('carryMs', () => {
+  it('grows with distance, stays snappy, and is shorter on slow devices', () => {
+    expect(carryMs(0, 1)).toBeLessThan(carryMs(0, 4))
+    expect(carryMs(7, 7)).toBeLessThanOrEqual(300)
+    expect(carryMs(7, 7, true)).toBeLessThanOrEqual(160)
   })
 })

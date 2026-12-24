@@ -56,22 +56,20 @@ describe('chronicleReplay', () => {
 
   it('renderEchoBoardFen renders 64 cells', () => {
     const html = renderEchoBoardFen(new Chess().fen(), 'classic-royal')
-    const cells = html.match(/class="echo-sq echo-sq--/g)
+    const cells = html.match(/class="echo-sq sq-/g)
     expect(cells?.length).toBe(64)
-    expect(html.match(/class="sq-facet"/g)?.length).toBe(64)
     expect(html.match(/sq-label--rank/g)?.length).toBe(8)
     expect(html.match(/sq-label--file/g)?.length).toBe(8)
     expect(html).toContain('font-size:0.7rem')
-    expect(html).toContain('piece-carve')
     expect(html).toContain('class="piece piece--w"')
-    expect(html).toContain('stroke-width="2.4"')
-    expect(renderEchoBoardFen(new Chess().fen(), 'alexandrine-ornate')).toContain('--piece-stroke:#6b4e14')
+    expect(html.match(/class="svg-piece /g)?.length).toBe(32)
+    expect(renderEchoBoardFen(new Chess().fen(), 'alexandrine-ornate')).toContain('url(#pc-aw-b)')
     /* Standard chess parity: a8 (index 0) is light, h8 (7) dark, a1 (56) dark, h1 (63) light. */
-    const classes = [...html.matchAll(/class="echo-sq (echo-sq--(?:light|dark))"/g)].map((m) => m[1])
-    expect(classes[0]).toBe('echo-sq--light')
-    expect(classes[7]).toBe('echo-sq--dark')
-    expect(classes[56]).toBe('echo-sq--dark')
-    expect(classes[63]).toBe('echo-sq--light')
+    const classes = [...html.matchAll(/class="echo-sq (sq-(?:light|dark))"/g)].map((m) => m[1])
+    expect(classes[0]).toBe('sq-light')
+    expect(classes[7]).toBe('sq-dark')
+    expect(classes[56]).toBe('sq-dark')
+    expect(classes[63]).toBe('sq-light')
   })
 
   it('renderEchoBoardFen recovers from invalid FEN', () => {
@@ -80,7 +78,7 @@ describe('chronicleReplay', () => {
     console.warn = spy as typeof console.warn
     try {
       const html = renderEchoBoardFen('not-a-fen-at-all', 'classic-royal')
-      const cells = html.match(/class="echo-sq echo-sq--/g)
+      const cells = html.match(/class="echo-sq sq-/g)
       expect(cells?.length).toBe(64)
     } finally {
       console.warn = warn

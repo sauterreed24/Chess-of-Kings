@@ -281,14 +281,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
       return `${aiTraitBars(profile)}
         <p class="opponent-note duel-odds">The ledger gives you <strong>${escapeHtml(odds)}</strong> against this doctrine.</p>`
     }
-    const SKIN_PREVIEW_TONES: Record<PieceSkinId, { w: [string, string]; b: [string, string] }> = {
-      'classic-royal': { w: ['#fff6d8', '#3d2c12'], b: ['#071526', '#f0d28a'] },
-      'high-contrast': { w: ['#ffffff', '#000000'], b: ['#000000', '#ffffff'] },
-      'alexandrine-ornate': { w: ['#fdf5e2', '#6b4e14'], b: ['#12213a', '#dcae43'] },
-      'obsidian-neon': { w: ['#09101a', '#00ffcc'], b: ['#09101a', '#ff007f'] },
-    }
     const renderSkinPreviewHtml = (skin: PieceSkinId) => {
-      const tones = SKIN_PREVIEW_TONES[skin] ?? SKIN_PREVIEW_TONES['classic-royal']
       const sample: Array<{ c: 'w' | 'b'; p: 'k' | 'q' | 'n' }> = [
         { c: 'w', p: 'k' },
         { c: 'w', p: 'q' },
@@ -299,9 +292,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
       ]
       const pieces = sample
         .map(({ c, p }, i) => {
-          const [fill, stroke] = tones[c]
-          const bg = i % 2 === 0 ? '#cbb894' : '#5b4834'
-          return `<span class="piece piece--${c}" aria-hidden="true" style="display:inline-flex;width:2rem;height:2rem;border-radius:4px;background:${bg};--piece-fill:${fill};--piece-stroke:${stroke}">${glyphForSkin(skin, c, p)}</span>`
+          return `<span class="piece piece--${c} ${i % 2 === 0 ? 'sq-light' : 'sq-dark'}" aria-hidden="true" style="display:inline-flex;width:2.6rem;height:2.6rem;border-radius:4px">${glyphForSkin(skin, c, p)}</span>`
         })
         .join('')
       return `${pieces}<span class="opponent-note" style="margin:0;font-size:0.78rem">${escapeHtml(PIECE_SKIN_LABEL[skin])} active</span>`

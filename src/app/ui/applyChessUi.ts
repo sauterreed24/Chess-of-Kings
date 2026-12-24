@@ -8,6 +8,7 @@ import {
   capturedRow,
   formatMoveLedger,
   getCaptured,
+  materialLead,
 } from '../mainUiFormatters'
 import type { MountRuntime } from '../mountContext'
 
@@ -332,8 +333,9 @@ export function applyChessUi(
     if (capturedKey !== play.lastCapturedFen) {
       play.lastCapturedFen = capturedKey
       const { byWhite, byBlack } = getCaptured(p.chess)
-      dom.capturedTop.innerHTML = capturedRow(byWhite, 'b', skin)
-      dom.capturedBot.innerHTML = capturedRow(byBlack, 'w', skin)
+      const lead = materialLead(p.chess)
+      dom.capturedTop.innerHTML = capturedRow(byWhite, 'b', skin, lead)
+      dom.capturedBot.innerHTML = capturedRow(byBlack, 'w', skin, -lead)
     }
   }
 

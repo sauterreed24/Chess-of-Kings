@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Chess } from 'chess.js'
+import { PIECE_VALUES } from '../chess/evaluate'
 import { findHangingPiece, hangingBeforeMove, hangingCoachTip } from './hangingInsight'
 
 describe('findHangingPiece', () => {
@@ -93,4 +94,40 @@ describe('hangingBeforeMove', () => {
   it('is null when the mover is in check (no pass exists)', () => {
     expect(hangingBeforeMove('4k3/8/3p4/4N3/8/8/8/r3K3 w - - 0 1')).toBeNull()
   })
+})
+
+describe('the quick search and the full one', () => {
+  /** The plain definition: every legal capture, every legal reply. */
+  function fullSearch(chess: Chess, player: 'w' | 'b') {
+    if (chess.isGameOver() || chess.inCheck() || chess.turn() === player) return null
+    const probe = new Chess(chess.fen())
+    let worst: { square: string; pieceType: string; oppGain: number } | null = null
+    for (const m of chess.moves({ verbose: true })) {
+      if (!m.captured || PIECE_VALUES[m.captured] < 160 || (m.promotion && m.promotion !== 'q')) continue
+      probe.move(m)
+      const defended = probe.moves({ verbose: true }).some((r) => r.to === m.to)
+      probe.undo()
+      const oppGain = PIECE_VALUES[m.captured] - (defended ? PIECE_VALUES[m.piece] : 0)
+      if (oppGain > (worst?.oppGain ?? 0)) worst = { square: m.to, pieceType: m.captured, oppGain }
+    }
+    return worst && worst.oppGain >= 160 ? worst : null
+  }
+
+  it('agree on every position of forty random games', () => {
+    let seed = 20261224
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+    let threats = 0
+    for (let game = 0; game < 40; game++) {
+      const chess = new Chess()
+      for (let ply = 0; ply < 70 && !chess.isGameOver(); ply++) {
+        const moves = chess.moves()
+        chess.move(moves[Math.floor(random() * moves.length)]!)
+        const player = chess.turn() === 'w' ? 'b' : 'w'
+        const quick = findHangingPiece(chess, player)
+        expect(quick, chess.fen()).toEqual(fullSearch(chess, player))
+        if (quick) threats++
+      }
+    }
+    expect(threats).toBeGreaterThan(200)
+  }, 30_000)
 })

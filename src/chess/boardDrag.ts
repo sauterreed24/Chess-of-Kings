@@ -11,8 +11,12 @@ export interface BoardDragHost {
   canLift(sq: Square): boolean
   /** Pick it up: select it and show its targets. */
   lift(sq: Square): void
-  /** Set it down on `sq` (null: off the board). True when that was a legal target. */
-  drop(sq: Square | null): boolean
+  /**
+   * Set it down on `sq` (null: off the board). True when that was a legal
+   * target. `at` is where the carried piece was, in squares from the square it
+   * came from, and its size, so the board can glide it the rest of the way.
+   */
+  drop(sq: Square | null, at: { dx: number; dy: number; scale: number }): boolean
 }
 
 const START_PX = 7
@@ -27,21 +31,24 @@ export function attachBoardDrag(root: HTMLElement, host: BoardDragHost): void {
   let carried: HTMLElement | null = null
   let source: HTMLElement | null = null
   let over: HTMLElement | null = null
+  /** Centre and size of the square it came from, and the carried size. */
+  let home = { x: 0, y: 0, cell: 1, size: 1 }
 
   const cellAt = (x: number, y: number): HTMLElement | null => {
     const cell = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('.sq') ?? null
     return cell && root.contains(cell) ? cell : null
   }
+  const liftFor = (e: PointerEvent): number => (e.pointerType === 'touch' ? home.size * TOUCH_LIFT * 0.5 : 0)
   const mark = (cell: HTMLElement | null) => {
     if (cell === over) return
-    if (over) over.style.filter = ''
+    over?.classList.remove('sq-over')
     over = cell
-    if (over) over.style.filter = 'brightness(1.3)'
+    over?.classList.add('sq-over')
   }
   const end = () => {
     mark(null)
     carried?.remove()
-    source?.classList.remove('piece--fly-pending')
+    source?.classList.remove('piece--away')
     carried = source = from = null
     pointer = -1
   }
@@ -68,17 +75,17 @@ export function attachBoardDrag(root: HTMLElement, host: BoardDragHost): void {
       const piece = cell?.querySelector<HTMLElement>('.piece') ?? null
       if (!cell || !piece) return end()
       host.lift(from)
-      const size = cell.getBoundingClientRect().width * (e.pointerType === 'touch' ? 1.5 : 1.1)
+      const rect = cell.getBoundingClientRect()
+      const size = rect.width * (e.pointerType === 'touch' ? 1.5 : 1.1)
+      home = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, cell: rect.width || 1, size }
       carried = piece.cloneNode(true) as HTMLElement
       carried.classList.add('piece-fly')
       carried.style.width = carried.style.height = `${size}px`
-      carried.dataset.skin = root.dataset.skin ?? ''
       document.body.appendChild(carried)
       source = piece
-      source.classList.add('piece--fly-pending')
+      source.classList.add('piece--away')
     }
-    const lift = e.pointerType === 'touch' ? carried.offsetHeight * TOUCH_LIFT * 0.5 : 0
-    carried.style.transform = `translate(${e.clientX}px, ${e.clientY - lift}px) translate(-50%, -50%)`
+    carried.style.transform = `translate(${e.clientX}px, ${e.clientY - liftFor(e)}px) translate(-50%, -50%)`
     mark(cellAt(e.clientX, e.clientY))
   })
 
@@ -86,8 +93,13 @@ export function attachBoardDrag(root: HTMLElement, host: BoardDragHost): void {
     if (e.pointerId !== pointer) return
     if (!carried) return end()
     const target = cellAt(e.clientX, e.clientY)
+    const at = {
+      dx: (e.clientX - home.x) / home.cell,
+      dy: (e.clientY - liftFor(e) - home.y) / home.cell,
+      scale: home.size / home.cell,
+    }
     end()
-    host.drop((target?.dataset.square as Square | undefined) ?? null)
+    host.drop((target?.dataset.square as Square | undefined) ?? null, at)
     /* The click that ends this drag is not a tap on the square under it. */
     const swallow = (click: Event) => {
       click.stopPropagation()

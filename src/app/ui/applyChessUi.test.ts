@@ -1002,11 +1002,11 @@ describe('applyChessUi', () => {
     }
     const cbs = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
-    expect(dom.capturedBot.innerHTML).not.toContain('--piece-stroke:#6b4e14')
+    expect(dom.capturedBot.innerHTML).not.toContain('url(#pc-aw-b)')
 
     skin = 'alexandrine-ornate'
     applyChessUi({ ...payload(chess), calibration: undefined }, rt, cbs)
-    expect(dom.capturedBot.innerHTML).toContain('--piece-stroke:#6b4e14')
+    expect(dom.capturedBot.innerHTML).toContain('url(#pc-aw-b)')
   })
 })
 

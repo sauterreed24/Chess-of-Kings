@@ -35,7 +35,7 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     const app = boot()
     const honor = app.querySelector('#title-honor')!
     expect(honor.querySelectorAll('.title-honor__piece')).toHaveLength(10)
-    expect(honor.querySelector('.piece-carve')).toBeTruthy()
+    expect(honor.querySelector('.piece-body')).toBeTruthy()
   })
 
   it('inerts shell chrome while lab is open except the lab overlay', { timeout: 10000 }, () => {

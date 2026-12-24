@@ -1204,15 +1204,17 @@ export function mountApp(app: HTMLDivElement) {
     window.requestAnimationFrame(() => {
       const brass = boardStage.querySelector<HTMLElement>('.board-brass') ?? boardStage
       /* Compact: size the marble first, then reveal the marble itself (not the
-         stage, whose captured rows outgrew landscape bands). Desktop brings the
-         ledger's end to the fold (the Hint row sits just below it). The rival
+         stage, whose captured rows outgrew landscape bands). On desktop the
+         ledger stands beside the board; narrower ones stack it below, and there
+         its end is brought to the fold (the Hint row sits just below it). The rival
          dossier stays under the lab bar while the board still fits: always on
          phones, and on desktop in a relief game, so a rematch-relief handicap
          is seen (elsewhere the ledger-end reveal is kept as it was). */
       const relief = aiPersonaEl.classList.contains('ai-persona--relief')
       if (!window.matchMedia?.(COMPACT_MEDIA_QUERY).matches) {
         playScreen.scrollTop = 0
-        revealBoardIn(playScreen, brass, relief ? aiPersonaEl : null, moveLedger)
+        const stacked = moveLedger.getBoundingClientRect().left < brass.getBoundingClientRect().right
+        revealBoardIn(playScreen, brass, relief ? aiPersonaEl : null, stacked ? moveLedger : undefined)
         window.requestAnimationFrame(() => mobileBoardFit.apply())
         return
       }

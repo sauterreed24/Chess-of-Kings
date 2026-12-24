@@ -92,14 +92,11 @@ describe('BoardView keyboard navigation', () => {
     expect(e2.getAttribute('aria-pressed')).toBe('true')
     expect(e2.getAttribute('aria-label')).toContain('selected')
     expect(e4.getAttribute('aria-label')).toContain('legal move target')
-    const e4Aim = e4.querySelector(':scope > .sq-aim') as HTMLElement | null
-    expect(e4Aim).toBeTruthy()
-    expect(e4Aim?.hidden).toBe(false)
-    expect(e4Aim?.style.width).toBe('58%')
-    expect(e4Aim?.style.minWidth).toBe('20px')
-    expect(e2.querySelector(':scope > .sq-aim')?.hidden ?? true).toBe(true)
+    expect(e4.classList.contains('sq-legal-dot')).toBe(true)
+    expect(e2.classList.contains('sq-legal-dot')).toBe(false)
     view.clearSelection()
-    expect(e4Aim?.hidden).toBe(true)
+    expect(e4.classList.contains('sq-legal-dot')).toBe(false)
+    expect(e4.getAttribute('aria-label')).toBe('Square e4, empty')
     root.remove()
   })
 
@@ -152,7 +149,7 @@ describe('BoardView keyboard navigation', () => {
     expect(e2.getAttribute('aria-label')).toContain('last move origin')
     expect(e4.classList.contains('sq-last')).toBe(true)
     expect(e4.classList.contains('sq-last-to')).toBe(true)
-    expect(e4.style.zIndex).toBe('2')
+    expect(e4.style.zIndex).toBe('5')
     expect(e2.style.zIndex).toBe('')
     expect(e4.getAttribute('aria-label')).toContain('last move destination')
 
@@ -235,7 +232,6 @@ describe('BoardView keyboard navigation', () => {
     const g1 = root.querySelector<HTMLButtonElement>('[data-square="g1"]')!
     expect(g1.classList.contains('sq-legal-castle')).toBe(true)
     expect(g1.classList.contains('sq-legal-dot')).toBe(false)
-    expect(g1.querySelector(':scope > .sq-aim')?.hidden ?? true).toBe(true)
     expect(g1.getAttribute('aria-label')).toContain('legal castle destination')
     expect(states[states.length - 1]?.castleSquares).toEqual(['g1'])
     root.remove()
@@ -270,8 +266,8 @@ describe('BoardView keyboard navigation', () => {
   })
 })
 
-describe('BoardView square facets', () => {
-  it('carves a lamp facet on every square and keeps it after a redraw', () => {
+describe('BoardView squares', () => {
+  it('labels the edge squares, cuts each square from its own part of the stone, and rewrites only what a move changed', () => {
     const root = document.createElement('div')
     document.body.appendChild(root)
     const view = new BoardView({
@@ -281,7 +277,8 @@ describe('BoardView square facets', () => {
     })
     const chess = new Chess()
     view.draw(chess, null, { mode: 'free' })
-    expect(root.querySelectorAll('.sq-facet')).toHaveLength(64)
+    const cut = [...root.querySelectorAll<HTMLElement>('.sq')].map((sq) => sq.style.backgroundPosition)
+    expect(new Set(cut).size).toBeGreaterThan(56)
     const a1File = root.querySelector('[data-square="a1"] .sq-label--file') as HTMLElement | null
     const a1Rank = root.querySelector('[data-square="a1"] .sq-label--rank') as HTMLElement | null
     expect(a1File?.textContent).toBe('a')
@@ -292,17 +289,11 @@ describe('BoardView square facets', () => {
     expect(squareEdgeLabelHtml(0, 1)).toContain('sq-label--file')
     expect(squareEdgeLabelHtml(0, 1)).toContain('>a<')
     expect(squareEdgeLabelHtml(7, 8)).toBe('')
-    const lightLamp = root.querySelector('.sq-light .sq-facet-lamp')?.getAttribute('fill')
-    const darkLamp = root.querySelector('.sq-dark .sq-facet-lamp')?.getAttribute('fill')
-    expect(lightLamp).toBeTruthy()
-    expect(darkLamp).toBeTruthy()
-    expect(lightLamp).not.toBe(darkLamp)
+    const untouched = root.querySelector('[data-square="d2"] .piece')
     const last = chess.move({ from: 'e2', to: 'e4' })!
     view.draw(chess, last, { mode: 'free' })
-    expect(root.querySelectorAll('.sq-facet')).toHaveLength(64)
-    expect(root.querySelector('[data-square="e4"] .sq-facet')).toBeTruthy()
+    expect(root.querySelector('[data-square="d2"] .piece')).toBe(untouched)
     expect(root.querySelector('[data-square="e4"] .piece')).toBeTruthy()
-    expect(root.querySelector('[data-square="e2"] .sq-facet')).toBeTruthy()
     expect(root.querySelector('[data-square="e2"] .piece')).toBeNull()
     root.remove()
   })
@@ -448,7 +439,7 @@ describe('BoardView skin, en passant, and deselect regressions', () => {
     view.draw(chess, null, { mode: 'solo', soloColor: 'w' })
     const afterHtml = root.querySelector('[data-square="e2"] .piece')?.outerHTML ?? ''
     expect(afterHtml).not.toBe(beforeHtml)
-    expect(afterHtml).toContain('--piece-stroke:#6b4e14')
+    expect(afterHtml).toContain('url(#pc-aw-b)')
     root.remove()
   })
 

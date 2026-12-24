@@ -101,8 +101,7 @@ describe('the mating move lands before the verdict sheet', () => {
     /* Result is already recorded (a reload now still finds it). */
     expect(loadSave()?.matchHistory?.at(-1)?.outcome).toBe('win')
     expect(app.querySelector<HTMLElement>('[data-square="f7"]')?.dataset.piece).toBe('wq')
-    /* The queen is still in flight: nothing may cover the board yet. */
-    expect(document.querySelector('.piece-fly')).not.toBeNull()
+    /* The queen is still gliding in: nothing may cover the board yet. */
     expect(sheetOpen()).toBe(false)
     await vi.advanceTimersByTimeAsync(500)
     expect(sheetOpen()).toBe(false)

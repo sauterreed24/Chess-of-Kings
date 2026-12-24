@@ -1,4 +1,4 @@
-import { Chess, type Color, type PieceSymbol } from 'chess.js'
+import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { PIECE_VALUES } from '../chess/evaluate'
 
 export interface HangingThreat {
@@ -33,13 +33,28 @@ const MIN_GAIN = 160
  * mistaken for safe defense. Returns null while the opponent is in check or
  * when nothing meaningful hangs.
  */
+/** Board order (a8 … h1), the order chess.js lists moves in. */
+const boardOrder = (a: Square, b: Square): number =>
+  Number(b[1]) - Number(a[1]) || a.charCodeAt(0) - b.charCodeAt(0)
+
 export function findHangingPiece(chess: Chess, playerColor: Color): HangingThreat | null {
   if (chess.isGameOver() || chess.inCheck()) return null
   const opp: Color = playerColor === 'w' ? 'b' : 'w'
   if (chess.turn() !== opp) return null
 
-  const captures = chess
-    .moves({ verbose: true })
+  /* Runs on every move, so ask only the pieces that bear on something worth
+     taking: listing every legal move in full costs a phone ~20 ms. */
+  const hunters = new Set<Square>()
+  for (const row of chess.board()) {
+    for (const p of row) {
+      if (p && p.color === playerColor && PIECE_VALUES[p.type] >= MIN_GAIN) {
+        for (const from of chess.attackers(p.square, opp)) hunters.add(from)
+      }
+    }
+  }
+  const captures = [...hunters]
+    .sort(boardOrder)
+    .flatMap((square) => chess.moves({ verbose: true, square }))
     .filter((m) => m.captured && PIECE_VALUES[m.captured] >= MIN_GAIN && (!m.promotion || m.promotion === 'q'))
   if (!captures.length) return null
 
@@ -47,8 +62,12 @@ export function findHangingPiece(chess: Chess, playerColor: Color): HangingThrea
   let worst: HangingThreat | null = null
   for (const m of captures) {
     const capturedVal = PIECE_VALUES[m.captured!]
+    /* Even undefended it would not beat what is already found. */
+    if (capturedVal <= (worst?.oppGain ?? 0)) continue
     probe.move(m)
-    const defended = probe.moves({ verbose: true }).some((r) => r.to === m.to)
+    const defended = probe
+      .attackers(m.to, playerColor)
+      .some((square) => probe.moves({ verbose: true, square }).some((r) => r.to === m.to))
     probe.undo()
     const oppGain = defended ? capturedVal - PIECE_VALUES[m.piece] : capturedVal
     if (oppGain > (worst?.oppGain ?? 0)) {

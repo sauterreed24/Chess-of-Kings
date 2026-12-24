@@ -2,200 +2,15 @@ import type { Color, PieceSymbol } from 'chess.js'
 import type { PieceSkinId } from '../types'
 
 /**
- * Civic Staunton horse — pointed ear, muzzle, and a 45×45 footprint that
- * still seats the carved plinth. Wikipedia's scribble read as a blob at
- * phone size; this silhouette has to read even in high-contrast (no overlays).
+ * The Staunton set, drawn as turned parts.
+ *
+ * Each piece is a stack of lathe sections (foot, stem, collar, head) sharing
+ * one side-lit gradient, so it reads as a solid object. All colour lives here:
+ * a glyph is a constant string, the same on the board, in flight, in the
+ * captured rows and in previews. The gradients sit once in the page
+ * ({@link pieceDefs}), and nothing uses an SVG filter, so a board of thirty-two
+ * is cheap to paint on a phone.
  */
-const KNIGHT_BODY =
-  'M22.4 9.2 24.8 5.6C26.6 5.2 28 7.8 26.6 10.6 31.8 13.4 36.4 21 37.6 32 38.2 35.6 37.8 37.6 37.6 39.2H15C14.8 35.2 16.4 32 19.2 29.8 16.2 28 12.4 26.6 9.4 25 7 23.8 5.6 21.6 6 19.4 6.4 17.2 9.2 16.2 12 16.8 13.2 14.4 16.6 11.4 19.8 9.6 20.8 9 21.6 8.8 22.4 9.2z'
-
-function knightGlyph(crestHighlight: boolean): string {
-  const crest = crestHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M25.2 8.4c4.8 2.2 9.4 9.6 11.2 19.4-3.6-5.8-7.6-13.2-11.2-19.4z"/>'
-    : ''
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="knight-silhouette" fill="var(--piece-fill)" d="${KNIGHT_BODY}"/>` +
-    crest +
-    `<circle class="knight-nostril" fill="var(--piece-stroke)" stroke="none" cx="7.8" cy="19.8" r="0.85"/>` +
-    `<ellipse class="knight-iris" fill="var(--piece-stroke)" stroke="none" cx="13.2" cy="17.4" rx="1.15" ry="0.95"/>` +
-    `</g></svg>`
-  )
-}
-
-/**
- * Civic Staunton mitre — pointed hat, plus-cut, and a 45×45 footprint that
- * still seats the carved plinth. Wikipedia's teardrop-plus-ball read as a
- * blob at phone size; this silhouette has to read even in high-contrast
- * (no overlays).
- */
-const BISHOP_BODY =
-  'M12 40C11.2 37.6 11.6 36 13.6 35.4C16.8 34.2 16.8 32.8 17.2 31.2L17.6 22.8C13.2 21 12.2 17.6 13.4 14.4C15.2 9.2 19.2 5.4 22.5 4.8C25.8 5.4 29.8 9.2 31.6 14.4C32.8 17.6 31.8 21 27.4 22.8L27.8 31.2C28.2 32.8 28.2 34.2 31.4 35.4C33.4 36 33.8 37.6 33 40z'
-
-function bishopGlyph(facetHighlight: boolean): string {
-  const facet = facetHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M22.5 5.2c-2.6 1.4-6 5.2-8 10.8 3-4.6 6-9 8-10.8z"/>'
-    : ''
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="bishop-silhouette" fill="var(--piece-fill)" d="${BISHOP_BODY}"/>` +
-    facet +
-    `<rect class="bishop-cleft-stem" fill="var(--piece-stroke)" stroke="none" x="21.3" y="6.8" width="2.4" height="12.8" rx="0.5"/>` +
-    `<rect class="bishop-cleft-bar" fill="var(--piece-stroke)" stroke="none" x="19.2" y="15.4" width="6.6" height="3.4" rx="0.5"/>` +
-    `</g></svg>`
-  )
-}
-
-/**
- * Civic Staunton coronet — five readable orbs on a circlet, plus a 45×45
- * footprint that still seats the carved plinth. Wikipedia's spike scribble
- * vanished at phone size; this silhouette has to read even in high-contrast
- * (no overlays).
- */
-const QUEEN_BODY =
-  'M10.4 40C9.6 37.6 10 35.8 12.8 35.2C15.8 34.2 15.6 32.8 15.4 31.2L16.2 23C10.4 21.4 6.6 18 7 15C7.4 13.2 11.2 12.6 16.4 12.6L20.2 12.6C21 10.6 21.6 9.4 22.5 9C23.4 9.4 24 10.6 24.8 12.6L28.6 12.6C33.8 12.6 37.6 13.2 38 15C38.4 18 34.6 21.4 28.8 23L29.6 31.2C29.4 32.8 29.2 34.2 32.2 35.2C35 35.8 35.4 37.6 34.6 40z'
-
-const QUEEN_ORB_R = 2.52
-const QUEEN_ORBS: ReadonlyArray<{ cx: number; cy: number }> = [
-  { cx: 8.4, cy: 13.2 },
-  { cx: 15.6, cy: 10.6 },
-  { cx: 22.5, cy: 8.2 },
-  { cx: 29.4, cy: 10.6 },
-  { cx: 36.6, cy: 13.2 },
-]
-
-function queenGlyph(facetHighlight: boolean): string {
-  const facet = facetHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M22.5 9.2c-5.4 1.2-12.2 3.6-14.8 7.6 5-4 10.2-6.8 14.8-7.6z"/>'
-    : ''
-  const orbs = QUEEN_ORBS.map(
-    (p) =>
-      `<circle class="queen-orb" fill="var(--piece-stroke)" stroke="none" cx="${p.cx}" cy="${p.cy}" r="${QUEEN_ORB_R}"/>`,
-  ).join('')
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="queen-silhouette" fill="var(--piece-fill)" d="${QUEEN_BODY}"/>` +
-    facet +
-    orbs +
-    `</g></svg>`
-  )
-}
-
-/**
- * Civic Staunton battlement — three merlons, two deep crenels, and a 45×45
- * footprint that still seats the carved plinth. Wikipedia's 2-unit roof
- * notches vanished at phone size; this silhouette has to read even in
- * high-contrast (no overlays).
- */
-const ROOK_BODY =
-  'M10.9 40C10.1 37.6 10.5 36 13.2 35.4L14.6 31.4L14.4 17.4L11.2 14.2L11.2 8.6H15.15V13.9H19.85V8.6H25.15V13.9H29.85V8.6H33.8V14.2L30.6 17.4L30.4 31.4L31.8 35.4C34.5 36 34.9 37.6 34.1 40z'
-
-const ROOK_WELLS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
-  { x: 15.15, y: 9.05, w: 4.7, h: 4.85 },
-  { x: 25.15, y: 9.05, w: 4.7, h: 4.85 },
-]
-
-function rookGlyph(facetHighlight: boolean): string {
-  const facet = facetHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M11.3 8.7h3.6v5.4H11.3z"/>'
-    : ''
-  const crenels = ROOK_WELLS.map(
-    (m) =>
-      `<rect class="rook-crenel" fill="var(--piece-stroke)" stroke="none" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="0.55"/>`,
-  ).join('')
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="rook-silhouette" fill="var(--piece-fill)" d="${ROOK_BODY}"/>` +
-    facet +
-    crenels +
-    `</g></svg>`
-  )
-}
-
-/**
- * Civic Staunton pawn — round globe, collar ring, stem, and a 45×45
- * footprint that still seats the carved plinth. Wikipedia's tiny head
- * circle vanished into a teardrop at phone size; this silhouette has
- * to read even in high-contrast (no overlays).
- */
-const PAWN_BODY =
-  'M14.1 40C13.3 37.6 13.8 36.2 16.4 35.6L18.0 28.4C15.6 26.8 15.2 24.6 17.2 23.0C15.4 21.6 15.2 19.6 17.2 18.4C15.6 15.2 16.6 8.6 22.5 6.2C28.4 8.6 29.4 15.2 27.8 18.4C29.8 19.6 29.6 21.6 27.8 23.0C29.8 24.6 29.4 26.8 27.0 28.4L28.6 35.6C31.2 36.2 31.7 37.6 30.9 40z'
-
-const PAWN_GLOBE = { cx: 20.4, cy: 10.55, r: 2.85 }
-const PAWN_RING = { cx: 22.5, cy: 20.7, rx: 5.85, ry: 1.62 }
-
-function pawnGlyph(facetHighlight: boolean): string {
-  const facet = facetHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M16.8 8.6c2.4-2.8 6.2-3.2 8.4-1.2-3.4.8-6.4 2-8.4 1.2z"/>'
-    : ''
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="pawn-silhouette" fill="var(--piece-fill)" d="${PAWN_BODY}"/>` +
-    facet +
-    `<ellipse class="pawn-ring" fill="var(--piece-stroke)" stroke="none" cx="${PAWN_RING.cx}" cy="${PAWN_RING.cy}" rx="${PAWN_RING.rx}" ry="${PAWN_RING.ry}"/>` +
-    `<circle class="pawn-globe" fill="var(--piece-stroke)" stroke="none" cx="${PAWN_GLOBE.cx}" cy="${PAWN_GLOBE.cy}" r="${PAWN_GLOBE.r}"/>` +
-    `</g></svg>`
-  )
-}
-
-/**
- * Civic Staunton king — crown bowl, readable plus, and a 45×45 footprint
- * that still seats the carved plinth. Wikipedia's stroke-only cross and
- * bow-tie flares vanished at phone size; this silhouette has to read even
- * in high-contrast (no overlays).
- */
-const KING_BODY =
-  'M11.2 40C10.4 37.6 10.8 35.8 13.8 35.2C16.8 34.2 16.6 32.8 16.4 31.2L17.0 23.2C11.4 21.6 8.8 18.2 9.6 15.2C10.4 13.0 14.8 12.0 19.8 11.6H25.2C30.2 12.0 34.6 13.0 35.4 15.2C36.2 18.2 33.6 21.6 28.0 23.2L28.6 31.2C28.4 32.8 28.2 34.2 31.2 35.2C34.2 35.8 34.6 37.6 33.8 40z'
-
-/** Gold/lapis inlay on the king’s cross — thick enough to read on a ~40px phone square. */
-const KING_CROSS = [
-  { x: 21.15, y: 5.9, w: 2.7, h: 5.95 },
-  { x: 19.15, y: 6.25, w: 6.7, h: 3.45 },
-] as const
-
-function kingGlyph(facetHighlight: boolean): string {
-  const facet = facetHighlight
-    ? '<path fill="var(--piece-stroke)" stroke="none" d="M10.2 14.8c3.6-3.2 8.8-4.2 12.4-3.4-4.8.8-9.2 2.2-12.4 3.4z"/>'
-    : ''
-  const [stem, bar] = KING_CROSS
-  return (
-    `<svg class="svg-piece" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45">` +
-    `<g fill="none" fill-rule="evenodd" stroke="var(--piece-stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5">` +
-    `<path class="king-silhouette" fill="var(--piece-fill)" d="${KING_BODY}"/>` +
-    facet +
-    `<rect class="king-cross-stem" fill="var(--piece-stroke)" stroke="none" x="${stem.x}" y="${stem.y}" width="${stem.w}" height="${stem.h}" rx="0.45"/>` +
-    `<rect class="king-cross-bar" fill="var(--piece-stroke)" stroke="none" x="${bar.x}" y="${bar.y}" width="${bar.w}" height="${bar.h}" rx="0.45"/>` +
-    `</g></svg>`
-  )
-}
-
-// SVGs processed to support dynamic CSS variables:
-// --piece-fill (body color)
-// --piece-stroke (outlines and details)
-const SVGS: Record<Color, Record<PieceSymbol, string>> = {
-  "w": {
-    "p": pawnGlyph(false),
-    "n": knightGlyph(false),
-    "b": bishopGlyph(false),
-    "r": rookGlyph(false),
-    "q": queenGlyph(false),
-    "k": kingGlyph(false),
-  },
-  "b": {
-    "p": pawnGlyph(true),
-    "n": knightGlyph(true),
-    "b": bishopGlyph(true),
-    "r": rookGlyph(true),
-    "q": queenGlyph(true),
-    "k": kingGlyph(true),
-  }
-};
-
 
 export const PIECE_SKIN_LABEL: Record<PieceSkinId, string> = {
   'classic-royal': 'Classic Royal',
@@ -204,323 +19,257 @@ export const PIECE_SKIN_LABEL: Record<PieceSkinId, string> = {
   'obsidian-neon': 'Obsidian Neon',
 }
 
-export const PIECE_SKIN_MAP: Record<PieceSkinId, Record<Color, Record<PieceSymbol, string>>> = {
-  'classic-royal': SVGS,
-  'high-contrast': SVGS,
-  'alexandrine-ornate': SVGS,
-  'obsidian-neon': SVGS,
+export interface PieceTone {
+  /** Side-lit body, left to right: edge, highlight, body, shade, deep, rim. */
+  body: readonly [string, string, string, string, string, string]
+  /** Collars, finials and crosses: edge, highlight, body, deep. */
+  trim: readonly [string, string, string, string]
+  /** Fine lines between the turned parts. */
+  line: string
+  /** Silhouette outline, and the eye and cleft. */
+  outline: string
+  /** Light ring outside the outline: keeps a dark piece clear of a dark square. */
+  halo: string
+  /** Opacity of the polished highlight. */
+  shine: number
 }
 
-const FOOT_RX: Record<PieceSymbol, number> = {
-  p: 8.4,
-  n: 10.2,
-  b: 10.4,
-  r: 11.4,
-  q: 11.6,
-  k: 11.8,
+const GOLD = ['#8a5a1c', '#fff0bd', '#dba94a', '#74481a'] as const
+
+export const PIECE_TONES: Record<PieceSkinId, Record<Color, PieceTone>> = {
+  'classic-royal': {
+    w: {
+      body: ['#dcc394', '#fffdf4', '#f6e8c8', '#dcc394', '#9a7646', '#e9d3a6'],
+      trim: GOLD, line: '#8a6a3c', outline: '#2b1d0c', halo: '', shine: 0.85,
+    },
+    b: {
+      body: ['#162132', '#6f86a6', '#2c3b52', '#162132', '#05080f', '#43587a'],
+      trim: GOLD, line: '#050910', outline: '#04070c', halo: '#e9d3a0', shine: 0.42,
+    },
+  },
+  'high-contrast': {
+    w: {
+      body: ['#fff', '#fff', '#fff', '#fff', '#fff', '#fff'],
+      trim: ['#fff', '#fff', '#fff', '#fff'], line: '#000', outline: '#000', halo: '', shine: 0,
+    },
+    b: {
+      body: ['#000', '#000', '#000', '#000', '#000', '#000'],
+      trim: ['#000', '#000', '#000', '#000'], line: '#fff', outline: '#000', halo: '#fff', shine: 0,
+    },
+  },
+  'alexandrine-ornate': {
+    w: {
+      body: ['#c99a3d', '#fffbe6', '#f3d68c', '#d3a548', '#7c5315', '#f0cf80'],
+      trim: ['#0d3154', '#8fc4ea', '#2f74a8', '#0a2440'], line: '#7c5315', outline: '#3a2607', halo: '', shine: 0.9,
+    },
+    b: {
+      body: ['#0f3a5f', '#84bde6', '#1f5f92', '#0f3a5f', '#041424', '#3a7cae'],
+      trim: GOLD, line: '#041424', outline: '#020b15', halo: '#f0cf80', shine: 0.55,
+    },
+  },
+  'obsidian-neon': {
+    w: {
+      body: ['#0b1a1f', '#3b7a78', '#10262b', '#0a161b', '#03080a', '#1f5552'],
+      trim: ['#00705a', '#d2fff5', '#00ffcc', '#005e4c'], line: '#0f8f78', outline: '#02070a', halo: '#00ffcc', shine: 0.5,
+    },
+    b: {
+      body: ['#1d0b17', '#7f3a62', '#2b1022', '#190913', '#080306', '#5a1f42'],
+      trim: ['#7a003e', '#ffd6ea', '#ff2d95', '#66002f'], line: '#a01a5e', outline: '#080206', halo: '#ff2d95', shine: 0.5,
+    },
+  },
 }
 
-/** Lamp-side bloom on the civic pawn globe — sized to read on a ~40px phone square. */
-const PAWN_ORB = { cx: PAWN_GLOBE.cx, cy: PAWN_GLOBE.cy, r: 2.72 }
-
-/** Hot core inside the pawn bloom — a glass-globe spark, not a second cup. */
-const PAWN_SPARK = { cx: PAWN_GLOBE.cx - 0.9, cy: PAWN_GLOBE.cy - 0.9, r: 1.55 }
-
-/** Crown / mitre / battlement highlights keyed to Staunton silhouettes. */
-const SHEEN_PATH: Record<PieceSymbol, string> = {
-  p: 'M16.6 9.4c3.4-4.0 8.4-4.0 11.8 0-4.0 1.15-7.8 1.15-11.8 0z',
-  n: 'M17.6 8.8c3.4-3.6 9-4 13 0.2-4.6 1.1-9 1.8-13-0.2z',
-  b: 'M19.6 6.4c2-2.2 4.8-2.2 6.8 0-2.3.8-4.5.8-6.8 0z',
-  r: 'M11.2 8.4h22.6v2.05H11.2z',
-  q: 'M9.2 12.4c5.8-2.4 20.8-2.4 26.6 0-8 1.15-18.6 1.15-26.6 0z',
-  k: 'M20.4 6.4h4.2v1.7h2.1v2.2h-2.1v2.4h-4.2v-2.4h-2.1V8.1h2.1z',
-}
-
-/** Crest shade on the horse — knights skip the lathe cup, so the mane carries the volume. */
-const MANE_PATH = 'M23.8 7.2c5.6 2.4 10.4 10.2 12 20.6-4.4-6.6-8.8-14.8-12-20.6z'
-
-/** Carved eye on the horse head — not the snout. Sized to read on a ~40px phone square. */
-const KNIGHT_EYE = { cx: 13.2, cy: 17.4, r: 1.72 }
-
-/** Lamp-side catch-lights on the five coronet orbs — sized to read on a phone square. */
-const QUEEN_PEARL_R = 2.18
-const QUEEN_PEARLS = QUEEN_ORBS
-
-/** Crenel wells between the three Staunton merlons — deep enough to read on a ~40px phone square. */
-const ROOK_MERLONS = ROOK_WELLS
-
-/** Mitre cleft — vertical cut and crossbar, thick enough to read on a ~40px phone square. */
-const BISHOP_CLEFT: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
-  { x: 21.3, y: 6.8, w: 2.4, h: 12.8 },
-  { x: 19.2, y: 15.4, w: 6.6, h: 3.4 },
-]
-
-/** Ivory/lapis body turn — highlight and umber keyed to the side, mid-stop follows the skin. */
-const COLLAR_CY: Record<PieceSymbol, number> = {
-  p: 31.8,
-  n: 33.4,
-  b: 32.2,
-  r: 34.6,
-  q: 32.8,
-  k: 32.4,
-}
-
-/** Neck ring under the head / mitre / crown. Knights skip this — the horse is not lathe-turned. */
-const NECK_CY: Record<PieceSymbol, number> = {
-  p: 21.8,
-  n: 24.6,
-  b: 22.8,
-  r: 17.4,
-  q: 22.6,
-  k: 16.6,
-}
-
-/** Lamp-side flute on the turned stem (knight uses a cheek catch-light). Shadow-side umbra mirrors this. */
-const FLUTE: Record<PieceSymbol, { cx: number; cy: number; rx: number; ry: number }> = {
-  p: { cx: 18.2, cy: 26.4, rx: 1.35, ry: 5.8 },
-  n: { cx: 16.8, cy: 18.0, rx: 1.2, ry: 3.15 },
-  b: { cx: 18.2, cy: 27.4, rx: 1.35, ry: 5.6 },
-  r: { cx: 17.6, cy: 25.4, rx: 1.5, ry: 6.0 },
-  q: { cx: 17.8, cy: 26.6, rx: 1.45, ry: 6.2 },
-  k: { cx: 17.8, cy: 24.1, rx: 1.45, ry: 6.7 },
-}
-
-/** Hollow turned cup in the head / mitre / battlement. Knights skip — the horse is not a lathe bowl. */
-const CUP: Record<PieceSymbol, { cy: number; rx: number; ry: number } | null> = {
-  p: { cy: 12.6, rx: 3.7, ry: 2.22 },
-  n: null,
-  b: { cy: 10.6, rx: 2.55, ry: 2.25 },
-  r: { cy: 16.2, rx: 6.4, ry: 2.38 },
-  q: { cy: 16.4, rx: 5.6, ry: 2.38 },
-  k: { cy: 15.0, rx: 4.6, ry: 2.38 },
-}
-
-/** Molded plinth just above the foot. */
-const PLINTH_CY: Record<PieceSymbol, number> = {
-  p: 38.4,
-  n: 39.0,
-  b: 38.6,
-  r: 39.2,
-  q: 38.4,
-  k: 38.2,
-}
-
-/** Gold/lapis band on the foot — thick enough to read on a ~40px phone square. */
-const FERRULE_RY = 1.52
-const FERRULE_CY_OFFSET = 2.2
-
-/** Belly waist between the collar and the plinth — the turned stem of the piece. */
-const WAIST_CY: Record<PieceSymbol, number> = {
-  p: 35.1,
-  n: 36.2,
-  b: 35.4,
-  r: 36.9,
-  q: 35.6,
-  k: 35.3,
-}
-
-const LAMP = {
-  w: { hi: '#ffffff', lo: '#4a2e10', spec: '#fff6e0', diff: '#ffe4b0' },
-  b: { hi: '#7aa8d4', lo: '#000105', spec: '#f0d28a', diff: '#3d6a96' },
-} as const
-
-let carveSeq = 0
-
-function preferLeanGlyphs(): boolean {
-  try {
-    return globalThis.localStorage?.getItem('cok-visual-quality') === 'lean'
-  } catch {
-    return false
-  }
-}
-
-function latheRing(
-  cls: string,
-  cy: number,
-  rx: number,
-  ry: number,
-  fill: string,
-  stroke: string,
-): string {
-  return (
-    `<ellipse class="${cls}" cx="22.5" cy="${cy}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(2)}" ` +
-    `fill="${fill}" stroke="${stroke}" stroke-width="0.55"/>`
-  )
-}
-
-/** Foot shadow + lamp-lit turned body so Staunton glyphs read as carved ivory/lapis, not flat cutouts. */
-export function carveGlyph(svg: string, color: Color, piece: PieceSymbol = 'p'): string {
-  if (svg.includes('piece-lit') || svg.includes('piece-carve')) return svg
-  const id = `pl${(carveSeq += 1)}`
-  const lamp = LAMP[color]
-  const sheen = color === 'w' ? 'rgba(255,255,255,0.36)' : 'rgba(232,201,126,0.32)'
-  const rx = FOOT_RX[piece] ?? 10.6
-  const lean = preferLeanGlyphs()
-  const gradient =
-    `<linearGradient id="${id}g" x1=".12" y1=".03" x2=".9" y2=".97">` +
-    `<stop offset="0" stop-color="${lamp.hi}"/><stop offset=".32" stop-color="var(--piece-fill)"/>` +
-    `<stop offset="1" stop-color="${lamp.lo}"/></linearGradient>`
-  const lampFilter = lean
-    ? ''
-    : `<filter id="${id}f" x="-.18" y="-.18" width="1.36" height="1.36" color-interpolation-filters="sRGB">` +
-      `<feGaussianBlur in="SourceAlpha" stdDeviation=".45" result="b"/>` +
-      `<feDiffuseLighting in="b" surfaceScale="3.2" diffuseConstant=".95" lighting-color="${lamp.diff}" result="d">` +
-      `<fePointLight x="-12" y="-18" z="34"/></feDiffuseLighting>` +
-      `<feComposite in="d" in2="SourceGraphic" operator="arithmetic" k1=".55" k2=".7" k3="0" k4="0" result="sh"/>` +
-      `<feSpecularLighting in="b" surfaceScale="2.8" specularConstant="1.05" specularExponent="14" lighting-color="${lamp.spec}" result="s">` +
-      `<fePointLight x="-8" y="-14" z="30"/></feSpecularLighting>` +
-      `<feSpecularLighting in="b" surfaceScale="1.8" specularConstant=".55" specularExponent="10" lighting-color="${lamp.spec}" result="f">` +
-      `<fePointLight x="46" y="-6" z="22"/></feSpecularLighting>` +
-      `<feComposite in="s" in2="f" operator="arithmetic" k1="0" k2="1" k3=".62" k4="0" result="gl"/>` +
-      `<feComposite in="sh" in2="gl" operator="arithmetic" k1="0" k2="1" k3="1.12" k4="0" result="o"/>` +
-      /* Lighting maps are opaque across the whole filter region; clip the lit
-         result to the piece so it is not drawn on a rectangular plate. */
-      `<feComposite in="o" in2="SourceAlpha" operator="in"/>` +
-      `</filter>`
-  const filterAttr = lean ? '' : ` filter="url(#${id}f)"`
-  const defs = `<defs>${gradient}${lampFilter}</defs>`
-  const ground = `<ellipse class="piece-ground" cx="22.5" cy="42.15" rx="${(rx + 2.3).toFixed(1)}" ry="2.6" fill="rgba(0,0,0,0.28)"/>`
-  const foot = `<ellipse class="piece-foot" cx="22.5" cy="41.3" rx="${rx}" ry="1.65" fill="rgba(0,0,0,0.55)"/>`
-  const highlight = `<path class="piece-carve" d="${SHEEN_PATH[piece]}" fill="${sheen}"/>`
-  const ringFill = color === 'w' ? 'rgba(160,110,40,0.4)' : 'rgba(6,16,28,0.6)'
-  const ringStroke = color === 'w' ? 'rgba(255,255,255,0.46)' : 'rgba(232,201,126,0.4)'
-  const plinth = latheRing('piece-plinth', PLINTH_CY[piece] ?? 38.4, rx * 0.92, 1.35, ringFill, ringStroke)
-  const ferruleFill = color === 'w' ? 'rgba(232,201,126,0.78)' : 'rgba(140,186,220,0.45)'
-  const ferrule = latheRing(
-    'piece-ferrule',
-    (PLINTH_CY[piece] ?? 38.4) + FERRULE_CY_OFFSET,
-    rx * 0.97,
-    FERRULE_RY,
-    ferruleFill,
-    ringStroke,
-  )
-  const rimFill = color === 'w' ? 'rgba(255,248,232,0.52)' : 'rgba(232,201,126,0.3)'
-  const rim = latheRing(
-    'piece-rim',
-    (PLINTH_CY[piece] ?? 38.4) - 0.2,
-    rx * 0.62,
-    0.72,
-    rimFill,
-    ringStroke,
-  )
-  const waist = latheRing('piece-waist', WAIST_CY[piece] ?? 35.4, rx * 0.86, 1.18, ringFill, ringStroke)
-  const collar = latheRing('piece-collar', COLLAR_CY[piece] ?? 32.8, rx * 0.78, 1.25, ringFill, ringStroke)
-  const neck =
-    piece === 'n'
-      ? ''
-      : latheRing('piece-neck', NECK_CY[piece] ?? 20, rx * 0.48, 1.05, ringFill, ringStroke)
-  const fluteSpec = FLUTE[piece] ?? FLUTE.p
-  const fluteFill = color === 'w' ? 'rgba(255,255,255,0.28)' : 'rgba(232,201,126,0.22)'
-  const flute =
-    `<ellipse class="piece-flute" cx="${fluteSpec.cx}" cy="${fluteSpec.cy}" ` +
-    `rx="${fluteSpec.rx}" ry="${fluteSpec.ry}" fill="${fluteFill}"/>`
-  const umbraFill = color === 'w' ? 'rgba(42,22,8,0.32)' : 'rgba(0,2,10,0.42)'
-  const umbra =
-    `<ellipse class="piece-umbra" cx="${(45 - fluteSpec.cx).toFixed(1)}" cy="${fluteSpec.cy}" ` +
-    `rx="${(fluteSpec.rx * 0.92).toFixed(2)}" ry="${fluteSpec.ry}" fill="${umbraFill}"/>`
-  const cupSpec = CUP[piece]
-  const cupFill = color === 'w' ? 'rgba(36,18,6,0.34)' : 'rgba(0,2,8,0.48)'
-  const cupStroke = color === 'w' ? 'rgba(255,248,232,0.28)' : 'rgba(232,201,126,0.22)'
-  const cup = cupSpec
-    ? `<ellipse class="piece-cup" cx="22.5" cy="${cupSpec.cy}" rx="${cupSpec.rx}" ry="${cupSpec.ry}" ` +
-      `fill="${cupFill}" stroke="${cupStroke}" stroke-width="0.45"/>`
-    : ''
-  const maneFill = color === 'w' ? 'rgba(62,32,10,0.3)' : 'rgba(0,4,12,0.42)'
-  const mane =
-    piece === 'n' ? `<path class="piece-mane" d="${MANE_PATH}" fill="${maneFill}"/>` : ''
-  const eyeFill = color === 'w' ? 'rgba(36,18,6,0.72)' : 'rgba(0,2,8,0.78)'
-  const eye =
-    piece === 'n'
-      ? `<circle class="piece-eye" cx="${KNIGHT_EYE.cx}" cy="${KNIGHT_EYE.cy}" r="${KNIGHT_EYE.r}" fill="${eyeFill}"/>`
-      : ''
-  const pearlFill = color === 'w' ? 'rgba(255,255,255,0.55)' : 'rgba(232,201,126,0.42)'
-  const pearls =
-    piece === 'q'
-      ? QUEEN_PEARLS.map(
-          (p) =>
-            `<circle class="piece-pearl" cx="${(p.cx - 0.55).toFixed(2)}" cy="${(p.cy - 0.7).toFixed(2)}" r="${QUEEN_PEARL_R}" fill="${pearlFill}"/>`,
-        ).join('')
-      : ''
-  const orb =
-    piece === 'p'
-      ? `<circle class="piece-orb" cx="${PAWN_ORB.cx}" cy="${PAWN_ORB.cy}" r="${PAWN_ORB.r}" fill="${pearlFill}"/>`
-      : ''
-  const sparkFill = color === 'w' ? 'rgba(255,255,255,0.9)' : 'rgba(255,248,220,0.78)'
-  const spark =
-    piece === 'p'
-      ? `<circle class="piece-spark" cx="${PAWN_SPARK.cx}" cy="${PAWN_SPARK.cy}" r="${PAWN_SPARK.r}" fill="${sparkFill}"/>`
-      : ''
-  const merlonFill = color === 'w' ? 'rgba(36,18,6,0.5)' : 'rgba(0,2,8,0.6)'
-  const merlons =
-    piece === 'r'
-      ? ROOK_MERLONS.map(
-          (m) =>
-            `<rect class="piece-merlon" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="0.55" fill="${merlonFill}"/>`,
-        ).join('')
-      : ''
-  const cleftFill = merlonFill
-  const cleft =
-    piece === 'b'
-      ? BISHOP_CLEFT.map(
-          (m) =>
-            `<rect class="piece-cleft" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="0.45" fill="${cleftFill}"/>`,
-        ).join('')
-      : ''
-  const crossFill = color === 'w' ? 'rgba(232,201,126,0.82)' : 'rgba(232,201,126,0.62)'
-  const cross =
-    piece === 'k'
-      ? KING_CROSS.map(
-          (m) =>
-            `<rect class="piece-cross" x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}" rx="0.45" fill="${crossFill}"/>`,
-        ).join('')
-      : ''
-  return svg
-    .replace(
-      /<svg([^>]*)>/,
-      `<svg$1>${defs}${ground}${foot}<g class="piece-lit"${filterAttr}>`,
-    )
-    .replace(/fill="var\(--piece-fill\)"/g, `fill="url(#${id}g)"`)
-    .replace(
-      '</svg>',
-      `</g>${ferrule}${plinth}${rim}${waist}${collar}${neck}${flute}${umbra}${cup}${mane}${eye}${orb}${spark}${pearls}${merlons}${cleft}${cross}${highlight}</svg>`,
-    )
-}
-
-/** Phone squares need a thicker outline than the shared 1.5 civic stroke. Cups stay 0.45. Classic-royal uses this too. */
-export function thickenOutline(svg: string): string {
-  return svg.replace(/stroke-width="1.5"/g, 'stroke-width="2.4"')
-}
+const CX = 22.5
+const n2 = (v: number): number => Number(v.toFixed(2))
 
 /**
- * CSS locks Alexandrine ivory at gold `#b38f36` on cream `#fdf5e2` (~2.5:1).
- * Darker bronze keeps the set gold without a stylesheet bump.
+ * One turned section: an elliptical top edge of radius `r1`, a curved side
+ * (`c1`, `c2` are the radii a third and two thirds of the way down) and an
+ * elliptical bottom edge of radius `r2`, seen from slightly above.
  */
-export const ORNATE_IVORY_STROKE = '#6b4e14'
-
-export function pieceStrokeTone(skin: PieceSkinId, color: Color): string | null {
-  if (skin === 'alexandrine-ornate' && color === 'w') return ORNATE_IVORY_STROKE
-  return null
+function turned(y1: number, r1: number, y2: number, r2: number, c1: number, c2: number): string {
+  const h = y2 - y1
+  const ya = n2(y1 + h * 0.36)
+  const yb = n2(y1 + h * 0.66)
+  return (
+    `M${n2(CX - r1)} ${n2(y1)}A${n2(r1)} ${n2(r1 * 0.13)} 0 0 1 ${n2(CX + r1)} ${n2(y1)}` +
+    `C${n2(CX + c1)} ${ya} ${n2(CX + c2)} ${yb} ${n2(CX + r2)} ${n2(y2)}` +
+    `A${n2(r2)} ${n2(r2 * 0.13)} 0 0 1 ${n2(CX - r2)} ${n2(y2)}` +
+    `C${n2(CX - c2)} ${yb} ${n2(CX - c1)} ${ya} ${n2(CX - r1)} ${n2(y1)}Z`
+  )
 }
 
-export function pieceStrokeStyleAttr(skin: PieceSkinId, color: Color): string {
-  const tone = pieceStrokeTone(skin, color)
-  return tone ? ` style="--piece-stroke:${tone}"` : ''
+const ring = (y: number, r: number, h: number): string =>
+  turned(y - h / 2, r - 0.5, y + h / 2, r - 0.5, r + 0.5, r + 0.5)
+
+const ball = (cy: number, r: number, cx = CX): string =>
+  `M${n2(cx - r)} ${cy}a${r} ${r} 0 1 1 ${2 * r} 0a${r} ${r} 0 1 1 ${-2 * r} 0Z`
+
+const foot = (r: number): string[] => [
+  turned(35.8, r - 1.5, 39.2, r, r - 0.1, r + 0.35),
+  turned(33.6, r - 3.2, 36, r - 1.6, r - 1.2, r - 1),
+]
+
+interface PieceArt {
+  /** Foot radius: sizes the shadow on the square. */
+  r: number
+  /** Sections from the foot up. A `*` prefix marks gilt trim. */
+  parts: string[]
+  /** Polished highlights on the lamp side. */
+  shine: string
 }
 
-export function applyPieceStrokeTone(el: HTMLElement, skin: PieceSkinId, color: Color): void {
-  const tone = pieceStrokeTone(skin, color)
-  if (tone) el.style.setProperty('--piece-stroke', tone)
+const ART: Record<PieceSymbol, PieceArt> = {
+  p: {
+    r: 10.4,
+    parts: [...foot(10.4), turned(20.6, 3.2, 33.6, 6.9, 3.3, 4.1), `*${ring(19.6, 6.3, 2.1)}`, ball(12.6, 6.1)],
+    shine: 'M18.7 12.4C18.9 10.4 20.2 9 22 8.7M20.6 23.5C20.4 27 19.4 30 18 32',
+  },
+  r: {
+    r: 12.2,
+    parts: [
+      ...foot(12.2),
+      turned(14.8, 6.9, 33.6, 8.6, 6.7, 6.9),
+      `*${ring(14.6, 8.9, 2.2)}`,
+      'M12.6 5.4H17V8H20.3V5.4H24.7V8H28V5.4H32.4L31.6 12.9C28 14.6 17 14.6 13.4 12.9Z',
+    ],
+    shine: 'M15.2 8.6L15.7 11.8M18 17.6C18 23 17.6 28 16.6 31.8',
+  },
+  b: {
+    r: 11.6,
+    parts: [
+      ...foot(11.6),
+      turned(21, 3.8, 33.6, 7.7, 3.7, 4.6),
+      `*${ring(21.6, 7.1, 2)}`,
+      ring(19.5, 5.4, 1.7),
+      'M22.5 5.6C27.6 8.8 30.2 12.6 29.3 15.9C28.7 18.1 26.6 19.1 22.5 19.1S16.3 18.1 15.7 15.9C14.8 12.6 17.4 8.8 22.5 5.6Z',
+      `*${ball(4.3, 2)}`,
+    ],
+    shine: 'M18.2 14.6C18.2 12.2 19.6 10.2 21.4 8.6M20 24.4C19.8 27.6 18.8 30 17.6 32',
+  },
+  q: {
+    r: 12.8,
+    parts: [
+      ...foot(12.8),
+      turned(19, 4.8, 33.6, 8.6, 4.3, 5.1),
+      `*${ring(20.2, 7.8, 2)}`,
+      ring(18, 6.2, 1.7),
+      'M10.6 8.2L15.5 11.4L16.6 6L20.3 10.6L22.5 5.2L24.7 10.6L28.4 6L29.5 11.4L34.4 8.2C33 12.2 30.2 15 28.9 17.2C25 18.6 20 18.6 16.1 17.2C14.8 15 12 12.2 10.6 8.2Z',
+      `*${ball(7.2, 1.6, 10.6)}${ball(4.9, 1.6, 16.5)}${ball(3.9, 1.8)}${ball(4.9, 1.6, 28.5)}${ball(7.2, 1.6, 34.4)}`,
+    ],
+    shine: 'M15 12.4L17.6 15.6M19.4 22.8C19 26.6 18 29.6 16.6 31.8',
+  },
+  k: {
+    r: 13,
+    parts: [
+      ...foot(13),
+      turned(19.2, 5, 33.6, 8.8, 4.5, 5.3),
+      `*${ring(20.4, 8.1, 2)}`,
+      ring(18.2, 6.5, 1.7),
+      'M12.4 10.6C13.4 7.8 18 7.4 22.5 9.4C27 7.4 31.6 7.8 32.6 10.6C33 13.2 30.4 15.4 29 17.4C25 18.8 20 18.8 16 17.4C14.6 15.4 12 13.2 12.4 10.6Z',
+      '*M21.1 1.2H23.9V3.4H26.2V5.9H23.9V9.4H21.1V5.9H18.8V3.4H21.1Z',
+    ],
+    shine: 'M14.7 11.2C15.2 9.9 17 9.6 18.8 9.9M19.2 23C18.8 26.8 17.8 29.6 16.4 31.8',
+  },
+  n: {
+    r: 12,
+    parts: [
+      ...foot(12),
+      `*${ring(33.4, 9.4, 2)}`,
+      'M13.6 32.8C13.2 28.8 16 26.4 18.9 22.6C16.8 23.7 15.2 24 13.7 25.6C12.5 26.9 9.6 26.8 8.3 24.6C7.4 23 8.1 21.6 9 20.3C11 17.4 11.2 13.4 15.2 10.6L14.7 5.2C16.6 5.7 18.4 7.1 19.4 8.7C28 8 34.6 14.4 34.2 23.2C34 27.4 32 29.8 31.6 32.8C27 34.5 18.2 34.5 13.6 32.8Z',
+    ],
+    shine: 'M10.4 21.6C12.4 18.8 12.8 15 16.4 12.6M17.6 31C17.4 28 19.4 25.8 21.2 23.6',
+  },
 }
 
-export function glyphForSkin(
-  skin: PieceSkinId,
-  color: Color,
-  piece: PieceSymbol,
-): string {
-  const raw = PIECE_SKIN_MAP[skin]?.[color]?.[piece] ?? PIECE_SKIN_MAP['classic-royal'][color][piece]
-  if (skin === 'high-contrast') {
-    return thickenOutline(raw)
+/** Mane, cheek, mouth, eye and nostril. */
+function horseFace(tone: PieceTone, flat: boolean): string {
+  const ink = flat ? tone.line : tone.outline
+  const mane = flat ? 1 : 0.5
+  return (
+    `<g fill="none" stroke="${ink}" stroke-width=".85" stroke-linecap="round">` +
+    `<path opacity="${mane}" d="M20.4 9.4C27.4 10.6 31.6 16.4 31 24.4M21.6 12.4C26.6 14 29 18.4 28.6 24.6M22.4 15.6C25.2 17.2 26.4 20.4 26.2 24.6"/>` +
+    `<path d="M18.9 22.6C20.6 21.4 21.6 20 21.8 17.8M9.4 24.6C10.8 24.7 11.8 24.3 12.6 23.4"/></g>` +
+    `<path class="piece-eye" fill="${ink}" d="M14.1 15.7C15 14.2 16.8 14.1 18 15.3C16.8 16.8 15.3 16.9 14.1 15.7Z${ball(21.8, 0.6, 10.4)}"/>` +
+    (flat ? '' : `<circle cx="16" cy="15.2" r=".45" fill="#fff"/>`)
+  )
+}
+
+const SKIN_KEY: Record<PieceSkinId, string> = {
+  'classic-royal': 'c',
+  'high-contrast': 'h',
+  'alexandrine-ornate': 'a',
+  'obsidian-neon': 'o',
+}
+
+const flatSkin = (skin: PieceSkinId): boolean => skin === 'high-contrast'
+
+function drawPiece(skin: PieceSkinId, color: Color, piece: PieceSymbol): string {
+  const art = ART[piece]
+  const tone = PIECE_TONES[skin][color]
+  const flat = flatSkin(skin)
+  const key = `${SKIN_KEY[skin]}${color}`
+  const solid = art.parts.map((d) => d.replace('*', '')).join('')
+  const body = flat ? tone.body[2] : `url(#pc-${key}-b)`
+  const trim = flat ? tone.trim[2] : `url(#pc-${key}-t)`
+  const halo = tone.halo
+    ? `<path fill="none" stroke="${tone.halo}" stroke-width="2.9" d="${solid}"/>`
+    : ''
+  const sections = art.parts
+    .map((d) => (d.startsWith('*') ? `<path fill="${trim}" d="${d.slice(1)}"/>` : `<path d="${d}"/>`))
+    .join('')
+  const cleft =
+    piece === 'b'
+      ? `<path class="piece-cleft" fill="none" stroke="${flat ? tone.line : tone.outline}" stroke-width="1.5" stroke-linecap="round" d="M26.4 8.8L21.8 14.4"/>`
+      : ''
+  /* The viewBox starts a unit high: the king's cross keeps its outline clear of the square's edge. */
+  return (
+    `<svg class="svg-piece svg-piece--${piece}" xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 45 45" aria-hidden="true" focusable="false">` +
+    `<ellipse cx="24" cy="40" rx="${n2(art.r + 4)}" ry="3.4" fill="url(#pc-ground)"/>` +
+    `<g stroke-linejoin="round">${halo}` +
+    `<path class="piece-outline" fill="${tone.outline}" stroke="${tone.outline}" stroke-width="${tone.halo ? 1.5 : 2}" d="${solid}"/>` +
+    `<g class="piece-body" fill="${body}" stroke="${tone.line}" stroke-width="${flat ? 1 : 0.5}">${sections}</g></g>` +
+    (flat ? '' : `<path fill="url(#pc-shade)" d="${solid}"/>`) +
+    cleft +
+    (piece === 'n' ? horseFace(tone, flat) : '') +
+    (tone.shine
+      ? `<path fill="none" stroke="#fff" stroke-opacity="${tone.shine}" stroke-width="1.1" stroke-linecap="round" d="${art.shine}"/>`
+      : '') +
+    `</svg>`
+  )
+}
+
+const glyphs = new Map<string, string>()
+
+export function glyphForSkin(skin: PieceSkinId, color: Color, piece: PieceSymbol): string {
+  const known: PieceSkinId = PIECE_TONES[skin] ? skin : 'classic-royal'
+  const key = `${known}${color}${piece}`
+  let svg = glyphs.get(key)
+  if (!svg) glyphs.set(key, (svg = drawPiece(known, color, piece)))
+  return svg
+}
+
+const stops = (list: ReadonlyArray<readonly [number, string]>): string =>
+  list.map(([at, c]) => `<stop offset="${at}" stop-color="${c}"/>`).join('')
+
+/** The shared gradients every glyph points at. Rendered once, by the app shell. */
+export function pieceDefs(): string {
+  let out =
+    `<radialGradient id="pc-ground"><stop offset="0" stop-opacity=".6"/><stop offset=".6" stop-opacity=".34"/><stop offset="1" stop-opacity="0"/></radialGradient>` +
+    `<linearGradient id="pc-shade" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="41"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1503" stop-opacity=".32"/></linearGradient>`
+  for (const skin of Object.keys(PIECE_TONES) as PieceSkinId[]) {
+    if (flatSkin(skin)) continue
+    for (const color of ['w', 'b'] as const) {
+      const { body, trim } = PIECE_TONES[skin][color]
+      const at = `gradientUnits="userSpaceOnUse" x1="10.5" y1="0" x2="34.5" y2="0"`
+      const key = `pc-${SKIN_KEY[skin]}${color}`
+      out +=
+        `<linearGradient id="${key}-b" ${at}>` +
+        stops([[0, body[0]], [0.22, body[1]], [0.45, body[2]], [0.78, body[3]], [0.93, body[4]], [1, body[5]]]) +
+        `</linearGradient><linearGradient id="${key}-t" ${at}>` +
+        stops([[0, trim[0]], [0.28, trim[1]], [0.55, trim[2]], [1, trim[3]]]) +
+        `</linearGradient>`
+    }
   }
-  const carved = carveGlyph(raw, color, piece)
-  return thickenOutline(carved)
+  return out
 }

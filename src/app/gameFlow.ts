@@ -520,10 +520,7 @@ export class GameFlow {
   }
 
   private flushEmit() {
-    if (this.emitRafId !== 0) {
-      cancelAnimationFrame(this.emitRafId)
-      this.emitRafId = 0
-    }
+    this.cancelPendingEmit()
     this.emitChessNow()
   }
 
@@ -1094,17 +1091,31 @@ export class GameFlow {
     this.emitChess()
   }
 
-  /** Coalesce multiple state updates into one RAF for smoother HUD / less main-thread work. */
+  /**
+   * Coalesce state updates into one, just after the next frame is painted: the
+   * piece starts to move first, then the panels around the board catch up.
+   */
   private emitChess() {
     if (SYNC_IO) {
       this.emitChessNow()
       return
     }
-    if (this.emitRafId !== 0) cancelAnimationFrame(this.emitRafId)
+    this.cancelPendingEmit()
     this.emitRafId = requestAnimationFrame(() => {
       this.emitRafId = 0
-      this.emitChessNow()
+      this.emitTimer = window.setTimeout(() => {
+        this.emitTimer = 0
+        this.emitChessNow()
+      }, 0)
     })
+  }
+
+  private emitTimer = 0
+
+  private cancelPendingEmit() {
+    if (this.emitRafId !== 0) cancelAnimationFrame(this.emitRafId)
+    if (this.emitTimer !== 0) window.clearTimeout(this.emitTimer)
+    this.emitRafId = this.emitTimer = 0
   }
 
   private hasUndoablePlayerMove(): boolean {

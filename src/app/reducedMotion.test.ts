@@ -133,10 +133,8 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps the board and spoken-dialogue surfaces graphically engraved', () => {
     expect(CSS).toMatch(/\.board-brass::after\s*\{[^}]*repeating-conic-gradient\(from 45deg/s)
-    expect(CSS).toMatch(/\.sq::before\s*\{[^}]*linear-gradient\(135deg, #fff2/s)
     expect(CSS).toMatch(/\.speaker-seal\s*\{[^}]*0 0 22px rgba\(var\(--v\),\.3\)/s)
     expect(CSS).toMatch(/\.spoken-char\s*\{[^}]*text-shadow:\s*0 0 \.85em rgba\(var\(--v\),\.28\)/s)
-    expect(CSS).toMatch(/\.piece svg\s*\{[^}]*width:\s*98%/s)
   })
 
   it('keeps command buttons readable as inlaid Alexandrine controls', () => {
@@ -146,25 +144,47 @@ describe('Alexandrine Imperial state polish', () => {
   })
 
   it('keeps marble, lapis, and reward surfaces jewel-inlaid', () => {
-    expect(CSS).toMatch(/\.sq-light\s*\{[^}]*radial-gradient\(circle at 18% 12%, #fffffff0/s)
-    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*linear-gradient\(145deg, #3b87bf/s)
+    expect(CSS).toMatch(/\.sq-light\s*\{[^}]*#ead7ac url\("data:image\/svg/)
+    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*#2b628f url\("data:image\/svg/)
     expect(CSS).toMatch(/\.board-brass\s*\{[^}]*radial-gradient\(circle at 92% 86%, rgba\(42,96,148,0\.58\)/s)
     expect(CSS).toMatch(/\.reward-sheet\s*\{[^}]*#2a60947a/s)
   })
 
-  it('keeps the last move legible as an origin-to-destination route cue', () => {
-    expect(CSS).toMatch(/\.sq-last-from\s*\{[^}]*box-shadow:\s*inset 0 0 0 5px #a8d88acc/s)
-    expect(CSS).toMatch(/\.sq-last-from::before\s*\{[^}]*#1a3a5c4d/s)
-    expect(CSS).toMatch(/\.sq-last-to(?:,\s*\.sq-legal-castle)?\s*\{[^}]*inset 0 0 0 5px #f0d28af5/s)
-    expect(CSS).toMatch(/\.sq-legal-capture\s*\{[^}]*inset 0 0 0 5px #e8c97ef5/s)
-    expect(CSS).toMatch(/\.sq-last-to::before(?:,\s*\.sq-legal-castle::before)?\s*\{[^}]*radial-gradient\(circle at 54% 46%, #e8c97e73/s)
-    expect(CSS).toMatch(/\.sq-legal-castle/)
-    expect(CSS).not.toMatch(/\.sq-last-from \{[^}]*!important/)
+  it('marks the last move, the lifted piece and a check with a tint and, where it matters, a ring on both stones', () => {
+    for (const mark of ['sq-last-to', 'sq-selected', 'sq-check']) {
+      expect(CSS, mark).toMatch(new RegExp(`\\.sq-light\\.${mark}\\s*\\{[^}]*inset 0 0 0 [34]px #[^}]*inset 0 0 0 9rem`))
+      expect(CSS, mark).toMatch(new RegExp(`\\n\\.(?:sq\\.)?${mark}\\s*\\{[^}]*inset 0 0 0 [34]px #[^}]*inset 0 0 0 9rem`))
+    }
+    expect(CSS).toMatch(/\.sq-last-from\s*\{[^}]*inset 0 0 0 9rem/)
   })
 
-  it('keeps legal-move dots large enough to read on marble and lapis', () => {
-    expect(CSS).toMatch(/\.sq-light\.sq-legal-dot::after,\s*\n\.sq-dark\.sq-legal-dot::after\s*\{[^}]*width:\s*36%/s)
-    expect(CSS).toMatch(/\.sq-light\.sq-legal-dot::after,\s*\n\.sq-dark\.sq-legal-dot::after\s*\{[^}]*max-width:\s*22px/s)
+  it('keeps legal-move marks large and outlined on marble and lapis', () => {
+    expect(CSS).toMatch(/\.sq:is\(\.sq-legal-dot, \.sq-legal-castle\)::after\s*\{[^}]*width:\s*32%[^}]*box-shadow:\s*0 0 0 1\.5px/)
+    expect(CSS).toMatch(/\.sq-legal-capture::after\s*\{[^}]*border:\s*3px solid/)
+  })
+
+  it('puts no filter on anything that holds the board: each move would redraw all of it through the blur', () => {
+    for (const holder of ['.board-stage', '.board-brass', '.board-wrap', '.chess-grid', '.piece', '.piece svg', '.instrument-frame']) {
+      for (const [, body] of CSS.matchAll(new RegExp(`(?:^|[}\\s])${holder.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`, 'g'))) {
+        expect(body, holder).not.toMatch(/filter:\s*(?!none)/)
+      }
+    }
+  })
+
+  it('animates endlessly only with opacity or transform, which cost no redraw', () => {
+    const endless = [...CSS.matchAll(/animation:\s*([\w-]+)[^;]*infinite/g)].map((m) => m[1]!)
+    expect(endless.length).toBeGreaterThan(2)
+    for (const name of endless) {
+      const start = CSS.indexOf(`@keyframes ${name} `)
+      expect(start, name).toBeGreaterThan(-1)
+      const frames = CSS.slice(start, CSS.indexOf('\n\n', start)).split('\n}')[0]!.split('\n@')[0]!
+      expect(frames, name).not.toMatch(/box-shadow|filter|background|width|height/)
+    }
+  })
+
+  it('never repaints a square per frame: no transition or filter on squares', () => {
+    const square = /\n\.sq \{[^}]*\}/.exec(CSS)![0]
+    expect(square).not.toMatch(/transition|filter/)
   })
 
   it('keeps the shared Long Reign atlas inlay lightweight and perf-aware', () => {
