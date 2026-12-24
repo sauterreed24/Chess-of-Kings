@@ -40,7 +40,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c1-match-amara',
-    })).toMatch(/Amara symmetry/)
+    })).toMatch(/Amara's symmetry/)
 
     expect(moveInsightFor({
       move: { san: 'Nf3', from: 'g1', to: 'f3', piece: 'n' },
@@ -49,7 +49,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c1-match-lukas',
-    })).toMatch(/Lukas theory/)
+    })).toMatch(/Lukas's theory/)
 
     expect(moveInsightFor({
       move: { san: 'Nf3', from: 'g1', to: 'f3', piece: 'n' },
@@ -58,7 +58,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c1-match-edred',
-    })).toMatch(/Edred threats/)
+    })).toMatch(/Edred's attack/)
 
     expect(moveInsightFor({
       move: { san: 'O-O', from: 'e1', to: 'g1', piece: 'k' },
@@ -67,7 +67,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c1-match-marius',
-    })).toMatch(/Marius structure/)
+    })).toMatch(/Marius's structure/)
 
     expect(moveInsightFor({
       move: { san: 'Re1', from: 'a1', to: 'e1', piece: 'r' },
@@ -77,7 +77,7 @@ describe('move insight', () => {
       mode: 'match',
       quality: 'ok',
       opponentKey: 'c1-match-demetrios',
-    })).toMatch(/Demetrios office/)
+    })).toMatch(/Demetrios's office/)
 
     expect(moveInsightFor({
       move: { san: 'e4', from: 'e2', to: 'e4', piece: 'p' },
@@ -86,7 +86,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c1-boss',
-    })).toMatch(/Court synthesis/)
+    })).toMatch(/court's synthesis/)
 
     expect(moveInsightFor({
       move: { san: 'e4', from: 'e2', to: 'e4', piece: 'p' },
@@ -95,7 +95,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'rowan-gambit',
-    })).toMatch(/Rowan fire/)
+    })).toMatch(/Rowan's fire/)
 
     expect(moveInsightFor({
       move: { san: 'Nf3', from: 'g1', to: 'f3', piece: 'n' },
@@ -104,7 +104,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'vega-italian',
-    })).toMatch(/Vega pressure/)
+    })).toMatch(/Vega's pressure/)
 
     expect(moveInsightFor({
       move: { san: 'O-O', from: 'e1', to: 'g1', piece: 'k' },
@@ -113,7 +113,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'alexion-mentor',
-    })).toMatch(/Alexion law/)
+    })).toMatch(/Alexion's law/)
 
     expect(moveInsightFor({
       move: { san: 'Be7', from: 'f8', to: 'e7', piece: 'b' },
@@ -122,7 +122,7 @@ describe('move insight', () => {
       playerColor: 'b',
       mode: 'duel',
       opponentKey: 'kallistos-law',
-    })).toMatch(/Kallistos prophylaxis/)
+    })).toMatch(/Kallistos's prophylaxis/)
 
     expect(moveInsightFor({
       move: { san: 'e4', from: 'e2', to: 'e4', piece: 'p' },
@@ -131,7 +131,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c4-match-nysa',
-    })).toMatch(/Nysa frontier/)
+    })).toMatch(/Nysa's frontier/)
 
     expect(moveInsightFor({
       move: { san: 'Nf3', from: 'g1', to: 'f3', piece: 'n' },
@@ -140,7 +140,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'cassian-paradox',
-    })).toMatch(/Cassian paradox/)
+    })).toMatch(/Cassian's paradox/)
   })
 
   it('names fianchetto development as delayed ownership', () => {
@@ -152,7 +152,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'match',
       opponentKey: 'c4-match-nysa',
-    })).toMatch(/Nysa frontier/)
+    })).toMatch(/Nysa's frontier/)
   })
 
   it('adds duel-mode doctrine nudges when heuristics are quiet', () => {
@@ -163,7 +163,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'kallistos-law',
-    })).toMatch(/Duel midgame.*Kallistos prophylaxis/)
+    })).toMatch(/Duel midgame.*Kallistos's prophylaxis/)
 
     expect(moveInsightFor({
       move: { san: 'Re1', from: 'a1', to: 'e1', piece: 'r' },
@@ -172,7 +172,7 @@ describe('move insight', () => {
       playerColor: 'w',
       mode: 'duel',
       opponentKey: 'alexion-mentor',
-    })).toMatch(/Duel clock.*Alexion law/)
+    })).toMatch(/Duel clock.*Alexion's law/)
   })
 
   it('keeps graded ok/good duel tips above generic doctrine nudges', () => {
@@ -184,7 +184,7 @@ describe('move insight', () => {
       mode: 'duel',
       quality: 'ok',
       opponentKey: 'alexion-mentor',
-    })).toMatch(/Held against Alexion law/)
+    })).toMatch(/Held against Alexion's law/)
 
     expect(moveInsightFor({
       move: { san: 'Re1', from: 'a1', to: 'e1', piece: 'r' },

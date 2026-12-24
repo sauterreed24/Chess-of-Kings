@@ -50,6 +50,7 @@ import {
   MENTOR_PREGAME,
   RIVAL_TAG_COPY,
   STUDY_LINE_GUIDE,
+  studyMomentGuide,
   TACTICAL_PULSE_COPY,
   TRAINING_PLAN_COPY,
 } from '../data/strings'
@@ -384,10 +385,12 @@ export class GameFlow {
   private scoredOutcome: MatchOutcome = null
   /** Taken back after the result was recorded. */
   private studying = false
+  /** The position before the costliest move, and what to say there (after `returnToCostliestMoment`). */
+  private studyMoment: { fen: string; guide: string } | null = null
   private rivalMemory: Record<string, RivalMemoryEntry> = {}
   private ladder: LadderRating = defaultLadderRating()
   /** Signed rating change from the most recently resolved rated game (for UI). */
-  private lastRatingDelta = 0
+  private lastRatingDelta: number | null = 0
   private sceneTendencies: PlayerTendencyProfile = {
     flankPawnPushes: 0,
     earlyQueenMoves: 0,
@@ -492,6 +495,8 @@ export class GameFlow {
       sceneTendencies: this.sceneTendencies,
       rivalResigned: this.rivalHasResigned(),
       reliefStreak: this.mode === 'match' ? this.matchReliefStreak : undefined,
+      scored: this.scoredOutcome,
+      study: this.studying,
       duel:
         this.mode === 'duel' && this.duelSession
           ? {
@@ -542,12 +547,13 @@ export class GameFlow {
       this.history = recovery.history
       this.sanLog = recovery.sanLog
       this.sanQuality = recovery.sanQuality
-      this.evalTrace = [] /* session-only; recap falls back gracefully */
+      this.evalTrace = this.sanLog.map(() => NaN) /* not saved: refilled for the recap (fillEvalTrace) */
       this.rivalResignedFen = snap.rivalResigned ? snap.fen : null
       this.sceneTendencies = { ...snap.sceneTendencies }
       this.lastCoachTip = 'Restored'
       this.sessionRecoveredNotice = true
-      this.restoreScoredOutcome()
+      this.restoreScoredOutcome(snap)
+      this.restoreRecap()
       return true
     }
 
@@ -559,7 +565,7 @@ export class GameFlow {
     this.history = recovery.history
     this.sanLog = recovery.sanLog
     this.sanQuality = recovery.sanQuality
-    this.evalTrace = [] /* session-only; recap falls back gracefully */
+    this.evalTrace = this.sanLog.map(() => NaN) /* not saved: refilled for the recap (fillEvalTrace) */
     this.rivalResignedFen = snap.rivalResigned && snap.mode === 'match' ? snap.fen : null
     /* Keep the attempt's frozen relief step: a loss recorded and then undone
        before the reload must not ease this same game. */
@@ -570,26 +576,35 @@ export class GameFlow {
     this.lastCoachTip = 'Restored'
     this.sessionRecoveredNotice = true
     this.restoreScoredOutcome(
+      snap,
       snap.mode === 'match' &&
         typeof snap.reliefStreak === 'number' &&
         sc.type === 'match' &&
         Math.min(SAVED_RELIEF_STREAK_CAP, this.reliefStreakFor(sc.id)) > Math.min(SAVED_RELIEF_STREAK_CAP, snap.reliefStreak),
     )
+    this.restoreRecap()
     return true
   }
 
   /**
-   * One game is scored once across a reload, from fields the save already has.
-   * A saved finished board is this game's record when the latest history entry
+   * One game is scored once across a reload. The snapshot says so itself
+   * (`scored`, `study`); a save from before v0.5.151 lacks those fields and is
+   * read from what it does have, as follows. A saved finished board is this game's record when the latest history entry
    * for this rival has the board's result and length (every result is recorded
    * before the save). Any other finished board is a study line of that entry:
    * still scored as it was, no Advance. A saved unfinished match whose loss
    * streak has grown since it began (only a recorded loss grows it) is a
-   * take-back of that loss. Not inferable without a new field: an unfinished
-   * take-back from a recorded draw, or from a duel loss, reloads as unscored.
+   * take-back of that loss. In those older saves an unfinished take-back from
+   * a recorded draw, or from a duel loss, still reloads as unscored.
    */
-  private restoreScoredOutcome(lossSinceStart = false) {
+  private restoreScoredOutcome(snap: InProgressSnapshot, lossSinceStart = false) {
     const board = this.boardMatchOutcome()
+    /* Only a finished board can carry a win: a win is never taken back. */
+    if (snap.scored && (snap.scored !== 'win' || board === 'win')) {
+      this.scoredOutcome = snap.scored
+      this.studying = snap.scored !== 'win' && (snap.study === true || board !== snap.scored)
+      return
+    }
     const last = board ? this.latestRecordForThisGame() : null
     if (board && last && (last.outcome !== board || last.moves !== this.sanLog.length) && last.outcome !== 'win') {
       this.scoredOutcome = last.outcome
@@ -598,6 +613,34 @@ export class GameFlow {
     }
     this.scoredOutcome = lossSinceStart ? 'loss' : board
     this.studying = lossSinceStart && board !== 'loss'
+  }
+
+  /** A finished game reloaded: its verdict sheet teaches a verified lesson again. The refilled
+      trace is shallower than live play's, so a long game may get another of its costly moves. */
+  private restoreRecap() {
+    if ((this.mode !== 'match' && this.mode !== 'duel') || this.studying || !this.boardMatchOutcome()) return
+    this.fillEvalTrace()
+    this.queueCostliestLesson()
+    this.lastRatingDelta = this.latestRecordForThisGame()?.ratingDelta ?? null
+  }
+
+  /** Score the plies played before a reload (the trace is not saved): one shallow probe each. */
+  private fillEvalTrace() {
+    this.evalTrace.forEach((v, i) => {
+      const fen = this.history[i + 1]
+      if (!Number.isNaN(v) || !fen) return
+      const { score } = searchFen(fen, { maxDepth: 1, maxNodes: 2000, maxTimeMs: 1000 })
+      this.evalTrace[i] = Math.max(-1200, Math.min(1200, fen.split(' ')[1] === 'w' ? score : -score))
+    })
+  }
+
+  private queueCostliestLesson() {
+    this.pendingCostliest = {
+      sanLog: [...this.sanLog],
+      evalTrace: [...this.evalTrace],
+      history: [...this.history],
+      playerColor: this.playerColor,
+    }
   }
 
   /** Latest history entry for the rival on this board (match scene, or duel variant and opponent). */
@@ -657,13 +700,17 @@ export class GameFlow {
     return { ...this.ladder }
   }
 
-  /** Signed rating change from the most recently resolved rated game. */
-  getLastRatingDelta(): number {
+  /** Signed rating change of the last scored game; null after a reload of a game saved without it. */
+  getLastRatingDelta(): number | null {
     return this.lastRatingDelta
   }
 
   getUnlockedTitles(): string[] {
     return [...this.titleUnlocks]
+  }
+
+  getArchiveNotes(): string[] {
+    return [...this.codexUnlocks]
   }
 
   getChronicleEchoes(): string[] {
@@ -878,10 +925,7 @@ export class GameFlow {
 
     this.cancelAiTimer()
     resetAiGameContext()
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
+    this.clearRecap()
     this.lastResolvedOutcomeKey = this.scoredOutcome = null
     this.studying = false
     this.rivalResignedFen = null
@@ -968,10 +1012,7 @@ export class GameFlow {
   refreshScene() {
     this.cancelAiTimer()
     resetAiGameContext()
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
+    this.clearRecap()
     this.lastCoachTip = null
     this.lastResolvedOutcomeKey = this.scoredOutcome = null
     this.studying = false
@@ -1517,10 +1558,7 @@ export class GameFlow {
   rematchAtFullStrength(): boolean {
     if (!this.fullStrengthOffer()) return false
     this.snapshots.clearPendingSnapshot()
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
+    this.clearRecap()
     this.fullStrengthSceneId = this.currentScene().id
     this.refreshScene()
     return true
@@ -1654,6 +1692,7 @@ export class GameFlow {
     if (this.lastResolvedOutcomeKey === key) return
     this.lastResolvedOutcomeKey = key
     this.scoredOutcome = outcome
+    this.studyMoment = null
 
     const sourceId = this.mode === 'duel'
       ? this.duelSession?.variant.id ?? 'duel'
@@ -1665,6 +1704,7 @@ export class GameFlow {
       ? this.duelSession?.roster.opponentName ?? 'Duel Opponent'
       : this.matchScene?.opponentName ?? 'Opponent'
 
+    this.fillEvalTrace()
     const recapInput = {
       sanLog: this.sanLog,
       sanQuality: this.sanQuality,
@@ -1688,6 +1728,7 @@ export class GameFlow {
       moves: this.sanLog.length,
       styleGrade: styleGradeFromPayload(recapInput),
       turningPointSan,
+      turningPly: turningIdx,
       replaySans: replay.sans,
       replayStartFen: replay.startFen,
       accuracy: accuracy ?? undefined,
@@ -1726,9 +1767,10 @@ export class GameFlow {
       calibrationRating: updateRivalCalibrationRating(prev.calibrationRating, outcome),
     }
 
+    const entry = this.matchHistory[this.matchHistory.length - 1]!
     const prevRating = this.ladder.rating
     this.ladder = applyRatingResult(this.ladder, this.currentOpponentRating(), outcome, accuracy)
-    this.lastRatingDelta = this.ladder.rating - prevRating
+    this.lastRatingDelta = entry.ratingDelta = this.ladder.rating - prevRating
 
     /* Let the rival react in their own voice — they should feel like a
        player who remembers you, not an engine with a label. */
@@ -1758,14 +1800,16 @@ export class GameFlow {
 
     this.lastCostliestLine = null
     this.lastCostliestPly = null
-    this.pendingCostliest = {
-      sanLog: [...this.sanLog],
-      evalTrace: [...this.evalTrace],
-      history: [...this.history],
-      playerColor: this.playerColor,
-    }
+    this.queueCostliestLesson()
 
     this.persist()
+  }
+
+  private clearRecap() {
+    this.lastRivalRemark = null
+    this.lastCostliestLine = null
+    this.lastCostliestPly = null
+    this.pendingCostliest = null
   }
 
   /** Rival's post-game line for the verdict recap (null when none). */
@@ -1891,10 +1935,7 @@ export class GameFlow {
     if (this.mode === 'match' || this.mode === 'puzzle' || this.mode === 'calibration') {
       this.snapshots.clearPendingSnapshot()
       this.fullStrengthSceneId = null /* a finished game: back to the normal relief rule */
-      this.lastRivalRemark = null
-      this.lastCostliestLine = null
-      this.lastCostliestPly = null
-      this.pendingCostliest = null
+      this.clearRecap()
       this.refreshScene()
       return true
     }
@@ -2146,6 +2187,7 @@ export class GameFlow {
     if (this.isPuzzleProofLost()) {
       return BOARD_GUIDE.slipped
     }
+    if (this.studying && this.studyMoment?.fen === this.chess.fen()) return this.studyMoment.guide
     if (this.studying) return STUDY_LINE_GUIDE[this.scoredOutcome as 'loss' | 'draw']
     if (this.boardIsOver() || (this.mode === 'puzzle' && this.puzzleSolved())) {
       /* Only a win advances a match scene: after a loss or draw there is no
@@ -2741,10 +2783,7 @@ export class GameFlow {
   resetChessScene() {
     this.cancelAiTimer()
     this.lastCoachTip = null
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
+    this.clearRecap()
     this.lastResolvedOutcomeKey = this.scoredOutcome = null
     this.studying = false
     this.sessionRecoveredNotice = false /* a fresh board is no longer the restored game */
@@ -2810,13 +2849,37 @@ export class GameFlow {
       }
       if (targetIdx < 0) return
     }
+    this.rewindTo(targetIdx)
+  }
 
+  /**
+   * Move number of the finished game's costliest move when the board can go
+   * back there: a verified lesson after a loss or a draw that may be taken back.
+   */
+  costliestMoveNumber(): number | null {
+    const ply = this.lastCostliestPly
+    if (ply === null || !this.scoredOutcome || this.isFinalOverTheBoard()) return null
+    /* Numbered from this board's first move, like the ledger and the lesson line:
+       a scene's FEN may start its own counter later (c1-boss at 2). */
+    return ply < this.sanLog.length ? Math.floor(ply / 2) + 1 : null
+  }
+
+  /** Put the board back to just before the costliest move, as a study line (nothing more is scored). */
+  returnToCostliestMoment(): boolean {
+    const ply = this.lastCostliestPly
+    const lesson = this.lastCostliestLine
+    if (ply === null || !lesson || this.costliestMoveNumber() === null) return false
+    this.studyMoment = { fen: this.history[ply]!, guide: studyMomentGuide(lesson) }
+    this.rewindTo(ply)
+    return true
+  }
+
+  /** Step the board back to `history[targetIdx]`; after a recorded result this opens a study line. */
+  private rewindTo(targetIdx: number) {
+    const sc = this.currentScene()
     this.cancelAiTimer()
     this.lastCoachTip = null
-    this.lastRivalRemark = null
-    this.lastCostliestLine = null
-    this.lastCostliestPly = null
-    this.pendingCostliest = null
+    this.clearRecap()
     this.lastResolvedOutcomeKey = null
     /* Taking back a recorded loss or draw is allowed (study it), but the game
        stays scored: what follows is a study line (playtest RP2/BI-3). */
@@ -2825,32 +2888,24 @@ export class GameFlow {
     this.lastAiMoveKey = null
     this.boardSelection = emptyBoardSelection()
 
-    const stepsToPop = this.history.length - 1 - targetIdx
-    const undonePlayerSan = targetIdx < this.sanLog.length ? this.sanLog[targetIdx]! : null
-    const halfMoveCountAfterPlayerPly = targetIdx + 1
-    const fenBeforeUndonePlayerPly = this.history[targetIdx] ?? null
-
-    for (let k = 0; k < stepsToPop; k++) {
+    /* Newest first: take each undone player move's habit counts back out. */
+    while (this.history.length - 1 > targetIdx) {
       this.history.pop()
-      if (this.sanLog.length > 0) this.sanLog.pop()
-      if (this.sanQuality.length > 0) this.sanQuality.pop()
-      if (this.evalTrace.length > 0) this.evalTrace.pop()
+      const san = this.sanLog.pop()
+      this.sanQuality.pop()
+      this.evalTrace.pop()
+      const before = this.history[this.history.length - 1]!
+      if (san && (this.mode === 'freeplay' || before.split(' ')[1] === this.playerColor)) {
+        this.revertTendencyIncrementsForUndonePly(san, this.history.length, before)
+      }
     }
-
     if (this.mode === 'calibration') {
       this.calibrationMoves = Math.max(0, this.calibrationMoves - 1)
     }
-
-    const fen = this.history[this.history.length - 1]!
-    this.chess.load(fen)
-
-    if (undonePlayerSan && fenBeforeUndonePlayerPly) {
-      this.revertTendencyIncrementsForUndonePly(
-        undonePlayerSan,
-        halfMoveCountAfterPlayerPly,
-        fenBeforeUndonePlayerPly,
-      )
-    }
+    /* The rival's opening script goes back with the board: no sixth line at move one. */
+    const rivalPlies = this.history.slice(1).filter((fen) => fen.split(' ')[1] === this.playerColor).length
+    this.scriptedMoveIndex = Math.min(this.scriptedMoveIndex, rivalPlies)
+    this.chess.load(this.history[this.history.length - 1]!)
 
     this.board?.draw(this.chess, null, {
       mode: this.mode === 'duel' ? 'solo' : sc.type === 'freeplay' ? 'free' : 'solo',

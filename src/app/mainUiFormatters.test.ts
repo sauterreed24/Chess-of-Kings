@@ -13,7 +13,6 @@ import {
   gradeScore,
   labelForSpeaker,
   performanceDeltaLines,
-  dynamicTrainingTitle,
   sceneTypeLabel,
   speakerCadenceMs,
   speakerSigilFor,
@@ -177,14 +176,6 @@ describe('mainUiFormatters', () => {
     }
     const lines = performanceDeltaLines([], latest)
     expect(lines.some((l) => l.includes('Baseline filed'))).toBe(true)
-  })
-
-  it('dynamicTrainingTitle keeps reward drills playable', () => {
-    expect([0, 1, 2].map(dynamicTrainingTitle)).toEqual([
-      'Next Rematch Focus',
-      'Adaptive Drill',
-      'Refinement File',
-    ])
   })
 
   it('performanceDeltaLines explains speed, quality, and rival pressure', () => {

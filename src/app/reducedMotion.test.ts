@@ -102,7 +102,7 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('collapses the chapter crawl on compact live boards', () => {
     expect(CSS).toMatch(
-      /@media \(max-width: 960px\)[\s\S]*?\.screen-play--board-scene \.play-crawl \.chapter-label,/,
+      /@media \(max-width: 960px\)[\s\S]*?\.screen-play--slim \.play-crawl \.chapter-label,/,
     )
   })
 
@@ -170,7 +170,8 @@ describe('Alexandrine Imperial state polish', () => {
   it('keeps the shared Long Reign atlas inlay lightweight and perf-aware', () => {
     expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before/)
     expect(CSS).toMatch(/repeating-conic-gradient\(from 45deg/)
-    expect(CSS).toMatch(/linear-gradient\(116deg, #0000 21%, #e8c97e38/)
+    /* Hard diagonal streaks cut across text and were removed (PASS 159). */
+    expect(CSS).not.toMatch(/linear-gradient\(116deg/)
     expect(CSS).toMatch(/:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.24/s)
     expect(CSS).toMatch(/html\.perf-lean\s+:is\(\.chapters-wrap,\.duel-panel,\.manuscript-panel,\.reward-sheet\)::before\s*\{[^}]*opacity:\s*0\.08/s)
   })

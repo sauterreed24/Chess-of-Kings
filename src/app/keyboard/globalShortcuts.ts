@@ -2,8 +2,8 @@
  * Global keyboard shortcuts attached to `window`:
  *
  * - **Escape**: routed through {@link import('../escapeKeyRouting').routeEscapeKey}.
- *   Closes the reward overlay if open, otherwise exits the lab to the
- *   chapters screen, otherwise no-op.
+ *   Closes the reward overlay if open, otherwise puts a selected piece back,
+ *   otherwise exits the lab to the chapters screen, otherwise no-op.
  * - **Enter / Space**: when the lab is active and focus is NOT on the
  *   chess board or promotion panel, advances the current scene if
  *   {@link GlobalShortcutDeps.canAdvance} permits.
@@ -28,6 +28,8 @@ export interface GlobalShortcutDeps {
   /** True while a just-opened sheet ignores Escape (held or doubled key). */
   rewardOverlayJustOpened?(): boolean
   isLabActive(): boolean
+  /** Put a picked-up piece back; false when none was selected. */
+  clearSelection?(): boolean
   closeRewardOverlay(): void
   exitLab(): void
   canAdvance(): boolean
@@ -89,6 +91,7 @@ export function handleGlobalKey(e: KeyboardEvent, deps: GlobalShortcutDeps): boo
     }
     if (action === 'exit-lab') {
       e.preventDefault()
+      if (deps.clearSelection?.()) return true
       deps.exitLab()
       return true
     }

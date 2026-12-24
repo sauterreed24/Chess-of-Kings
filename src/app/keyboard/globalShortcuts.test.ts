@@ -87,6 +87,20 @@ describe('handleGlobalKey', () => {
     expect(deps.exitLab).toHaveBeenCalledTimes(1)
   })
 
+  it('Escape puts a picked-up piece back first; the next one leaves the passage', () => {
+    let held = true
+    const clearSelection = vi.fn(() => {
+      const had = held
+      held = false
+      return had
+    })
+    const deps = makeDeps({ isLabActive: () => true, clearSelection })
+    expect(handleGlobalKey(makeKey('Escape'), deps)).toBe(true)
+    expect(deps.exitLab).not.toHaveBeenCalled()
+    expect(handleGlobalKey(makeKey('Escape'), deps)).toBe(true)
+    expect(deps.exitLab).toHaveBeenCalledTimes(1)
+  })
+
   it('Escape is a no-op when nothing is open', () => {
     const deps = makeDeps()
     const e = makeKey('Escape')

@@ -63,12 +63,6 @@ Prax/Elara to **Kallistos** (C1 = 1); C10 1.00/0.94/0; all other game checks as 
 All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0.03.
 
 ## Backlog (top first)
-00. **Do first next session (owner asked, 2026-12-16): the optional "scored" snapshot field.** An
-   unfinished study line taken back from a recorded *draw* or *duel loss* reloads as an unscored game
-   (a later win there counts and advances). Add an optional in-progress snapshot field (e.g.
-   `scored?: 'loss' | 'draw' | 'win'`) written with the snapshot and read in `restoreScoredOutcome`;
-   older saves without it keep today's inference, older app versions ignore it. Tests: draw → take
-   back → reload unfinished → win does not count (match and duel); old save shapes still load.
 0. **Third tries are hard for club players** (session 8): with 6 series per rival the club bot
    clears 100/132 series within 3 tries; Helia 2/6, Kallistos/Vega/Ch. I boss/Iota/Soren 3/6. The
    2-series C1 picks one of them by chance (the "Kallistos wall" was that). Third-try relief (relief
@@ -80,30 +74,17 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
    the pawn. Bot limitation (a human or Hint would push). Fix the bot only if it hides a game issue.
 0e. (low) An in-progress save that is a dead draw under Pass 157's rule restores as a drawn, locked
    board without recording the draw (only games open across the update).
-0b. Playtest leftovers (verified real, not yet fixed, session 7): story text clipped in a nested
-   scroll box and Advance skips the unread part; disabled "Prove" looks like the primary button;
-   keyboard focus falls to `<body>` entering the play screen; Escape with a piece selected opens the
-   leave dialog; player's own moves never spoken; play screen aria-modal without a focus trap;
-   eval-bar minus sign clipped; last-move ring faint on cream squares; landscape squares ~31 px;
-   reload loses the recap lesson; returning to a beaten rival replays the whole chapter.
-0f. **Session 9 playtest leftovers (verified real, not yet fixed)** — high: board focus ring
-   ~1.2:1 on cream squares (KS9-2). Medium: first reward "Skin Unlocked: Commonwealth Royal" unlocks
-   nothing (RP5); reload changes the verdict sheet's turning point and shows rating change 0 (RP6,
-   BI-6); Duel archive shows 0-0-0 against a rival met in the campaign (RP7); 360×640 squares 32 px
-   (KS9-4); title plates look tappable, real call to action below the fold (KS9-5, NP10);
-   screen-reader flood ~6 polite messages per ply (KS9-6); Advance/Prove accessible name hides the
-   disabled reason (KS9-7); "I developed. I castled." when Amara never castled (FLC-3); "Sealed" means
-   locked and finished (FLC-4); broken coach grammar "Amara symmetry punishes…" (FLC-5); Edred's title
-   vs lines, ladder dots "1 2 M 4 B C" (FLC-6); verdict training card renames itself (FLC-7); opening
-   script plays past a mate in one (FLC-8); touch drag scrolls the screen (BI-4); promotion picker
-   detaches on rotate (BI-5); Android Back leaves the game with a sheet open (BI-7). Low: NP6–NP9,
-   RP8, RP9, KS9-8, KS9-9, FLC-11, BI-8. Details: session-9 scratch `playtest.json`.
-0g. **Session 9 review leftovers**: an *unfinished* study line from a recorded draw or a duel loss
-   reloads as an unscored game (needs an optional snapshot field — see Decisions); a reload during the
-   landing beat brings the sheet back without its reward cards (pending rewards live in memory;
-   pre-existing); a finished duel-loss board re-shows its sheet on every reload (pre-existing); a
-   move that improves a lost position but stays below −5 gets no `!`; a 35-pawn deficit and a mate
-   both land on the −30 grading floor (pre-existing, extreme).
+0b. **Leftovers after session 10** (verified real, not fixed): 360×640 squares 32 px and landscape
+   ~31 px (KS9-4); play screen aria-modal without a focus trap; eval-bar minus sign clipped; returning
+   to a beaten rival replays the whole chapter; a reload during the landing beat brings the sheet back
+   without its reward cards; a finished duel-loss board re-shows its sheet on every reload; Edred's
+   title v lines (FLC-6, part); low items NP6–NP9, RP8, RP9, KS9-8, KS9-9, FLC-11, BI-8.
+0f. **Session 10 review leftovers** (low): after a reload the lesson is re-read from depth-1 probes, so a
+   long game may name another costly move (1 of 13 simulated); when the game is the first page of its
+   window, Back needs a second press to leave once everything is closed; an opening script may still
+   ignore a hanging queen (left on purpose: only mate in one overrides a script).
+0g. PR 180 (visual polish by another agent, based on v0.5.147) is still open. Session 10 redid its square
+   light, streaks and title glyph on current main: close it or take what is left.
 1. **Ramp is flat** (C3 0.22 / 0.50; ±0.3 noise): the club bot loses the first try to most
    rivals from Edred (3rd) on. `early-relief` lifts it to 0.68 (tune). Otherwise re-order/re-tier
    rivals as a trial.
@@ -181,6 +162,12 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   the broken one; C3 "too coarse" and the true-marks diagnosis were evaluator artifacts).
 
 ## Playbook (provisional unless marked)
+- An element added to `.board-stage` takes a grid row even at 0×0: the shared-gradient `<svg>` pushed the
+  landscape board 30 px down. C14's dossier line caught it, no test did. Run all four viewports. (session 10)
+- jsdom cannot see layout, focus loss on hide, or `inert`/visibility: anything about focus on entry or a
+  hidden panel needs a Playwright test. Three focus bugs passed unit tests. (session 10)
+- In Playwright, `boundingBox()` + `mouse.move` measures a sheet mid-slide; use `hover()`. (session 10)
+- CSS room: hard-stop diagonal gradients were both ugly and ~20 B gzip each. (session 10)
 - Builder briefs must include `npm run test:e2e` (or the scratch config pointing Playwright at
   `/opt/pw-browsers/chromium_headless_shell` — the local `@playwright/test` wants another revision) and
   `node eval/boardJump.mjs` (its fixture needs port 4173). (session 9)
@@ -241,10 +228,13 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 
 ## Decisions for me
 - **coach-up trial** (session 9): keep it off, make it the default, or drop it? (open)
+- **PR 180**: close it, or rebase what is left of it? (open, session 10)
 - *(Decided 2026-12-16: the owner approved merging Pass 158 and asked for the optional save field
   next session — now Backlog item 00.)*
 
 ## Checks for me (need a human or a real device)
+- Session 10: drag a piece with your finger on a real phone (iOS Safari was not tested); does the piece
+  above the fingertip feel right? Does "Read on" help, or is it one press too many?
 - Session 9: does the ~0.75 s beat before the verdict sheet feel right after a mate, and the reward
   chime after the victory sting? Is "Start this game over?" on Reset welcome or a nag? Try
   `?try=coach-up` on your phone.
@@ -255,6 +245,17 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
 - Real phone engine speed (eval assumes 150 nodes/ms); feel, look and sound of the board.
 
 ## Log
+### Session 10 (Pass 159, v0.5.151) — one round, owner: "improve over a long horizon and merge" (gain: landscape story lines 1→~7; study lines rescored after a reload 1→0; leftovers fixed: 17 of session 9, 7 of session 7)
+- First the owner's save field (`scored`, `study`), then the idea it opened: *Try again from move N*.
+- Then the verified leftovers of sessions 7 and 9: rewards and records, dialogue, speech, focus, drag,
+  Back/Escape, rotate, title, square light.
+- Evaluator (`s10-quick` v `s9-f1-quick`): every check identical but one more flagged mark (158→159).
+  Mate in one over a script is rare in bot games. C14 0 px at four sizes, dossier +117/+12/+6/+8.
+- Two independent reviewers (flow/data; input/layout in a real browser) found 9 issues, 7 fixed: wrong move
+  number in scenes whose FEN starts late, the script not rewinding, Back unguarded on a board opened by
+  itself or after a drag, invisible hint on the blocked button, calibration end not spoken, focus lost on
+  phones, blocked button without a reason on phones.
+
 ### Session 9 (Pass 158, v0.5.150) — one round (gain: lost-position `!` 529→0; double-recorded games 1→0; one-tap wipes 3→0; double-tap skips 1→0; sheet over the flying piece → after it lands)
 - Baseline: main = `s8-default-*` code; quick tune `s9-quick-base` (walls 0, skill gap 0.84, ramp 0.30,
   unfinished 0/143). Quick mode took 436 s, not ~2 min.

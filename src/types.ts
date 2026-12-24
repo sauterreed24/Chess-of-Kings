@@ -273,6 +273,10 @@ export interface MatchHistoryEntry {
   /** Engine-graded precision 0–100 for the player's moves (absent on
       short games and on entries written before this field existed). */
   accuracy?: number
+  /** Rating change and turning-point ply as the verdict showed them, so a
+      reload shows the same ones (optional, v0.5.151). */
+  ratingDelta?: number
+  turningPly?: number
 }
 
 export type SavedMoveQuality =
@@ -310,6 +314,11 @@ export interface InProgressSnapshot {
   rivalResigned?: true
   /** Rematch-relief streak frozen for this campaign attempt (match only). */
   reliefStreak?: number
+  /** This game's recorded result, so a reload never scores it twice (match/duel).
+      Saves from before v0.5.151 lack it: the result is then inferred. */
+  scored?: 'win' | 'loss' | 'draw'
+  /** Taken back after that result was recorded: a study line (with `scored`). */
+  study?: true
 }
 
 export interface DuelVariant {

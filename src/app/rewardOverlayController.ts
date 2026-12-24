@@ -4,7 +4,11 @@ function focusFirstOverlayControl(root: HTMLElement) {
   const sel =
     'button:not([disabled]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
   /* A sheet can name its default action (e.g. Advance beside an optional rematch). */
-  const el = root.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ?? root.querySelector<HTMLElement>(sel)
+  /* Then the action row; an optional button up in the recap ("Try again") never takes the default. */
+  const el =
+    root.querySelector<HTMLElement>('[data-autofocus]:not([disabled])') ??
+    root.querySelector<HTMLElement>('.reward-actions button:not([disabled])') ??
+    root.querySelector<HTMLElement>(sel)
   if (!el) return
   /* A sticky action row is always in view, so focusing it must not scroll a
      tall verdict sheet to its foot: the recap (arc, lesson) opens first. */

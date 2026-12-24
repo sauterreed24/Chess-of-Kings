@@ -386,3 +386,97 @@ describe('showRewardBundles html', () => {
     expect(html).not.toContain('Quick Rematch')
   })
 })
+
+describe('try again from the costliest move', () => {
+  const lossFlow = (extra: Record<string, unknown>) =>
+    ({
+      ...createRewardFlowWithoutHistory(),
+      getLatestMatchHistoryEntry: () => ({ id: 'm1', mode: 'match', outcome: 'loss', timestamp: 1, moves: 24, styleGrade: 'C', turningPointSan: 'Qh5' }),
+      getLastRivalRemark: () => null,
+      getCostliestMomentLine: () => '12. Nf6 cost about 3.1 pawns — the archive preferred Bd3.',
+      getCostliestMomentPly: () => 22,
+      costliestLessonPending: () => true,
+      costliestMoveNumber: () => 12,
+      ...extra,
+    }) as unknown as GameFlow
+  const recap = { sanLog: ['e4'], evalTrace: [], sanQuality: [], playerColor: 'w', matchOutcome: 'loss', status: 'Checkmate', canRetry: true } as unknown as ChessUiPayload
+
+  function openSheet(flow: GameFlow) {
+    const root = document.createElement('div')
+    const callbacks = {
+      openRewardOverlay: (html: string, setup?: (r: HTMLDivElement) => void) => {
+        root.innerHTML = html
+        setup?.(root)
+      },
+      closeRewardOverlay: vi.fn(),
+      openLab: vi.fn(),
+      updateAdvance: vi.fn(),
+      maybeShowPendingChapterPrompt: vi.fn(),
+      clearLatestRecap: vi.fn(),
+    }
+    showRewardBundles([], flow, recap, { playEventSfx: vi.fn() } as unknown as SfxController, { say: vi.fn() } as unknown as Announcer, callbacks)
+    return { root, callbacks, button: () => root.querySelector<HTMLButtonElement>('#btn-reward-moment')! }
+  }
+
+  it('appears with the verified lesson, names the move, and ignores the opening double tap', () => {
+    vi.useFakeTimers()
+    try {
+      const returnToCostliestMoment = vi.fn(() => true)
+      const { root, callbacks, button } = openSheet(lossFlow({ returnToCostliestMoment }))
+      expect(button().hidden).toBe(true)
+      vi.advanceTimersByTime(60)
+      expect(root.querySelector<HTMLElement>('.recap-study')!.hidden).toBe(false)
+      expect(button().hidden).toBe(false)
+      expect(button().textContent).toBe('Try again from move 12')
+      button().click()
+      expect(returnToCostliestMoment).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(400)
+      button().click()
+      expect(returnToCostliestMoment).toHaveBeenCalledOnce()
+      expect(callbacks.closeRewardOverlay).toHaveBeenCalledOnce()
+      expect(callbacks.updateAdvance).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('stays hidden when the board cannot go back (a win, or a dead draw)', () => {
+    vi.useFakeTimers()
+    try {
+      const { root, button } = openSheet(lossFlow({ costliestMoveNumber: () => null }))
+      vi.advanceTimersByTime(60)
+      expect(root.querySelector<HTMLElement>('.recap-study')!.hidden).toBe(false)
+      expect(button().hidden).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('the sheet shows the filed verdict', () => {
+  const sheet = (over: Record<string, unknown>, delta: number | null) =>
+    buildRewardOverlayHtml(
+      {
+        ...createRewardFlowWithoutHistory(),
+        getLadderRating: () => ({ rating: 814, peak: 828, rated: 1 }),
+        getLastRatingDelta: () => delta,
+        getLatestMatchHistoryEntry: () => ({ id: 'm', mode: 'match', outcome: 'loss', timestamp: 1, moves: 4, styleGrade: 'C', turningPointSan: 'e4', turningPly: 0, ...over }),
+        getLastRivalRemark: () => null,
+        getCostliestMomentLine: () => null,
+        getCostliestMomentPly: () => null,
+      } as unknown as GameFlow,
+      [],
+      { sanLog: ['e4', 'e5', 'Qh5', 'g6'], evalTrace: [], sanQuality: ['good', null, 'blunder', null], playerColor: 'w', matchOutcome: 'loss', status: 'x', canRetry: true } as unknown as ChessUiPayload,
+    )
+
+  it('uses the recorded turning point for this game only', () => {
+    expect(sheet({}, -14)).toContain('Turning point:</strong> 1. e4')
+    expect(sheet({ moves: 30 }, -14)).toContain('Turning point:</strong> 2. Qh5')
+    expect(sheet({ turningPly: undefined }, -14)).toContain('Turning point:</strong> 2. Qh5')
+  })
+
+  it('leaves an unknown rating change out', () => {
+    expect(sheet({}, -14)).toContain('>-14</span>')
+    expect(sheet({}, null)).not.toContain('reward-rating__delta')
+  })
+})

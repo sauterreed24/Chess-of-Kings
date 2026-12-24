@@ -238,7 +238,7 @@ describe('applyChessUi', () => {
     expect(announcer.say).toHaveBeenCalledWith('Proof sealed. Advance when ready.')
   })
 
-  it("speaks the rival's reply for screen-reader players, but not the player's own move", () => {
+  it("speaks both sides' moves for screen-reader players, each once", () => {
     const chess = new Chess()
     chess.move('e4')
     const dom = refs()
@@ -252,7 +252,7 @@ describe('applyChessUi', () => {
     }
     const cb = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     applyChessUi({ ...payload(chess), playerColor: 'w', calibration: undefined, sanLog: ['e4'] }, rt, cb)
-    expect(announcer.say).not.toHaveBeenCalled()
+    expect(announcer.say).toHaveBeenCalledExactlyOnceWith('White pawn e2 to e4.')
 
     chess.move('d5')
     applyChessUi({ ...payload(chess), playerColor: 'w', calibration: undefined, sanLog: ['e4', 'd5'] }, rt, cb)
@@ -262,6 +262,16 @@ describe('applyChessUi', () => {
     announcer.say.mockClear()
     applyChessUi({ ...payload(chess), playerColor: 'w', calibration: undefined, sanLog: ['e4', 'd5'] }, rt, cb)
     expect(announcer.say).not.toHaveBeenCalled()
+  })
+
+  it('says when the calibration board has its last move: Advance is open', () => {
+    const chess = new Chess()
+    chess.move('g3')
+    const announcer = { say: vi.fn(), clear: vi.fn() }
+    const rt = { dom: refs(), play: createMountPlayState(), getFlow: () => null, sfx: createSfxController({ enabled: false }), announcer }
+    const cb = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
+    applyChessUi({ ...payload(chess), playerColor: 'w', calibration: { current: 4, target: 4 }, sanLog: ['g3'] }, rt, cb)
+    expect(announcer.say).toHaveBeenCalledExactlyOnceWith('White pawn g2 to g3. Proof sealed. Advance when ready.')
   })
 
   it('folds a mating reply into the single outcome announcement', () => {
@@ -1029,7 +1039,7 @@ describe('applyChessUi — trial coach-up', () => {
         sanQuality: [null, null],
         canUndo: true,
         canHint: true,
-        coachTip: 'Developed — Amara symmetry punishes a half-built army.',
+        coachTip: 'Developed — Amara\'s symmetry punishes a half-built army.',
         aiPersona,
         boardGuide: 'Open the center',
       },

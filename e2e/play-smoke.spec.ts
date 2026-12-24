@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
 test('calibration board registers a pawn move from skip-ahead', async ({ page }) => {
@@ -108,11 +109,18 @@ async function advance(page: Page) {
         q('#board-guide')?.textContent,
         q('#btn-next')?.getAttribute('aria-label'),
         (q('#btn-next') as HTMLButtonElement | null)?.disabled,
+        body?.scrollTop,
       ].join('|')
     })
-  const before = await sig()
-  await page.locator('#btn-next').click()
-  await expect.poll(sig, { message: 'Advance press changed nothing' }).not.toBe(before)
+  /* An unread passage taller than its panel pages first ("Read on"), then advances. */
+  for (let turn = 0; turn < 30; turn++) {
+    const before = await sig()
+    const reading = /^Read on/.test((await page.locator('#btn-next').getAttribute('aria-label')) ?? '')
+    await page.locator('#btn-next').click()
+    await expect.poll(sig, { message: 'Advance press changed nothing' }).not.toBe(before)
+    if (!reading) break
+    await page.waitForTimeout(450)
+  }
   await page.waitForTimeout(450)
 }
 
@@ -5684,4 +5692,89 @@ test('offline: one online visit caches the AI worker, and the archive still answ
      (e.g. after a check); three answered moves prove offline play. */
   await expect(page.locator('#move-ledger')).toContainText(/3\.\s*\S+\s+\S+/)
   await context.setOffline(false)
+})
+
+test.describe('PASS 159: input that does what the hand expects', () => {
+  const openBoard = async (page: Page) => {
+    const state = JSON.parse(readFileSync('eval/fixtures/match-in-progress.state.json', 'utf8')) as {
+      origins: { localStorage: { name: string; value: string }[] }[]
+    }
+    const { name, value } = state.origins[0]!.localStorage[0]!
+    await page.addInitScript(([k, v]) => {
+      if (!localStorage.getItem(k!)) localStorage.setItem(k!, v!)
+    }, [name, value])
+    await page.goto('./')
+    const resume = page.locator('#btn-resume')
+    if (await resume.isVisible()) await resume.click()
+    await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
+    /* A movable piece and one of its targets, whatever the fixture's position. */
+    return page.evaluate(() => {
+      for (const cell of document.querySelectorAll<HTMLElement>('#chess-root .sq')) {
+        if (cell.style.touchAction !== 'pinch-zoom') continue
+        cell.click()
+        const target = document.querySelector<HTMLElement>('#chess-root .sq-legal')
+        if (target) {
+          cell.click()
+          return { from: cell.dataset.square!, to: target.dataset.square!, piece: cell.dataset.piece! }
+        }
+      }
+      throw new Error('no movable piece')
+    })
+  }
+
+  test('a dragged piece lands where it is dropped', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const { from, to, piece } = await openBoard(page)
+    /* hover() waits for the passage to finish sliding in. */
+    await page.locator(`[data-square="${from}"]`).hover()
+    await page.mouse.down()
+    await page.locator(`[data-square="${to}"]`).hover()
+    await expect(page.locator('body > .piece-fly')).toHaveCount(1)
+    await page.mouse.up()
+    await expect(page.locator(`[data-square="${to}"]`)).toHaveAttribute('data-piece', piece)
+    await expect(page.locator('body > .piece-fly')).toHaveCount(0)
+  })
+
+  test('Back closes the sheet, then asks before leaving the board', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await openBoard(page)
+    await page.locator('#btn-lab-kbdhelp').click()
+    await expect(page.locator('#reward-overlay')).toBeVisible()
+    await page.evaluate(() => history.back())
+    await expect(page.locator('#reward-overlay')).toBeHidden()
+    await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
+    await page.evaluate(() => history.back())
+    await expect(page.locator('#confirm-overlay')).toBeVisible()
+    await expect(page.locator('#lab-overlay')).toHaveClass(/lab-overlay--active/)
+  })
+
+  for (const [w, h] of [[390, 844], [360, 640], [844, 390]] as const) {
+    test(`a first passage is readable a page at a time at ${w}x${h}`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h })
+      await page.goto('./')
+      await page.locator('#btn-enter-archive').click()
+      await page.locator('.chapter-btn').first().click()
+      const body = page.locator('#narrative-body')
+      await expect(body).toBeFocused()
+      /* Room for several lines, not the one line landscape phones used to show. */
+      expect((await body.boundingBox())!.height).toBeGreaterThan(180)
+      await expect(page.locator('#btn-next')).toBeInViewport({ ratio: 1 })
+    })
+  }
+
+  test('keyboard focus survives the step from the last passage to the first board on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('./')
+    await page.locator('#btn-enter-archive').click()
+    await page.locator('.chapter-btn').first().click()
+    await expect(page.locator('#narrative-body')).toBeFocused()
+    const label = page.locator('.btn-advance-label')
+    for (let i = 0; i < 60 && (await label.textContent()) !== 'Prove'; i++) {
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(430) /* the double-tap guard */
+    }
+    await expect(label).toHaveText('Prove')
+    await expect(page.locator('#btn-next')).toHaveAccessibleName(/prove 4 remaining/i)
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+  })
 })

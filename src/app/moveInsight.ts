@@ -23,18 +23,18 @@ const BLACK_BACK_RANK_MINORS = new Set<Square>(['b8', 'c8', 'f8', 'g8'])
 
 function doctrineLabel(key: string | null | undefined): string | null {
   const k = key?.toLowerCase() ?? ''
-  if (k.includes('amara')) return 'Amara symmetry'
-  if (k.includes('lukas')) return 'Lukas theory'
-  if (k.includes('edred')) return 'Edred threats'
-  if (k.includes('marius')) return 'Marius structure'
-  if (k.includes('demetrios')) return 'Demetrios office'
-  if (k.includes('rowan')) return 'Rowan fire'
-  if (k.includes('vega')) return 'Vega pressure'
-  if (k.includes('alexion')) return 'Alexion law'
-  if (k.includes('kallistos')) return 'Kallistos prophylaxis'
-  if (k.includes('nysa')) return 'Nysa frontier'
-  if (k.includes('cassian')) return 'Cassian paradox'
-  if (k.includes('counterpart') || k.includes('apotheosis') || k.includes('boss')) return 'Court synthesis'
+  if (k.includes('amara')) return "Amara's symmetry"
+  if (k.includes('lukas')) return "Lukas's theory"
+  if (k.includes('edred')) return "Edred's attack"
+  if (k.includes('marius')) return "Marius's structure"
+  if (k.includes('demetrios')) return "Demetrios's office"
+  if (k.includes('rowan')) return "Rowan's fire"
+  if (k.includes('vega')) return "Vega's pressure"
+  if (k.includes('alexion')) return "Alexion's law"
+  if (k.includes('kallistos')) return "Kallistos's prophylaxis"
+  if (k.includes('nysa')) return "Nysa's frontier"
+  if (k.includes('cassian')) return "Cassian's paradox"
+  if (k.includes('counterpart') || k.includes('apotheosis') || k.includes('boss')) return "the court's synthesis"
   return null
 }
 

@@ -139,10 +139,36 @@ describe('mounted duel dossier', () => {
     app.querySelector<HTMLButtonElement>('[data-op="rowan"]')?.click()
 
     const panelText = app.querySelector('#duel-panel')?.textContent ?? ''
-    expect(panelText).toContain('Sealed dossier')
+    expect(panelText).toContain('Locked dossier')
     expect(panelText).toContain('Defeat Rowan Vale in Chapter II')
     expect(panelText).toContain('Tempo-first sacrifices')
     expect(panelText).not.toContain('Start Duel')
+  })
+
+  it('counts campaign games in the record against a rival, but not in the duel lens', () => {
+    const game = (id: string, mode: string, sourceId: string, opponentId: string, outcome: string) => ({
+      id, timestamp: 1, mode, sourceId, opponentId, opponentLabel: 'x', outcome, moves: 20, styleGrade: 'B', turningPointSan: 'e4',
+    })
+    const losses = [1, 2, 3, 4].map((i) => game(`l${i}`, 'match', 'c2-match-rowan', 'c2-match-rowan', 'loss'))
+    localStorage.setItem('calculus-of-kings-progress-v3', JSON.stringify({
+      version: 3, chapterIndex: 1, sceneIndex: 0, highestUnlockedChapter: 2, lastScreen: 'duel',
+      duelUnlockedOpponentIds: ['rowan', 'vega'],
+      unlockedDuelVariantIds: ['alexion-mentor', 'rowan-gambit', 'vega-italian'],
+      matchHistory: [
+        ...losses,
+        game('w', 'match', 'c2-match-rowan', 'c2-match-rowan', 'win'),
+        game('d', 'duel', 'rowan-gambit', 'rowan', 'draw'),
+        game('v', 'match', 'c2-match-vega', 'c2-match-vega', 'win'),
+      ],
+    }))
+    const app = document.createElement('div')
+    document.body.appendChild(app)
+    mountApp(app)
+    app.querySelector<HTMLButtonElement>('#btn-duel')?.click()
+    app.querySelector<HTMLButtonElement>('[data-op="rowan"]')?.click()
+    const stats = [...app.querySelectorAll('.dossier-stat-grid strong')].map((el) => el.textContent)
+    expect(stats.slice(0, 3)).toEqual(['1', '4', '1'])
+    expect(app.querySelector('.cal-lens__level')?.textContent).toBe('Equilibrium')
   })
 
   it('surfaces distinct Rowan and Vega opening watchlists when unlocked', () => {

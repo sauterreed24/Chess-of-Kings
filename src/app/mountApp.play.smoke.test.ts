@@ -197,6 +197,73 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     expect(mobile.textContent).toBe(guide.textContent)
   })
 
+  it('pages an unread passage before it advances, and never one already read', () => {
+    const app = boot()
+    app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
+    app.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
+    document.documentElement.classList.add('force-reduced-motion')
+    const next = app.querySelector<HTMLButtonElement>('#btn-next')!
+    const label = () => app.querySelector('.btn-advance-label')?.textContent
+    const progress = () => app.querySelector('#scene-progress')?.textContent
+    const body = app.querySelector<HTMLElement>('#narrative-body')!
+    /* The text takes focus on entry, not <body> and not the "Chapters" button Enter would press. */
+    expect(document.activeElement).toBe(body)
+
+    /* jsdom has no layout: a 700 px passage in a 300 px panel. */
+    let height = 700
+    Object.defineProperty(body, 'scrollHeight', { configurable: true, get: () => height })
+    Object.defineProperty(body, 'clientHeight', { configurable: true, get: () => 300 })
+    const scrollBy = vi.fn((o: ScrollToOptions) => {
+      body.scrollTop = Math.min(height - 300, body.scrollTop + (o.top ?? 0))
+      body.dispatchEvent(new Event('scroll'))
+    })
+    body.scrollBy = scrollBy as unknown as typeof body.scrollBy
+    if (label() === 'Reveal') press(next)
+    body.dispatchEvent(new Event('scroll'))
+    expect(label()).toBe('Read on')
+    expect(next.getAttribute('aria-label')).toBe('Read on: more text below')
+
+    const first = progress()
+    press(next)
+    expect(scrollBy).toHaveBeenCalledWith({ top: 244, behavior: 'auto' })
+    expect(progress()).toBe(first)
+    expect(label()).toBe('Read on')
+    press(next)
+    expect(label()).toBe('Advance')
+    expect(progress()).toBe(first)
+    height = 300
+    press(next)
+    expect(progress()).not.toBe(first)
+    expect(scrollBy).toHaveBeenCalledTimes(2)
+
+    document.documentElement.classList.remove('force-reduced-motion')
+
+    /* The same passage in a chronicle that has read it: one press goes on. */
+    const save = loadSave()!
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({ ...save, sceneIndex: 0, lastScreen: 'play', inProgress: undefined }),
+    )
+    expect(save.completedSceneIds).toContain(PLAYABLE_CHAPTERS[0]!.scenes[0]!.id)
+    document.body.innerHTML = ''
+    const again = boot()
+    if (!again.querySelector('#lab-overlay')?.classList.contains('lab-overlay--active')) {
+      again.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
+      again.querySelector<HTMLButtonElement>('.chapter-btn')?.click()
+    }
+    const readBody = again.querySelector<HTMLElement>('#narrative-body')!
+    Object.defineProperty(readBody, 'scrollHeight', { configurable: true, get: () => 700 })
+    Object.defineProperty(readBody, 'clientHeight', { configurable: true, get: () => 300 })
+    const againNext = again.querySelector<HTMLButtonElement>('#btn-next')!
+    const againLabel = () => again.querySelector('.btn-advance-label')?.textContent
+    expect(again.querySelector('#scene-progress')?.textContent).toBe(first)
+    if (againLabel() === 'Reveal') press(againNext)
+    readBody.dispatchEvent(new Event('scroll'))
+    expect(againLabel()).toBe('Advance')
+    press(againNext)
+    expect(again.querySelector('#scene-progress')?.textContent).not.toBe(first)
+  })
+
   it('keeps the blocked Advance hint visible on board objectives', () => {
     const app = boot()
     app.querySelector<HTMLButtonElement>('#btn-enter-archive')?.click()
@@ -213,7 +280,9 @@ describe('mounted app play smoke (maximum-effort flows)', () => {
     expect(tag.style.fontSize).toBe('0.7rem')
     expect(next.disabled).toBe(true)
     expect(app.querySelector('.btn-advance-label')?.textContent).toBe('Prove')
-    expect(next.getAttribute('aria-label')).toBe('Finish proof')
+    /* Named by its own text, so the reason it is disabled is read out. */
+    expect(next.hasAttribute('aria-label')).toBe(false)
+    expect(next.textContent).toMatch(/Prove\s+4 remaining/)
     expect(app.querySelector('#btn-next-hint')?.textContent).toContain('4 remaining')
 
     app.querySelector<HTMLButtonElement>('[data-square="e2"]')?.click()

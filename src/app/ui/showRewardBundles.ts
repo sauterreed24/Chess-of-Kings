@@ -4,7 +4,6 @@ import type { RewardBundle } from '../../types'
 import { ANNOUNCE_TEMPLATES, VERDICT_SHEET_COPY } from '../../data/strings'
 import { escapeHtml } from '../htmlEscape'
 import {
-  dynamicTrainingTitle,
   performanceDeltaLines,
 } from '../mainUiFormatters'
 import { styleGradeFromPayload, turningPointLine } from '../recap/styleGrade'
@@ -28,7 +27,11 @@ export function buildRatingSummaryLine(flow: GameFlow): string {
     trend.label === 'unproven'
       ? ''
       : ` · Form ${trend.label}${trend.delta ? ` ${escapeHtml(ratingDeltaLabel(trend.delta))}` : ''}`
-  return `<p class="chapters-lede reward-rating">Stratarch Rating: <strong>${ladder.rating}</strong> <span class="reward-rating__delta reward-rating__delta--${delta >= 0 ? 'up' : 'down'}">${escapeHtml(ratingDeltaLabel(delta))}</span>${peak}${precision}${form}</p>`
+  const change =
+    delta === null
+      ? ''
+      : ` <span class="reward-rating__delta reward-rating__delta--${delta >= 0 ? 'up' : 'down'}">${escapeHtml(ratingDeltaLabel(delta))}</span>`
+  return `<p class="chapters-lede reward-rating">Stratarch Rating: <strong>${ladder.rating}</strong>${change}${peak}${precision}${form}</p>`
 }
 
 export function buildRewardOverlayHtml(
@@ -52,6 +55,7 @@ export function buildRewardOverlayHtml(
      the sheet opens without it and `fillRecapLesson` adds it a moment later. */
   const lessonPending = flow.costliestLessonPending?.() ?? false
   const studyLine = latestResolvedForRecap && !lessonPending ? flow.getCostliestMomentLine() : null
+  const returnMove = studyLine ? (flow.costliestMoveNumber?.() ?? null) : null
   const evalArc = latestResolvedForRecap
     ? buildEvalArcSvg({
         sanLog: latestResolvedForRecap.sanLog,
@@ -66,10 +70,10 @@ export function buildRewardOverlayHtml(
           ${evalArc ?? ''}
           <ul>
             <li><strong>Style grade:</strong> ${styleGradeFromPayload(latestResolvedForRecap)}</li>
-            <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap))}</li>
+            <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap, recordedTurn(flow, latestResolvedForRecap)))}</li>
             <li><strong>Result:</strong> ${escapeHtml(latestResolvedForRecap.status)}</li>
             ${flow.getLastRivalRemark() ? `<li><strong>Rival:</strong> ${escapeHtml(flow.getLastRivalRemark()!)}</li>` : ''}
-            <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span></li>
+            <li class="recap-study"${studyLine ? '' : ' hidden'}><strong>Study this:</strong> <span class="recap-study__line">${escapeHtml(studyLine ?? '')}</span><button type="button" class="ghost" id="btn-reward-moment"${returnMove ? '' : ' hidden'}>${returnMoveLabel(returnMove)}</button></li>
           </ul>
         </div>`
     : ''
@@ -125,7 +129,6 @@ export function buildRewardOverlayHtml(
   const deltaLines = last
     ? performanceDeltaLines(hist, last).map((line) => `<li>${escapeHtml(line)}</li>`).join('')
     : `<li>${VERDICT_SHEET_COPY.firstRated}</li>`
-  const trainingTitle = dynamicTrainingTitle(last?.timestamp ?? Date.now())
   const cards = html
     .split('</div>')
     .filter(Boolean)
@@ -147,7 +150,7 @@ export function buildRewardOverlayHtml(
         ${sealCard}
         ${cards}
         <div class="reward-card">
-          <h4>${escapeHtml(trainingTitle)}</h4>
+          <h4>Next Practice Focus</h4>
           <ul>${trainingFocus}</ul>
         </div>
         <div class="reward-card reward-card--stagger" style="--stagger:6">
@@ -169,6 +172,14 @@ export function buildRewardOverlayHtml(
       </div>`
 }
 
+/** The turning point filed with this game's record: a reload re-reads the game and could name another move. */
+function recordedTurn(flow: GameFlow, recap: ChessUiPayload): number | undefined {
+  const last = flow.getLatestMatchHistoryEntry()
+  return last && last.outcome === recap.matchOutcome && last.moves === recap.sanLog.length ? last.turningPly : undefined
+}
+
+const returnMoveLabel = (move: number | null) => (move ? `Try again from move ${move}` : '')
+
 /**
  * Verify the finished game's lesson (engine work) after the sheet has
  * painted, then show it and mark the same move on the arc.
@@ -181,6 +192,12 @@ export function fillRecapLesson(root: HTMLElement, flow: GameFlow, recap: ChessU
   const text = item.querySelector('.recap-study__line')
   if (text) text.textContent = line
   item.hidden = false
+  const returnMove = flow.costliestMoveNumber?.() ?? null
+  const back = item.querySelector<HTMLButtonElement>('#btn-reward-moment')
+  if (back && returnMove) {
+    back.textContent = returnMoveLabel(returnMove)
+    back.hidden = false
+  }
   const arc = root.querySelector('.eval-arc')
   if (arc && recap) {
     const svg = buildEvalArcSvg({
@@ -242,34 +259,18 @@ export function showRewardBundles(
           fillRecapLesson(root, flow, latestResolvedForRecap)
         }, 60)
       }
-    root.querySelector<HTMLButtonElement>('#btn-reward-rematch')?.addEventListener('click', () => {
-      if (early()) return
-      const ok = flow.rematchLastDuel()
-      if (ok) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
-    root.querySelector<HTMLButtonElement>('#btn-reward-retry')?.addEventListener('click', () => {
-      if (early()) return
-      if (flow.retryCurrentBattle()) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
-    root.querySelector<HTMLButtonElement>('#btn-reward-full-strength')?.addEventListener('click', () => {
-      if (early()) return
-      if (flow.rematchAtFullStrength()) {
-        callbacks.closeRewardOverlay()
-        callbacks.clearLatestRecap()
-        callbacks.openLab()
-        callbacks.updateAdvance(flow)
-      }
-    })
+      const boardAction = (selector: string, action: () => boolean) =>
+        root.querySelector<HTMLButtonElement>(selector)?.addEventListener('click', () => {
+          if (early() || !action()) return
+          callbacks.closeRewardOverlay()
+          callbacks.clearLatestRecap()
+          callbacks.openLab()
+          callbacks.updateAdvance(flow)
+        })
+      boardAction('#btn-reward-rematch', () => flow.rematchLastDuel())
+      boardAction('#btn-reward-retry', () => flow.retryCurrentBattle())
+      boardAction('#btn-reward-full-strength', () => flow.rematchAtFullStrength())
+      boardAction('#btn-reward-moment', () => flow.returnToCostliestMoment())
       const closeBtn = root.querySelector<HTMLButtonElement>('#btn-reward-close')
       closeBtn?.addEventListener('click', () => {
         if (early()) return

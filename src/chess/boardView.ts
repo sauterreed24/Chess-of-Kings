@@ -1,3 +1,4 @@
+import { attachBoardDrag } from './boardDrag'
 import { Chess } from 'chess.js'
 import type { Color, Move, PieceSymbol, Square } from 'chess.js'
 import type { PieceSkinId } from '../types'
@@ -57,12 +58,12 @@ function syncLegalAim(btn: HTMLButtonElement, on: boolean): void {
 }
 
 export function squareFacetSvg(light: boolean): string {
-  const lamp = light ? 'rgba(255,252,244,0.32)' : 'rgba(196,226,255,0.2)'
-  const shade = light ? 'rgba(42,22,8,0.2)' : 'rgba(0,4,16,0.3)'
+  /* Soft lamp and shade: the gradients live once in shellMarkup, not 64 times. */
+  const lamp = `url(#sq-lamp-${light ? 'l' : 'd'})`
   return (
     `<svg class="sq-facet" viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="${SQ_FACET_STYLE}">` +
-    `<ellipse class="sq-facet-lamp" cx="8.4" cy="7" rx="13.2" ry="9.8" fill="${lamp}"/>` +
-    `<ellipse class="sq-facet-shade" cx="31.6" cy="33.2" rx="14" ry="10.6" fill="${shade}"/>` +
+    `<ellipse class="sq-facet-lamp" cx="8.4" cy="7" rx="24" ry="19" fill="${lamp}"/>` +
+    `<ellipse class="sq-facet-shade" cx="31.6" cy="33.2" rx="24" ry="19" fill="url(#sq-shade)"/>` +
     `</svg>`
   )
 }
@@ -132,6 +133,8 @@ export class BoardView {
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
   private lastPieceSig = new Map<Square, string>()
   private lastSelectionSig = ''
+  /** A drag set its piece down here; the draw that shows the move clears it. */
+  private carriedTo: Square | null = null
   /** performance.now() when the last move's carry and settle finish (0 = none). */
   private settleAt = 0
 
@@ -141,6 +144,23 @@ export class BoardView {
     this.onSelectionChange = opts.onSelectionChange
     this.orientation = opts.orientation
     this.buildGrid()
+    attachBoardDrag(this.root, {
+      canLift: (sq) =>
+        !!this.pendingChess &&
+        !this.promoPanel &&
+        !this.root.classList.contains('chess-grid--locked') &&
+        this.canPickPiece(this.pendingChess.get(sq), this.pendingChess),
+      lift: (sq) => this.showLegalFrom(this.pendingChess!, sq),
+      drop: (sq) => {
+        if (!sq || !this.selected || !this.legalTargets.has(sq)) return false
+        /* The piece is already there: the next draw does not fly it again
+           (unless the move still waits for the guard's second press). */
+        this.carriedTo = sq
+        this.clickSquare(sq)
+        if (this.guardTo === sq) this.carriedTo = null
+        return true
+      },
+    })
   }
 
   setOrientation(o: 'w' | 'b') {
@@ -354,9 +374,6 @@ export class BoardView {
     this.dismissPromo()
 
     const returnFocus = this.cells.get(from) ?? null
-    const toBtn = this.cells.get(to)
-    const rect = toBtn?.getBoundingClientRect()
-
     const backdrop = document.createElement('div')
     backdrop.className = 'promo-backdrop'
     backdrop.addEventListener('click', () => {
@@ -374,18 +391,6 @@ export class BoardView {
     panel.setAttribute('aria-modal', 'true')
     panel.setAttribute('aria-label', 'Choose promotion piece')
     panel.dataset.color = color
-
-    if (rect) {
-      const cx = rect.left + rect.width / 2
-      panel.style.setProperty('--px', `${cx}px`)
-      if (color === 'w') {
-        panel.style.setProperty('--py', `${rect.top}px`)
-        panel.style.setProperty('--dir', '-100%')
-      } else {
-        panel.style.setProperty('--py', `${rect.bottom}px`)
-        panel.style.setProperty('--dir', '0%')
-      }
-    }
 
     const pieces: PieceSymbol[] = ['q', 'r', 'b', 'n']
     const choiceButtons: HTMLButtonElement[] = []
@@ -454,16 +459,28 @@ export class BoardView {
     /* Keep the picker fully on-screen. White promotes on the top rank, so the
      * default "open upward" placement can clip off the top of a phone; flip and
      * clamp as needed so every choice stays tappable. */
-    if (rect) this.clampPromoPanel(panel, rect, color)
+    this.placePromo = () => {
+      const rect = this.cells.get(to)?.getBoundingClientRect()
+      if (rect) this.placePromoPanel(panel, rect, color)
+    }
+    this.placePromo()
+    /* The board moves when a phone is turned: the picker follows its square. */
+    window.addEventListener('resize', this.onPromoResize)
     /* focus first button for keyboard nav */
     choiceButtons[0]?.focus()
   }
 
-  /** Nudges the promotion picker so it never spills past the viewport edges. */
-  private clampPromoPanel(panel: HTMLElement, target: DOMRect, color: Color) {
+  private placePromo: (() => void) | null = null
+  /* Two frames: the board is resized in the first (mobileBoardFit). */
+  private readonly onPromoResize = () => requestAnimationFrame(() => requestAnimationFrame(() => this.placePromo?.()))
+
+  /** Puts the promotion picker over its square, nudged so it never spills past the viewport edges. */
+  private placePromoPanel(panel: HTMLElement, target: DOMRect, color: Color) {
     const margin = 8
     const vw = window.innerWidth
     const vh = window.innerHeight
+    panel.style.setProperty('--py', `${color === 'w' ? target.top : target.bottom}px`)
+    panel.style.setProperty('--dir', color === 'w' ? '-100%' : '0%')
     let pr = panel.getBoundingClientRect()
 
     /* Horizontal: clamp the centre so the panel stays within the viewport. */
@@ -493,6 +510,8 @@ export class BoardView {
   }
 
   private dismissPromo() {
+    this.placePromo = null
+    window.removeEventListener('resize', this.onPromoResize)
     this.promoBackdrop?.remove()
     this.promoBackdrop = null
     this.promoPanel?.remove()
@@ -566,6 +585,7 @@ export class BoardView {
 
     this.settleAt = 0
     if (doFly && last) this.animateMove(last, captureSnapshot, lean)
+    this.carriedTo = null
 
     this.selected = null
     this.legalTargets.clear()
@@ -626,7 +646,7 @@ export class BoardView {
 
     const flights: Flight[] = []
     const primary = this.flightFor(last.from, last.to, last.color, last.promotion ?? last.piece)
-    if (primary) flights.push(primary)
+    if (primary && this.carriedTo !== last.to) flights.push(primary)
     const rook = castlingRookMove(last)
     if (rook) {
       const rookFlight = this.flightFor(rook.from, rook.to, last.color, 'r')
@@ -773,6 +793,8 @@ export class BoardView {
         btn.classList.add('sq-last', 'sq-last-to')
         labels.push('last move destination')
       }
+      /* Your own movable pieces are for dragging; the page scrolls from any other square. */
+      btn.style.touchAction = ch && this.canPickPiece(piece ?? undefined, ch) ? 'pinch-zoom' : ''
       btn.style.zIndex = this.lastMove && sq === this.lastMove.to ? '2' : ''
       if (this.checkSquare === sq) {
         btn.classList.add('sq-check')
@@ -847,7 +869,13 @@ export class BoardView {
     this.updateHighlights()
   }
 
+  hasSelection(): boolean {
+    return this.selected !== null
+  }
+
   clearSelection() {
+    this.dismissPromo()
+    this.carriedTo = null
     this.selected = null
     this.hintNarrowed = false
     this.legalTargets.clear()

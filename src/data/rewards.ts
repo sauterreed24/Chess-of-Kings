@@ -3,11 +3,11 @@ import type { RewardDefinition } from '../types'
 export const BASE_VICTORY_REWARDS: Record<string, RewardDefinition[]> = {
   'c1-match-amara': [
     {
-      id: 'rw-skin-classic',
-      kind: 'skin',
-      label: 'Skin Unlocked: Commonwealth Royal',
-      description: 'The archive grants the civic tournament set used in schools across the Long Reign.',
-      skinId: 'classic-royal',
+      id: 'rw-variant-amara-initiate',
+      kind: 'duel-variant',
+      label: 'Duel Dossier Opened: Amara',
+      description: 'Play Amara again whenever you like: choose Duel, then her Initiate or Revised file.',
+      duelVariantId: 'amara-initiate',
     },
   ],
   'c1-match-lukas': [

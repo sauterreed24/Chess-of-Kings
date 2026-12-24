@@ -327,6 +327,26 @@ describe('matchHistory precision (accuracy) forward-compat', () => {
     expect(s?.matchHistory.map((m) => m.accuracy)).toEqual([100, 0, undefined, 76])
   })
 
+  it('sanitises the optional rating change and turning-point ply', () => {
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({
+        chapterIndex: 0,
+        sceneIndex: 0,
+        matchHistory: [
+          entry({ id: 'a', ratingDelta: -14, turningPly: 6 }),
+          entry({ id: 'b', ratingDelta: 1e9, turningPly: -3 }),
+          entry({ id: 'c', ratingDelta: '12', turningPly: null }),
+          entry({ id: 'd' }),
+        ],
+      }),
+    )
+    const h = loadSave()!.matchHistory
+    expect(h.map((m) => m.ratingDelta)).toEqual([-14, 400, undefined, undefined])
+    expect(h.map((m) => m.turningPly)).toEqual([6, 0, undefined, undefined])
+    expect('ratingDelta' in h[3]! || 'turningPly' in h[2]!).toBe(false)
+  })
+
   it('clamps negative and fractional chapterIndex/sceneIndex/highestUnlockedChapter safely', () => {
     localStorage.setItem(
       'calculus-of-kings-progress-v3',
@@ -340,5 +360,39 @@ describe('matchHistory precision (accuracy) forward-compat', () => {
     expect(s?.chapterIndex).toBe(0)
     expect(s?.sceneIndex).toBe(2)
     expect(s?.highestUnlockedChapter).toBe(0)
+  })
+})
+
+describe('inProgress.scored / study (optional, v0.5.151)', () => {
+  const load = (mode: string, extra: Record<string, unknown>) => {
+    const fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    localStorage.setItem(
+      'calculus-of-kings-progress-v3',
+      JSON.stringify({
+        chapterIndex: 0,
+        sceneIndex: 0,
+        inProgress: { mode, chapterIndex: 0, sceneIndex: 0, fen, history: [fen], sanLog: [], sanQuality: [], ...extra },
+      }),
+    )
+    const s = loadSave()!.inProgress! as unknown as Record<string, unknown>
+    return { ...('scored' in s ? { scored: s.scored } : {}), ...('study' in s ? { study: s.study } : {}) }
+  }
+
+  it('an older save stays free of both fields', () => {
+    expect(load('match', {})).toEqual({})
+  })
+
+  it('keeps valid values for matches and duels only', () => {
+    expect(load('match', { scored: 'loss', study: true })).toEqual({ scored: 'loss', study: true })
+    expect(load('duel', { scored: 'draw' })).toEqual({ scored: 'draw' })
+    expect(load('puzzle', { scored: 'loss', study: true })).toEqual({})
+  })
+
+  it('drops corrupt values, and a study line without a loss or draw', () => {
+    expect(load('match', { scored: 'victory', study: true })).toEqual({})
+    expect(load('match', { scored: 1 })).toEqual({})
+    expect(load('match', { scored: 'loss', study: 'yes' })).toEqual({ scored: 'loss' })
+    expect(load('match', { scored: 'win', study: true })).toEqual({ scored: 'win' })
+    expect(load('match', { study: true })).toEqual({})
   })
 })

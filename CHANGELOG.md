@@ -11,6 +11,19 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.151] — 2026-12-24
+
+Pass 159 — study the turning point (session 10):
+
+- **Try again from move N** — the verdict sheet of a lost or drawn game puts the board back to just before its costliest move, as an unscored study line with the lesson on the board guide.
+- **A reload keeps the score** — new optional save fields `scored` and `study`: a study line from a draw or a duel loss no longer comes back as a fresh game. The verdict keeps its turning point and rating change, and has a lesson again. Save key and version unchanged.
+- **True records** — a rival takes mate in one even inside its opening script; Amara's first reward is a duel dossier, not a skin everyone had; the Duel record counts campaign games; "locked" and "sealed" are different words; titles and archive notes are kept on the Chapters screen.
+- **Hands** — drag pieces with mouse or finger; Back and Escape step out of one thing at a time; the promotion choice follows its square when the phone turns.
+- **Reading** — "Read on" pages a passage you have not finished; landscape phones show several lines instead of one; focus opens on the text.
+- **Screen readers** — your own moves are spoken; two duplicate live regions removed. Focus and last-move rings show on cream squares.
+- **Look** — main action first on the title screen, no diagonal streaks, soft square light, readable file letters.
+- Docs: [`docs/PASS159_STUDY_THE_TURNING_POINT.md`](docs/PASS159_STUDY_THE_TURNING_POINT.md).
+
 ## [0.5.150] — 2026-12-16
 
 Pass 158 — honest score, safe taps (session 9 playtest):
