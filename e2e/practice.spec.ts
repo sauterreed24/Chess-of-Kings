@@ -167,6 +167,12 @@ test('a position proven during the "once more" round waits for the next sitting'
   await page.locator('#practice-go').click()
   await expect(page.locator('#practice-title')).toHaveText('0 of 1 found at the first try')
   await expect(page.locator('#practice-go')).toHaveText('1 more position')
+  /* The board is hidden now: Tab goes between the two buttons. */
+  await expect(page.locator('#practice-go')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#practice-close')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#practice-go')).toBeFocused()
   await page.locator('#practice-go').click()
   await expect(page.locator('#practice-title')).toHaveText('Amara, move 3')
 })

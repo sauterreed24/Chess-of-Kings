@@ -3,7 +3,7 @@ const FOCUSABLE =
 
 function isVisible(el: HTMLElement): boolean {
   /* A board's squares: one of the 64 takes Tab, arrows reach the rest. */
-  if (el.tabIndex < 0 || el.hidden) return false
+  if (el.tabIndex < 0 || el.closest('[hidden], .hidden')) return false
   if (el.getAttribute('aria-hidden') === 'true') return false
   if (!document.contains(el)) return false
   return true

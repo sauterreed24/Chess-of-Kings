@@ -55,4 +55,12 @@ describe('createFocusTrap', () => {
     expect(spy).toHaveBeenCalledWith('keydown', expect.any(Function))
     root.remove()
   })
+
+  it('passes over controls inside something hidden', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<button id="a"></button><div hidden><button></button></div><div class="hidden"><button></button></div><button id="b"></button>'
+    document.body.append(root)
+    expect(listFocusable(root).map((el) => el.id)).toEqual(['a', 'b'])
+    root.remove()
+  })
 })
