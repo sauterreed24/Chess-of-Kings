@@ -9,7 +9,7 @@ import {
 } from '../../game/rating'
 import { AI_PROFILES } from '../../chess/aiProfiles'
 import { escapeHtml } from '../htmlEscape'
-import { buildReplayFens, formatEchoTimeline, renderEchoBoardFen } from '../chronicleReplay'
+import { buildReplayFens, formatEchoTimeline, glideEchoStep, renderEchoBoardFen } from '../chronicleReplay'
 import { createEchoReplayTimer } from '../chronicleEchoTimer'
 import { deriveCalibrationLens } from '../duel/calibrationLens'
 import {
@@ -497,6 +497,7 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
           echoTimer.stop()
         }
         let opened = false
+        let shown = 0
         const drawEcho = () => {
           const html = `
             <div class="reward-sheet">
@@ -522,6 +523,8 @@ for (const btn of [...duelList.querySelectorAll<HTMLButtonElement>('.duel-row')]
               <button type="button" class="primary" id="btn-reward-close">Close Echo</button>
             </div>`
           const bindEcho = (root: HTMLDivElement) => {
+            glideEchoStep(root, replayFens[shown], replayFens[idx])
+            shown = idx
             root.querySelector<HTMLButtonElement>('#btn-echo-prev')?.addEventListener('click', () => {
               stopReplayTimer()
               idx = Math.max(0, idx - 1)

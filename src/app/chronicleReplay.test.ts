@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { buildReplayFens, formatEchoTimeline, renderEchoBoardFen } from './chronicleReplay'
+import { buildReplayFens, formatEchoTimeline, glideEchoStep, renderEchoBoardFen } from './chronicleReplay'
 import type { MatchHistoryEntry } from '../types'
 
 function entry(partial: Partial<MatchHistoryEntry> & Pick<MatchHistoryEntry, 'id'>): MatchHistoryEntry {
@@ -82,6 +82,35 @@ describe('chronicleReplay', () => {
       expect(cells?.length).toBe(64)
     } finally {
       console.warn = warn
+    }
+  })
+})
+
+describe('glideEchoStep', () => {
+  it('glides the moved piece from the square it left, and nothing without a step', () => {
+    const fens = buildReplayFens(entry({ id: 'g', replaySans: ['e4', 'e5', 'Nf3'] }))
+    const root = document.createElement('div')
+    root.innerHTML = renderEchoBoardFen(fens[3]!, 'classic-royal')
+    const started: Array<[Element, Keyframe[]]> = []
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, 'animate')
+    Element.prototype.animate = function (this: Element, frames: unknown) {
+      started.push([this, frames as Keyframe[]])
+      return {} as Animation
+    }
+    try {
+      glideEchoStep(root, fens[3], fens[3])
+      expect(started).toHaveLength(0)
+      glideEchoStep(root, fens[2], fens[3])
+      expect(started).toHaveLength(1)
+      expect(started[0]![0].closest('.echo-sq')).toBe(root.querySelectorAll('.echo-sq')[45]) /* f3 */
+      expect(String(started[0]![1][0]!.transform)).toContain('translate(100.00%, 200.00%)')
+      document.documentElement.classList.add('force-reduced-motion')
+      glideEchoStep(root, fens[2], fens[3])
+      expect(started).toHaveLength(1)
+    } finally {
+      document.documentElement.classList.remove('force-reduced-motion')
+      if (own) Object.defineProperty(Element.prototype, 'animate', own)
+      else delete (Element.prototype as { animate?: unknown }).animate
     }
   })
 })

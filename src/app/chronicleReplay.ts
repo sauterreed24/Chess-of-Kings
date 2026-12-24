@@ -1,6 +1,7 @@
-import { Chess } from 'chess.js'
+import { Chess, SQUARES } from 'chess.js'
 import type { MatchHistoryEntry, PieceSkinId } from '../types'
 import { squareEdgeLabelHtml, squareVeinStyle } from '../chess/boardView'
+import { carryKeyframes, carryMs, walkedPieces, type PieceAt } from '../chess/boardAnimation'
 import { glyphForSkin } from '../chess/skins'
 import { devWarn } from './devLog'
 import { escapeHtml } from './htmlEscape'
@@ -34,6 +35,35 @@ export function formatEchoTimeline(entry: MatchHistoryEntry, plyIndex: number): 
     return `<span class="echo-move${marker}${active}" style="font-size:0.7rem;padding:0.32rem 0.48rem">${i + 1}. ${escapeHtml(san)}</span>`
   }).join('')
   return `<div class="echo-line">${rows}</div>`
+}
+
+/** After a replay step is drawn: the pieces that changed square glide there. */
+export function glideEchoStep(root: ParentNode, fromFen: string | undefined, toFen: string | undefined): void {
+  if (!fromFen || !toFen || fromFen === toFen) return
+  if (
+    document.documentElement.classList.contains('force-reduced-motion') ||
+    (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+  ) return
+  const before = new Chess(fromFen)
+  const after = new Chess(toFen)
+  const left: PieceAt[] = []
+  const came: PieceAt[] = []
+  for (const sq of SQUARES) {
+    const [was, now] = [before.get(sq), after.get(sq)].map((p) => (p ? p.color + p.type : ''))
+    if (was === now) continue
+    if (was) left.push({ sq, sig: was })
+    if (now) came.push({ sq, sig: now })
+  }
+  const cells = root.querySelectorAll<HTMLElement>('.echo-sq')
+  for (const { from, to } of walkedPieces(left, came)) {
+    const cell = cells[SQUARES.indexOf(to)]
+    const piece = cell?.querySelector<HTMLElement>('.piece')
+    if (!cell || !piece || typeof piece.animate !== 'function') continue
+    cell.style.zIndex = '4'
+    const dx = from.charCodeAt(0) - to.charCodeAt(0)
+    const dy = Number(to[1]) - Number(from[1])
+    piece.animate(carryKeyframes(dx, dy), { duration: carryMs(dx, dy), easing: 'linear' })
+  }
 }
 
 export function renderEchoBoardFen(fen: string, skin: PieceSkinId): string {

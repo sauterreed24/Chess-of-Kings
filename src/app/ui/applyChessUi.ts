@@ -38,14 +38,17 @@ function isDomHidden(el: HTMLElement | null | undefined): boolean {
 function syncIdleInstrumentHeader(rtDom: MountRuntime['dom']): void {
   const header = rtDom.boardStatus.closest('.instrument-header')
   if (!(header instanceof HTMLElement)) return
-  const idle =
-    isDomHidden(rtDom.boardStatus) &&
+  const pillOnly =
     isDomHidden(rtDom.aiPersonaEl) &&
     isDomHidden(rtDom.aiFlavorEl) &&
     isDomHidden(rtDom.tacticalPulseEl) &&
-    isDomHidden(rtDom.recoveryControls)
-  const steady = header.classList.contains('instrument-header--steady')
-  header.classList.toggle('hidden', idle && !steady)
+    isDomHidden(rtDom.recoveryControls) &&
+    !header.classList.contains('instrument-header--steady')
+  header.classList.toggle('hidden', pillOnly && isDomHidden(rtDom.boardStatus))
+  /* Nothing but the lesson's spoken pill: no room taken, so the board stays put. */
+  const pill = rtDom.boardStatus.parentElement
+  header.classList.toggle('instrument-header--bare', pillOnly && !!pill?.classList.contains('sr-only'))
+  header.classList.toggle('instrument-header--sealed', pillOnly && !!pill?.classList.contains('status-pill-wrap--sealed'))
 }
 
 export function applyChessUi(
@@ -153,9 +156,12 @@ export function applyChessUi(
     header.classList.toggle('instrument-header--steady', steady)
     /* The result pill takes the reply line's place, row for row. */
     header.classList.toggle('instrument-header--over', steady && Boolean(p.matchOutcome))
-    /* A lesson has no dossier: its pill is spoken only and the header takes no
-       room (the guide and the sealed proof say the same), so the board stays put there too. */
-    dom.boardStatus.parentElement?.classList.toggle('sr-only', !p.matchOutcome || !steady)
+    /* A lesson has no dossier: its Thinking and Check pill is spoken only (the
+       guide and the board say the same). Its last word ("Checkmate.") shows,
+       except where that would push the board down (phones, style.css). */
+    const sealed = !steady && doneChip
+    dom.boardStatus.parentElement?.classList.toggle('sr-only', !sealed && !p.matchOutcome)
+    dom.boardStatus.parentElement?.classList.toggle('status-pill-wrap--sealed', sealed)
   }
   dom.boardStatus.classList.toggle('hidden', hideRoutinePill)
   dom.boardStatus.parentElement?.classList.toggle('hidden', hideRoutinePill)

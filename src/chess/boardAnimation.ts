@@ -54,6 +54,32 @@ export function castlingRookMove(move: AnimatableMove): RookMove | null {
   return null
 }
 
+export interface PieceAt {
+  sq: Square
+  /** Colour and type, e.g. "wn". */
+  sig: string
+}
+
+/**
+ * Which pieces walked between two positions, given what left and what appeared
+ * (a move taken back, a step in a replay). Only small changes: a new board is
+ * simply set up. Nearest squares pair first, so two like pieces do not cross.
+ */
+export function walkedPieces(left: readonly PieceAt[], came: readonly PieceAt[], max = 4): RookMove[] {
+  if (left.length > max * 2 || came.length > max * 2) return []
+  const far = (a: Square, b: Square) =>
+    Math.hypot(a.charCodeAt(0) - b.charCodeAt(0), a.charCodeAt(1) - b.charCodeAt(1))
+  const pairs = left
+    .flatMap((a) => came.filter((b) => b.sig === a.sig).map((b) => ({ from: a.sq, to: b.sq })))
+    .sort((a, b) => far(a.from, a.to) - far(b.from, b.to))
+  const walked: RookMove[] = []
+  for (const p of pairs) {
+    if (walked.some((w) => w.from === p.from || w.to === p.to)) continue
+    walked.push(p)
+  }
+  return walked.length > max ? [] : walked
+}
+
 /** Quick pick-up, long gentle set-down: the piece leaves at once, so a move never feels late. */
 export function easeCarry(t: number): number {
   const c = Math.min(1, Math.max(0, t))

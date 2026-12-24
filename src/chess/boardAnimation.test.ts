@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import type { Square } from 'chess.js'
 import {
   capturedSquareFor,
   carryKeyframes,
   carryMs,
   castlingRookMove,
   easeCarry,
+  walkedPieces,
   type AnimatableMove,
 } from './boardAnimation'
 
@@ -112,5 +114,30 @@ describe('carryMs', () => {
     expect(carryMs(0, 1)).toBeLessThan(carryMs(0, 4))
     expect(carryMs(7, 7)).toBeLessThanOrEqual(300)
     expect(carryMs(7, 7, true)).toBeLessThanOrEqual(160)
+  })
+})
+
+describe('walkedPieces', () => {
+  const at = (...list: string[]) => list.map((s) => ({ sq: s.slice(2) as Square, sig: s.slice(0, 2) }))
+
+  it('finds both pieces of a move and reply taken back, and leaves a returned capture where it stands', () => {
+    /* 1. Nxe5 Nxe5 taken back: Black’s e5 pawn and White’s knight reappear. */
+    expect(walkedPieces(at('bne5'), at('bnc6', 'bpe5', 'wnf3'))).toEqual([{ from: 'e5', to: 'c6' }])
+    expect(walkedPieces(at('wpe4', 'bpe5'), at('wpe2', 'bpe7'))).toEqual([
+      { from: 'e4', to: 'e2' },
+      { from: 'e5', to: 'e7' },
+    ])
+  })
+
+  it('pairs like pieces with the nearest square, each once', () => {
+    expect(walkedPieces(at('wra5', 'wrh5'), at('wrh1', 'wra1'))).toEqual([
+      { from: 'a5', to: 'a1' },
+      { from: 'h5', to: 'h1' },
+    ])
+  })
+
+  it('leaves a whole new position to be set up without motion', () => {
+    const many = ['a', 'b', 'c', 'd', 'e']
+    expect(walkedPieces(at(...many.map((f) => `wp${f}4`)), at(...many.map((f) => `wp${f}2`)))).toEqual([])
   })
 })

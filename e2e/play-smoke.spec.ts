@@ -1520,7 +1520,9 @@ async function playQh8Mate(page: Page) {
   await page.locator('[data-square="h8"]').click()
   await expect(page.locator('#board-status')).toContainText(/Checkmate/i)
   await expect(page.locator('#board-status')).toBeVisible()
-  await expect(page.locator('.instrument-header')).toBeVisible()
+  /* The "Checkmate" pill shows beside a desktop board; on a phone it would push the board, so the guide says it. */
+  if (page.viewportSize()!.width > 960) await expect(page.locator('.instrument-header')).toBeVisible()
+  await expect(page.locator('#board-guide')).toContainText(/proof sealed/i)
   await expect(page.locator('#btn-next')).toBeEnabled({ timeout: 20_000 })
 }
 
@@ -3431,6 +3433,55 @@ test('a move is one unbroken glide: no piece vanishes, doubles or jumps, and not
   for (let i = 1; i < seen.y.length; i++) expect(seen.y[i]! - seen.y[i - 1]!).toBeLessThan(seen.cell * 0.12)
   expect(Math.abs(seen.y.at(-1)! - seen.end)).toBeLessThan(1)
 })
+
+test('a piece picked up while the rival thinks shows its targets with the reply, and one tap plays it', { timeout: 90_000 }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await page.locator('#btn-enter-archive').click({ timeout: 15_000 })
+  await page.locator('.chapter-btn').first().click()
+  await page.locator('#btn-skip-ahead').click()
+  await page.locator('[data-square="e2"]').click()
+  const early = await page.evaluate(() => {
+    const at = (sq: string) => document.querySelector<HTMLElement>(`[data-square="${sq}"]`)!
+    at('e4').click()
+    const waiting = document.querySelector('.chess-grid')!.classList.contains('chess-grid--locked')
+    at('g1').click()
+    return { waiting, up: at('g1').classList.contains('sq-selected'), targets: document.querySelectorAll('.sq-legal').length }
+  })
+  expect(early).toEqual({ waiting: true, up: true, targets: 0 })
+  await expect(page.locator('[data-square="f3"]')).toHaveClass(/sq-legal-dot/, { timeout: 20_000 })
+  await page.locator('[data-square="f3"]').click()
+  await expect(page.locator('[data-square="f3"] .piece')).toHaveCount(1)
+  await expect(page.locator('#move-ledger')).toContainText('Nf3')
+})
+
+for (const [width, height] of [[390, 844], [844, 390], [1024, 768]] as const) {
+  test(`a proved board stays put and Advance comes to the player (${width}x${height})`, { timeout: 90_000 }, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('./')
+    await page.locator('#btn-enter-archive').click({ timeout: 15_000 })
+    await page.locator('.chapter-btn').first().click()
+    await page.locator('#btn-skip-ahead').click()
+    const next = page.locator('#btn-next')
+    const top = () => page.locator('#chess-root').evaluate((e) => Math.round(e.getBoundingClientRect().top))
+    for (const [from, to] of [['a2', 'a3'], ['b2', 'b3'], ['h2', 'h3'], ['g2', 'g3']] as const) {
+      await expect(page.locator('.chess-grid')).not.toHaveClass(/chess-grid--locked/, { timeout: 20_000 })
+      await page.locator(`[data-square="${from}"]`).click()
+      const before = await top()
+      await page.locator(`[data-square="${to}"]`).click()
+      await expect(page.locator(`[data-square="${to}"] .piece--w`)).toHaveCount(1)
+      expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+    }
+    await expect(next).toBeEnabled()
+    const settled = await top()
+    await page.waitForTimeout(900)
+    expect(await top()).toBe(settled)
+    await expect(next).toBeInViewport({ ratio: 1 })
+    const [button, board] = [await next.boundingBox(), await page.locator('.board-brass').boundingBox()]
+    /* Below the board on an upright phone, beside it elsewhere. */
+    expect(button!.y >= board!.y + board!.height || button!.x >= board!.x + board!.width).toBe(true)
+  })
+}
 
 test('echo board shows real squares and pieces on the phone instrument', { timeout: 90_000 }, async ({ page }) => {
   await page.addInitScript(seedAlexionEcho)

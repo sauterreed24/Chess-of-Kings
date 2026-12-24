@@ -3,7 +3,8 @@ import { Chess } from 'chess.js'
 import type { Color, Move, PieceSymbol, Square } from 'chess.js'
 import type { PieceSkinId } from '../types'
 import { glyphForSkin } from './skins'
-import { capturedSquareFor, carryKeyframes, carryMs, castlingRookMove } from './boardAnimation'
+import { capturedSquareFor, carryKeyframes, carryMs, castlingRookMove, walkedPieces } from './boardAnimation'
+import type { PieceAt } from './boardAnimation'
 
 const FILES = 'abcdefgh'
 /** Avoid allocating `[...FILES].reverse()` on every square-order walk. */
@@ -97,6 +98,8 @@ export class BoardView {
   private waiting = false
   /** Picked up while waiting; its targets show the moment the turn comes back. */
   private ready: Square | null = null
+  /** Squares pieces are walking back to (Take back): raised like a moved piece. */
+  private walkedTo = new Set<Square>()
   /** Highlight classes and spoken label last written per square: unchanged squares are not touched. */
   private lastLook = new Map<Square, string>()
   /** Skip rewriting unchanged squares (majority of cells on typical moves). */
@@ -548,12 +551,17 @@ export class BoardView {
     const reduceMotion =
       (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) ||
       !!root?.classList.contains('force-reduced-motion')
-    const animate = !!last && !reduceMotion && typeof this.root.animate === 'function'
+    const animate = !reduceMotion && typeof this.root.animate === 'function'
 
+    const left: PieceAt[] = []
+    const came: PieceAt[] = []
     for (const [sq, btn] of this.cells) {
       const p = chess.get(sq)
       const sig = p ? `${p.color}${p.type}` : ''
-      if (this.lastPieceSig.get(sq) === sig) continue
+      const was = this.lastPieceSig.get(sq)
+      if (was === sig) continue
+      if (was) left.push({ sq, sig: was })
+      if (sig) came.push({ sq, sig })
       this.lastPieceSig.set(sq, sig)
       btn.querySelector(':scope > .piece')?.remove()
       if (p) btn.insertAdjacentHTML('afterbegin', this.pieceSpanHtml(p))
@@ -564,7 +572,17 @@ export class BoardView {
     if (this.ready && (!last || !this.isOwn(chess.get(this.ready)))) this.ready = null
 
     this.settleAt = 0
-    if (animate && last) this.animateMove(last, !!root?.classList.contains('perf-lean'))
+    const lean = !!root?.classList.contains('perf-lean')
+    this.walkedTo.clear()
+    if (animate && last) this.animateMove(last, lean)
+    else if (animate) {
+      /* Taken back: the pieces go home the way they came. */
+      for (const { from, to } of walkedPieces(left, came)) {
+        const { dx, dy } = this.offsetBetween(from, to)
+        this.bringHome(to, dx, dy, 1, lean)
+        this.walkedTo.add(to)
+      }
+    }
     this.carriedTo = null
 
     this.selected = null
@@ -728,7 +746,7 @@ export class BoardView {
         on.push('sq-guard')
         label += ', confirm move target; activate again to move'
       }
-      const raised = this.lastMove?.to === sq || rookTo === sq
+      const raised = this.lastMove?.to === sq || rookTo === sq || this.walkedTo.has(sq)
       const look = `${on.join(' ')}|${label}|${raised}`
       if (this.lastLook.get(sq) === look) continue
       this.lastLook.set(sq, look)

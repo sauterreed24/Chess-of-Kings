@@ -857,7 +857,7 @@ html.force-reduced-motion .primary--ready::after { animation: none !important; }
 .echo-board {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  width: min(280px, 100%);
+  width: min(420px, 100%);
   margin: 0.5rem auto 0.4rem;
   border: 1px solid rgba(173, 145, 88, 0.5);
 }
@@ -3822,25 +3822,27 @@ html.perf-lean .board-brass::before {
 .instrument-header--steady .ai-flavor { min-height: 2.1rem; }
 .instrument-header--steady .tactical-pulse { -webkit-line-clamp: 3; min-height: 2.6rem; line-height: 1.35; }
 .instrument-header--over { position: relative; }
-.instrument-header--over :is(.tactical-pulse, .recovery-controls) { visibility: hidden; }
-.instrument-header--over .status-pill-wrap { position: absolute; inset: auto 0 0.3rem; }
+.instrument-header--over .tactical-pulse { visibility: hidden; }
+.instrument-header--over:has(> .recovery-controls.hidden) .status-pill-wrap { position: absolute; inset: auto 0 0.3rem; }
 .screen-play--board-scene .board-guide { min-height: 2.8em; }
 @media (max-width: 380px) { .instrument-header--steady ~ .board-guide { min-height: 4.2em; } }
-/* Only a spoken pill in the header (a lesson): it takes no room. */
-.screen-play--board-scene .instrument-header:not(.instrument-header--steady):not(:has(> p:not(.hidden), > .recovery-controls:not(.hidden))):has(.status-pill-wrap.sr-only) {
-  height: 0; margin: 0; padding: 0; border: 0;
-}
-/* Board scene won or proved: Advance comes to the player, the page stays where it is. */
+/* A lesson: a pill that is only spoken takes no room (applyChessUi). */
+.screen-play--board-scene .instrument-header.instrument-header--bare { height: 0; margin: 0; padding: 0; border: 0; }
 @media (max-width: 960px) {
-  .screen-play--board-scene .primary--ready {
+  .screen-play--board-scene .instrument-header.instrument-header--sealed { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
+}
+
+/* Board scene won or proved: Advance comes to the player, the page stays where it is. */
+@media (max-width: 1199px) {
+  .screen-play--board-scene .manuscript-panel .primary--ready {
     position: fixed; z-index: 30; width: auto; margin: 0;
     inset: auto max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
   }
-  .screen-play--board-scene:has(.primary--ready) { padding-bottom: 5.5rem; }
+  .screen-play--board-scene:has(.manuscript-panel .primary--ready) { padding-bottom: 5.5rem; }
 }
-/* A phone on its side: beside the board, not over it. */
-@media (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
-  .screen-play--board-scene .primary--ready { left: auto; width: min(24rem, 48vw); padding-block: 0.45rem; }
+/* Board on the left (tablet, or a phone on its side): beside it, not over it. */
+@media (min-width: 961px) and (max-width: 1199px), (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+  .screen-play--board-scene .manuscript-panel .primary--ready { left: auto; width: min(24rem, 40vw); padding-block: 0.45rem; }
 }
 /* ═══════════════════════════════
    BOARD SCENES: the board is the room.
@@ -3848,18 +3850,14 @@ html.perf-lean .board-brass::before {
    size of the brass; the rest is what the bars and captured rows need.
    ═══════════════════════════════ */
 @media (min-width: 961px) and (min-height: 621px) {
-  .screen-play--board-scene { --board: clamp(330px, calc(100svh - 280px), 780px); padding-top: 0.7rem; padding-bottom: 0.7rem; }
-  .screen-play--board-scene .play-atelier { grid-template-columns: minmax(0, 1fr) calc(var(--board) + 3.4rem); }
+  .screen-play--board-scene { --board: clamp(330px, min(100svh - 280px, 100vw - 26rem), 780px); padding-top: 0.7rem; padding-bottom: 0.7rem; }
   .screen-play--board-scene .play-crawl { margin-bottom: 0.6rem; padding: 0.4rem 0.9rem 0.5rem; }
   .screen-play--board-scene .play-crawl > .chapter-label { display: none; }
   .screen-play--board-scene .play-crawl__row { justify-content: center; align-items: center; gap: 1rem; }
   .screen-play--board-scene .chapter-title { font-size: 1.25rem; }
   .screen-play--board-scene .instrument-column { top: 0; }
   .screen-play--board-scene .board-stage { margin-block: 0; }
-}
-@media (min-width: 1200px) and (min-height: 621px) {
   .lab-overlay__sheet:has(.screen-play--board-scene) { max-width: 1640px; }
-  .screen-play--board-scene { --board: clamp(330px, min(100svh - 280px, 100vw - 720px), 780px); }
   .screen-play--board-scene .play-atelier { max-width: none; gap: 1rem; grid-template-columns: minmax(16rem, 1fr) minmax(0, calc(var(--board) + 21rem)); }
   /* The rival ladder goes under the story: there is no room beside it. */
   .screen-play--board-scene .manuscript-panel { display: flex; flex-direction: column; padding: 1rem 1.1rem 1.1rem 1.3rem; }
@@ -3881,6 +3879,16 @@ html.perf-lean .board-brass::before {
   .screen-play--board-scene .move-ledger-wrap { order: 3; margin-top: 0.7rem; }
   .screen-play--board-scene .instrument-toggles { order: 4; }
   .screen-play--board-scene .lesson-note { order: 5; }
+}
+@media (min-width: 1200px) and (min-height: 621px) {
+  .screen-play--board-scene { --board: clamp(330px, min(100svh - 280px, 100vw - 720px), 780px); }
+}
+/* Tablets on their side: board and panel take the screen, the story follows below. */
+@media (min-width: 961px) and (max-width: 1199px) and (min-height: 621px) {
+  .screen-play--board-scene .play-atelier { grid-template-columns: minmax(0, 1fr); }
+  .screen-play--board-scene .instrument-column { position: static; order: -1; }
+  .screen-play--board-scene .instrument-frame { grid-template-columns: calc(var(--board) + 25px) minmax(0, 1fr); }
+  .screen-play--board-scene .manuscript-panel { max-height: none; }
 }
 /* Phones held upright: the board takes the width of the screen. */
 @media (max-width: 700px) and (orientation: portrait) {

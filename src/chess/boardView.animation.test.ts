@@ -132,6 +132,29 @@ describe('BoardView motion', () => {
     expect(view.settleMs()).toBe(0)
   })
 
+  it('Take back walks both pieces home and simply returns the one that was struck', () => {
+    const { view, chess, cell, play, root } = mount('4k3/8/2n5/4p3/8/5N2/8/4K3 w - - 0 1')
+    play('f3', 'e5')
+    play('c6', 'e5')
+    played = []
+    chess.undo()
+    chess.undo()
+    view.draw(chess, null, { mode: 'free' })
+    expect(played.map((p) => [p.el === cell('c6').querySelector('.piece'), start(p)])).toEqual([
+      [true, 'translate(200.00%, 100.00%)'],
+    ])
+    expect(cell('c6').style.zIndex).toBe('5')
+    expect(root.querySelectorAll('.piece')).toHaveLength(5)
+    play('f3', 'g5')
+    expect(cell('c6').style.zIndex).toBe('')
+  })
+
+  it('sets up a new position without motion', () => {
+    const { view } = mount()
+    view.draw(new Chess('4k3/8/8/8/8/8/8/4K3 w - - 0 1'), null, { mode: 'free' })
+    expect(played).toHaveLength(0)
+  })
+
   it('reports how long until the move has landed, and 0 after a plain redraw', () => {
     const { view, chess, play } = mount()
     expect(view.settleMs()).toBe(0)
