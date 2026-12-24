@@ -70,6 +70,13 @@ export function renderScene(
   dom.btnNextHint.textContent = ''
   const showBoard = flow.sceneUsesBoard(scene)
   dom.playScreen.classList.toggle('screen-play--board-scene', showBoard)
+  /* The age and its motto introduce a chapter. Later passages, boards, and short
+     screens give that room to the text: one compact title line. */
+  const slim = showBoard || sceneIndex > 0 || innerHeight <= 700
+  dom.playScreen.classList.toggle('screen-play--slim', slim)
+  for (const el of dom.app.querySelectorAll('#play-chapter-label, #play-philosophy')) {
+    el.classList.toggle('hidden', slim && !showBoard)
+  }
   play.pendingBoardReveal = showBoard
   /* Onboarding accelerator: in the opening prologue only, let a reader who
      knows the rules collapse a run of pure prose and reach the first board

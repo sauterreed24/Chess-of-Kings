@@ -158,9 +158,9 @@ export const KEYBOARD_HELP_HTML = `<div class="reward-sheet reward-sheet--kbdhel
          <div class="kbd-help-grid" aria-label="Keyboard shortcuts">
            <dl>
              <dt><kbd>Enter</kbd> · <kbd>Space</kbd></dt>
-             <dd>Advance the current scene (when not focused on the board).</dd>
+             <dd>Read on, then advance the scene (when not focused on the board).</dd>
              <dt><kbd>Esc</kbd></dt>
-             <dd>Close this overlay; otherwise exit the lab to the chapters index.</dd>
+             <dd>Close this overlay; put back a selected piece; otherwise leave for the chapters index.</dd>
              <dt><kbd>?</kbd></dt>
              <dd>Open or close this help overlay.</dd>
            </dl>
@@ -170,7 +170,7 @@ export const KEYBOARD_HELP_HTML = `<div class="reward-sheet reward-sheet--kbdhel
              <dt><kbd>Home</kbd> · <kbd>End</kbd></dt>
              <dd>Jump to the near corners (a8 / h1).</dd>
              <dt><kbd>Enter</kbd> · <kbd>Space</kbd></dt>
-             <dd>Activate the focused square (select piece, then a target).</dd>
+             <dd>Activate the focused square (select piece, then a target). With a mouse or finger, tap both squares or drag the piece.</dd>
            </dl>
            <dl>
              <dt>Promotion: <kbd>←</kbd> <kbd>→</kbd></dt>

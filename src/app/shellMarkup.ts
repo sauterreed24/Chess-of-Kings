@@ -28,9 +28,16 @@ export function getShellMarkup(): string {
           <div class="title-hero__plate">
             <div class="title-ornament title-honor" id="title-honor" aria-hidden="true"></div>
             <p class="kicker">A civic proof from the Long Reign</p>
-            <h1 class="display-title">The Calculus of Kings</h1>
+            <h1 class="display-title">T<span style="letter-spacing:0.18em">h</span>e Calculus of Kings</h1>
             <p class="title-tagline">In Reed's modern commonwealth, chess proves who can rule.</p>
             <p class="lede">Enter an archive-university where Alexander III's Long Reign made chaturanga the public language of judgment, law, and rival doctrine.</p>
+            <div class="title-actions" id="title-actions-save">
+              <button type="button" class="primary" id="btn-resume">Resume expedition</button>
+              <button type="button" class="secondary" id="btn-new">New chronicle</button>
+            </div>
+            <div class="title-actions hidden" id="title-actions-fresh">
+              <button type="button" class="primary" id="btn-enter-archive">Enter the Archive</button>
+            </div>
             <div class="title-stats" aria-label="Game highlights">
               <span><strong>Campaign</strong><small>doctrinal trials</small></span>
               <span><strong>Duel Archive</strong><small>living rivals</small></span>
@@ -46,13 +53,6 @@ export function getShellMarkup(): string {
                 </div>
               </div>
             </details>
-            <div class="title-actions" id="title-actions-save">
-              <button type="button" class="primary" id="btn-resume">Resume expedition</button>
-              <button type="button" class="secondary" id="btn-new">New chronicle</button>
-            </div>
-            <div class="title-actions hidden" id="title-actions-fresh">
-              <button type="button" class="primary" id="btn-enter-archive">Enter the Archive</button>
-            </div>
             <p class="mvp-note" id="mvp-flag"></p>
             <p class="title-rating hidden" id="title-rating" aria-live="polite"></p>
             <div class="daily-ribbon hidden" id="daily-ribbon" aria-live="polite"></div>
@@ -146,7 +146,7 @@ export function getShellMarkup(): string {
                 <div class="manuscript-edge" aria-hidden="true"></div>
                 <aside class="chapter-rail hidden" id="chapter-rail"></aside>
                 <div class="scene-tag" id="scene-tag"></div>
-                <div id="narrative-body" class="narrative-body narrative-body--dialogue"></div>
+                <div id="narrative-body" class="narrative-body narrative-body--dialogue" tabindex="-1"></div>
                 <div class="narrative-actions">
                   <button type="button" class="primary primary--advance" id="btn-next" disabled>
                     <span class="btn-advance-label">Advance</span>
@@ -162,10 +162,10 @@ export function getShellMarkup(): string {
                     <span class="instrument-eyebrow">Brass-lapis simulation surface</span>
                     <div class="play-state-strip" aria-label="Current simulation state">
                       <div class="status-pill-wrap">
-                        <span class="status-pill" id="board-status" role="status" aria-live="polite"></span>
+                        <span class="status-pill" id="board-status"></span>
                       </div>
                       <div class="play-state-readouts" aria-label="Move and turn readouts">
-                        <span class="play-chip" id="turn-pulse" aria-live="polite"></span>
+                        <span class="play-chip" id="turn-pulse"></span>
                         <span class="play-chip play-chip--quiet" id="move-counter"></span>
                       </div>
                     </div>
@@ -187,6 +187,7 @@ export function getShellMarkup(): string {
                     <p class="mobile-tips__body" id="mobile-board-guide"></p>
                   </details>
                   <div class="board-stage" id="board-stage">
+                    <svg class="sq-facet-defs" width="0" height="0" aria-hidden="true" focusable="false"><radialGradient id="sq-lamp-l"><stop stop-color="#fffcf4" stop-opacity=".5"/><stop offset="1" stop-color="#fffcf4" stop-opacity="0"/></radialGradient><radialGradient id="sq-lamp-d"><stop stop-color="#c4e2ff" stop-opacity=".34"/><stop offset="1" stop-color="#c4e2ff" stop-opacity="0"/></radialGradient><radialGradient id="sq-shade"><stop stop-color="#1a0e06" stop-opacity=".36"/><stop offset="1" stop-color="#1a0e06" stop-opacity="0"/></radialGradient></svg>
                     <div class="captured-row captured-row--top" id="captured-top" aria-label="Pieces captured by White"></div>
                     <div class="board-stage__inner">
                       <div class="eval-bar-wrap" id="eval-bar-wrap">

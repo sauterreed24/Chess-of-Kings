@@ -16,6 +16,7 @@ import { renderChapterProgressHtml } from './play/chapterProgress'
 import { aiTraitBars, sceneTypeLabel, syncEvalBarScale } from './mainUiFormatters'
 import { getShellMarkup } from './shellMarkup'
 import { createSfxController } from './audio/sfx'
+import { attachBackButton } from './backButton'
 import { attachGlobalShortcuts } from './keyboard/globalShortcuts'
 import { recordToday as recordStreakToday, readStreak } from './session/streak'
 import { pickDailyCalculus } from './session/dailyCalculus'
@@ -598,7 +599,8 @@ export function mountApp(app: HTMLDivElement) {
     renderActiveDuelLabBrief()
     flow.board?.setMoveGuard(moveGuardEnabled)
     syncTitleButtons()
-    focusWithoutScroll(btnVestibule)
+    /* A passage opens on its text: Enter reads on, arrows scroll. On "Chapters" it would leave (KS9). */
+    focusPassage()
     mobileBoardFit.apply()
     /* Defensive: a sheet kept by leaveBoardOverlays opens only over its own
        final position; on any other board it drops itself. */
@@ -995,6 +997,8 @@ export function mountApp(app: HTMLDivElement) {
     app.querySelector('#play-chapter-title')!.textContent = rival.opponentName
     app.querySelector('#play-chapter-sub')!.textContent = variant.label
     app.querySelector('#play-philosophy')!.textContent = rival.quote
+    for (const el of app.querySelectorAll('#play-chapter-label, #play-philosophy')) el.classList.remove('hidden')
+    playScreen.classList.add('screen-play--slim')
     applyLabOverlayCaption(labEraLabel, `Duel Archive · ${rival.era}`, 'Duel Archive')
     playScreen.setAttribute('data-theme', 'theme-ancient')
     playScreen.classList.add('screen-play--board-scene')
@@ -1086,9 +1090,7 @@ export function mountApp(app: HTMLDivElement) {
   function prefersInstantDialogue(): boolean {
     const html = document.documentElement
     return (
-      html.classList.contains('force-reduced-motion') ||
-      html.classList.contains('perf-lean') ||
-      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      html.classList.contains('perf-lean') || reducedMotion()
     )
   }
 
@@ -1147,11 +1149,26 @@ export function mountApp(app: HTMLDivElement) {
   let advanceAt = -1e9
   /* Advance keeps focus; when the new scene disables it (a proof to make), the
      scene heading takes focus instead of <body> (KS9-1). */
-  function advanceFocusTarget() {
-    if (!btnNext.disabled && !btnNext.closest('.hidden')) return btnNext
+  function playHeading() {
     const h = app.querySelector<HTMLElement>('#play-chapter-title')
     h?.setAttribute('tabindex', '-1')
     return h
+  }
+  /** The heading, or (landscape phones hide it) the board the passage is about. */
+  function focusHeading() {
+    playHeading()?.focus({ preventScroll: true })
+    if (document.activeElement === document.body) focusBoard()
+  }
+  function focusPassage() {
+    if (isNarrativeScene()) focusWithoutScroll(narrativeBody)
+    else {
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      focusHeading()
+    }
+  }
+  function advanceFocusTarget() {
+    if (!btnNext.disabled && !btnNext.closest('.hidden')) return btnNext
+    return playHeading()
   }
   function advanceOrReveal() {
     const now = performance.now()
@@ -1163,11 +1180,21 @@ export function mountApp(app: HTMLDivElement) {
       revealDialogueNow()
       return
     }
+    if (unreadBelow()) {
+      /* A page less two lines, so the reader keeps their place. */
+      const page = Math.max(48, narrativeBody.clientHeight - 56)
+      narrativeBody.scrollBy({ top: page, behavior: reducedMotion() ? 'auto' : 'smooth' })
+      return
+    }
     sfx.playEventSfx('advance')
     const had = document.activeElement === btnNext
     flow.advanceScene()
     updateAdvance(flow)
-    if (had && (btnNext.disabled || document.activeElement !== btnNext)) advanceFocusTarget()?.focus({ preventScroll: true })
+    if (had && (btnNext.disabled || document.activeElement !== btnNext)) {
+      const target = advanceFocusTarget()
+      if (target === btnNext) btnNext.focus({ preventScroll: true })
+      else focusHeading()
+    }
   }
 
   function revealBoardScene() {
@@ -1217,12 +1244,26 @@ export function mountApp(app: HTMLDivElement) {
     )
   }
 
+  const reducedMotion = () =>
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) ||
+    document.documentElement.classList.contains('force-reduced-motion')
+
+  /** Text of a passage not read before that still waits below the fold: the button pages before it advances. */
+  function unreadBelow(): boolean {
+    return (
+      isNarrativeScene() &&
+      !flow.completedSceneIds.includes(flow.currentScene().id) &&
+      narrativeBody.scrollHeight - narrativeBody.clientHeight - narrativeBody.scrollTop > 24
+    )
+  }
+
   function updateAdvance(g: GameFlow) {
     const ok = g.canAdvance()
     const narrative = isNarrativeScene()
     const revealPending = ok && currentSceneType === 'dialogue' && !dialogueRevealDone
+    const readOn = ok && !revealPending && unreadBelow()
     const hint = ok && !narrative ? nextSceneHint() : ''
-    const sig = `${ok}|${currentSceneType ?? ''}|${hint}|${revealPending}`
+    const sig = `${ok}|${currentSceneType ?? ''}|${hint}|${revealPending}|${readOn}`
     if (sig === play.lastAdvanceSig) return
     const becameReady = ok && !play.advanceWasReady
     play.advanceWasReady = ok
@@ -1231,8 +1272,10 @@ export function mountApp(app: HTMLDivElement) {
     btnNext.classList.toggle('primary--ready', ok)
     if (ok || narrative) btnNextHint.textContent = ok && !narrative && hint ? `→ ${hint}` : ''
     const blockedProof = !ok && !narrative
-    btnNextLabel.textContent = revealPending ? 'Reveal' : blockedProof ? 'Prove' : 'Advance'
-    btnNext.setAttribute('aria-label', revealPending ? 'Reveal dialogue' : blockedProof ? 'Finish proof' : 'Advance')
+    btnNextLabel.textContent = revealPending ? 'Reveal' : readOn ? 'Read on' : blockedProof ? 'Prove' : 'Advance'
+    /* A blocked proof is named by its own text, so the reason ("Requires victory") is read too (KS9-7). */
+    if (blockedProof) btnNext.removeAttribute('aria-label')
+    else btnNext.setAttribute('aria-label', revealPending ? 'Reveal dialogue' : readOn ? 'Read on: more text below' : 'Advance')
     if (revealPending) btnNextHint.textContent = 'then Advance'
     /* On board scenes the Advance button lives below the board, ledger and
      * tools. When the objective is met mid-play (checkmate, puzzle solved,
@@ -1242,10 +1285,7 @@ export function mountApp(app: HTMLDivElement) {
       const reveal = () => {
         if (typeof btnNext.scrollIntoView !== 'function' || btnNext.disabled) return
         try {
-          const reduce =
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
-            document.documentElement.classList.contains('force-reduced-motion')
-          btnNext.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+          btnNext.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
         } catch {
           btnNext.scrollIntoView(false)
         }
@@ -1266,6 +1306,7 @@ export function mountApp(app: HTMLDivElement) {
     const atBottom =
       narrativeBody.scrollTop + narrativeBody.clientHeight >= narrativeBody.scrollHeight - 4
     narrativeBody.classList.toggle('narrative-body--no-fade', !overflowing || atBottom)
+    updateAdvance(flow)
   }
   narrativeBody.addEventListener('scroll', syncNarrativeFade, { passive: true })
   window.addEventListener('resize', () => window.requestAnimationFrame(() => {
@@ -1303,12 +1344,27 @@ export function mountApp(app: HTMLDivElement) {
     }
   }
 
+  const clearSelection = () => {
+    if (!flow.board?.hasSelection()) return false
+    flow.board.clearSelection()
+    return true
+  }
+  const labActive = () => labOverlay.classList.contains('lab-overlay--active')
+  attachBackButton(window, {
+    isOpen: () => confirmDialogCtl.isOpen() || rewardOverlayCtl.isOpen() || labActive(),
+    dismiss: () => {
+      if (confirmDialogCtl.isOpen()) confirmDialogCtl.close()
+      else if (rewardOverlayCtl.isOpen()) closeRewardOverlay()
+      else if (!clearSelection()) afterLeaveLab(showChapters, 'chapters')
+    },
+  })
   attachGlobalShortcuts(window, {
     isConfirmOpen: () => confirmDialogCtl.isOpen(),
     closeConfirm: () => confirmDialogCtl.close(),
     isRewardOverlayOpen: () => rewardOverlayCtl.isOpen(),
     rewardOverlayJustOpened: () => rewardOverlayCtl.openedJustNow(),
-    isLabActive: () => labOverlay.classList.contains('lab-overlay--active'),
+    isLabActive: labActive,
+    clearSelection,
     closeRewardOverlay,
     exitLab: () => {
       afterLeaveLab(showChapters, 'chapters')

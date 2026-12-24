@@ -238,7 +238,7 @@ describe('applyChessUi', () => {
     expect(announcer.say).toHaveBeenCalledWith('Proof sealed. Advance when ready.')
   })
 
-  it("speaks the rival's reply for screen-reader players, but not the player's own move", () => {
+  it("speaks both sides' moves for screen-reader players, each once", () => {
     const chess = new Chess()
     chess.move('e4')
     const dom = refs()
@@ -252,7 +252,7 @@ describe('applyChessUi', () => {
     }
     const cb = { showRewardBundles: vi.fn(), maybeShowPendingChapterPrompt: vi.fn(), revealBoardScene: vi.fn() }
     applyChessUi({ ...payload(chess), playerColor: 'w', calibration: undefined, sanLog: ['e4'] }, rt, cb)
-    expect(announcer.say).not.toHaveBeenCalled()
+    expect(announcer.say).toHaveBeenCalledExactlyOnceWith('White pawn e2 to e4.')
 
     chess.move('d5')
     applyChessUi({ ...payload(chess), playerColor: 'w', calibration: undefined, sanLog: ['e4', 'd5'] }, rt, cb)

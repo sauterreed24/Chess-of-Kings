@@ -101,6 +101,15 @@ describe('shell markup structural integrity', () => {
     }
   })
 
+  it('says turn and board status through the announcer alone, not three regions at once (KS9-6)', () => {
+    const host = document.createElement('div')
+    host.innerHTML = getShellMarkup()
+    for (const id of ['board-status', 'turn-pulse']) {
+      expect(host.querySelector(`#${id}`)?.hasAttribute('aria-live')).toBe(false)
+      expect(host.querySelector(`#${id}`)?.getAttribute('role')).not.toBe('status')
+    }
+  })
+
   it('declares the live announcer with aria-live="polite"', () => {
     const host = document.createElement('div')
     host.innerHTML = getShellMarkup()

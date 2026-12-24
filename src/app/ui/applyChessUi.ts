@@ -54,15 +54,15 @@ export function applyChessUi(
 ): void {
   const { dom, play, getFlow, sfx, announcer } = rt
   const flowRef = getFlow()
-  /* Speak the opponent's reply: screen-reader players otherwise hear only whose
-     turn it is and must explore the board to find what moved. */
+  /* Speak each move, yours (what was played, and captured or checked) and the
+     rival's: the board itself is silent when a piece moves. */
   let spokenMove = ''
   if (p.sanLog.length > play.prevSanLen) {
     for (let i = play.prevSanLen; i < p.sanLog.length; i++) {
       sfx.playMoveSfx(p.sanLog[i] ?? '', p.sanQuality[i] ?? null)
     }
     const last = p.chess.history({ verbose: true }).at(-1)
-    if (last && last.color !== p.playerColor) spokenMove = describeMove(last)
+    if (last) spokenMove = describeMove(last)
   }
   play.prevSanLen = p.sanLog.length
 

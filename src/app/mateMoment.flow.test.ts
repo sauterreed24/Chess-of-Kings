@@ -292,7 +292,7 @@ describe('the mating move lands before the verdict sheet', () => {
     const { app, overlay, sheetOpen } = bootAtMate()
     /* The confirm opens first (the queen is picked up), then the mate lands behind it. */
     app.querySelector<HTMLButtonElement>('[data-square="h5"]')!.click()
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    app.querySelector<HTMLButtonElement>('#btn-vestibule')!.click()
     const confirm = app.querySelector<HTMLElement>('#confirm-overlay')!
     expect(confirm.classList.contains('hidden')).toBe(false)
     app.querySelector<HTMLButtonElement>('[data-square="f7"]')!.click()
@@ -314,7 +314,7 @@ describe('the mating move lands before the verdict sheet', () => {
   it('Leave on a confirm the verdict landed behind shows the verdict on the board first', async () => {
     const { app, overlay, sheetOpen } = bootAtMate()
     app.querySelector<HTMLButtonElement>('[data-square="h5"]')!.click()
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    app.querySelector<HTMLButtonElement>('#btn-vestibule')!.click()
     app.querySelector<HTMLButtonElement>('[data-square="f7"]')!.click()
     await vi.advanceTimersByTimeAsync(1000)
     expect(sheetOpen()).toBe(false)
