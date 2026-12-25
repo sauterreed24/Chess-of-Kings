@@ -20,11 +20,11 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     const base = import.meta.env.BASE_URL
     void navigator.serviceWorker.register(`${base}sw.js`, { scope: base })
-    /* Offline-first: load the AI search worker and the practice screen once the
+    /* Offline-first: load the AI search worker, the practice and review screens and the places once the
        service worker controls the page, so both are cached before the player goes offline. */
     const load = () => {
       warmAiSearchWorker()
-      import('./app/practice/practiceScreen').catch(() => {})
+      for (const part of [import('./app/practice/practiceScreen'), import('./app/practice/reviewScreen'), import('./app/ui/places')]) part.catch(() => {})
     }
     const warm = () => {
       if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 5000 })

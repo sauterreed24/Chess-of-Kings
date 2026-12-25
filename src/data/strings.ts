@@ -169,6 +169,8 @@ export const KEYBOARD_HELP_HTML = `<div class="reward-sheet reward-sheet--kbdhel
              <dd>Move focus on the chess board, one square at a time.</dd>
              <dt><kbd>Home</kbd> · <kbd>End</kbd></dt>
              <dd>Jump to the near corners (a8 / h1).</dd>
+             <dt>Game review: <kbd>←</kbd> <kbd>→</kbd></dt>
+             <dd>Step through the finished game; Home and End go to its first and last position.</dd>
              <dt><kbd>Enter</kbd> · <kbd>Space</kbd></dt>
              <dd>Activate the focused square (select piece, then a target). With a mouse or finger, tap both squares or drag the piece.</dd>
            </dl>

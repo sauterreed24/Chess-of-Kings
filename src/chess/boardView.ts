@@ -223,7 +223,8 @@ export class BoardView {
 
   /** Screen-oriented navigation: DOM order matches visual rows (8×8). */
   private handleBoardKeyNav(e: KeyboardEvent) {
-    if (this.promoPanel || (this.locked() && !this.waiting)) return
+    /* A locked board can still be read square by square; only moves are off. */
+    if (this.promoPanel) return
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
     if (!keys.includes(e.key)) return
     const target = e.target
@@ -668,6 +669,12 @@ export class BoardView {
       ],
       { duration: 240, easing: 'ease-out', fill: 'forwards' },
     ).onfinish = done
+  }
+
+  /** Marks the move that led here without playing it again (stepping back through a game). */
+  markLast(last: Move) {
+    this.lastMove = last
+    this.updateHighlights()
   }
 
   setCheckSquare(sq: Square | null) {

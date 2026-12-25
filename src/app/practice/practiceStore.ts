@@ -58,6 +58,14 @@ export const COSTLY_CP = 150
 export const CLOSE_CP = 60
 export const MATE_BOUND = 29_000
 
+/** What a move costs (or cost), in words. */
+export function costWords(bestCp: number, cp: number, past = false): string {
+  if (cp <= -MATE_BOUND) return past ? 'allowed a forced mate' : 'allows a forced mate'
+  if (bestCp >= MATE_BOUND) return past ? 'missed a forced mate' : 'misses a forced mate'
+  const pawns = Math.max(1, Math.round((bestCp - cp) / 100))
+  return `${past ? 'cost' : 'costs'} about ${pawns >= 9 ? 'a queen' : pawns === 1 ? 'a pawn' : `${pawns} pawns`}`
+}
+
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length < 120
 
 function legal(fen: string, san: string): boolean {

@@ -57,20 +57,21 @@ describe('BoardView keyboard navigation', () => {
     root.remove()
   })
 
-  it('does not move when board is locked', () => {
+  it('a locked board can be read with the arrows but plays nothing', () => {
     const root = document.createElement('div')
     document.body.appendChild(root)
-    const view = new BoardView({
-      root,
-      orientation: 'w',
-      onMove() {},
-    })
+    const onMove = vi.fn()
+    const view = new BoardView({ root, orientation: 'w', onMove })
     view.draw(new Chess())
     view.setInteraction(false)
-    const e4 = root.querySelector<HTMLButtonElement>('[data-square="e4"]')!
-    e4.focus()
-    e4.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
-    expect(document.activeElement).toBe(e4)
+    const at = (sq: string) => root.querySelector<HTMLButtonElement>(`[data-square="${sq}"]`)!
+    at('e2').focus()
+    at('e2').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+    expect(document.activeElement).toBe(at('e1'))
+    at('e2').click()
+    expect(root.querySelector('.sq-legal, .sq-selected')).toBeNull()
+    at('e4').click()
+    expect(onMove).not.toHaveBeenCalled()
     root.remove()
   })
 

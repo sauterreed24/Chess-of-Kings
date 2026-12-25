@@ -74,7 +74,7 @@ export function renderScene(
   dom.playScreen.classList.toggle('screen-play--board-scene', showBoard)
   /* The age and its motto introduce a chapter. Later passages, boards, and short
      screens give that room to the text: one compact title line. */
-  const slim = showBoard || sceneIndex > 0 || innerHeight <= 700
+  const slim = showBoard || sceneIndex > 0 || innerHeight <= 800
   dom.playScreen.classList.toggle('screen-play--slim', slim)
   for (const el of dom.app.querySelectorAll('#play-chapter-label, #play-philosophy')) {
     el.classList.toggle('hidden', slim && !showBoard)

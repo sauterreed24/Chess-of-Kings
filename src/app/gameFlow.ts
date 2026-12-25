@@ -24,6 +24,7 @@ import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
 import type { FinishedGame } from './practice/practiceStore'
+import type { ReviewGame } from './practice/reviewGame'
 import { styleGradeFromPayload, turningPointIndex } from './recap/styleGrade'
 import { activeTrials, type TrialId } from './trials'
 import { describeHint } from './play/hintReason'
@@ -356,6 +357,7 @@ export class GameFlow {
   private lastCostliestLine: string | null = null
   /** Ply of that lesson, so the recap arc marks the same move (session-only). */
   private lastCostliestPly: number | null = null
+  private lastCostliestBetter = ''
   /** Finished game awaiting its lesson; verified on first read (the recap reads it after opening). */
   private pendingCostliest: { sanLog: string[]; evalTrace: number[]; history: string[]; playerColor: 'w' | 'b' } | null = null
   private sanQuality: MoveQuality[] = []
@@ -634,6 +636,13 @@ export class GameFlow {
       const { score } = searchFen(fen, { maxDepth: 1, maxNodes: 2000, maxTimeMs: 1000 })
       this.evalTrace[i] = Math.max(-1200, Math.min(1200, fen.split(' ')[1] === 'w' ? score : -score))
     })
+    /* A sealed king is a win here, but level to the engine: the winning move is no mistake. */
+    if (this.wonByLastMove() && this.evalTrace.length) this.evalTrace[this.evalTrace.length - 1] = this.playerColor === 'w' ? 1200 : -1200
+  }
+
+  /** The player's own last move ended the game as a win (no resignation). */
+  private wonByLastMove(): boolean {
+    return this.boardMatchOutcome() === 'win' && !this.rivalHasResigned() && this.history.at(-2)?.split(' ')[1] === this.playerColor
   }
 
   private queueCostliestLesson() {
@@ -1946,6 +1955,7 @@ export class GameFlow {
     )
     this.lastCostliestPly = moment ? moment.ply : null
     this.lastCostliestLine = moment ? costliestLessonLine(moment) : null
+    this.lastCostliestBetter = moment?.preferredSan ?? ''
   }
 
   /**
@@ -2893,9 +2903,39 @@ export class GameFlow {
     const ply = this.lastCostliestPly
     const lesson = this.lastCostliestLine
     if (ply === null || !lesson || this.costliestMoveNumber() === null) return false
-    this.studyMoment = { fen: this.history[ply]!, guide: studyMomentGuide(lesson) }
+    return this.studyFrom(ply, lesson)
+  }
+
+  /** Put the finished board back to the player's turn at `ply`, as a study line. */
+  studyFrom(ply: number, lesson: string | null): boolean {
+    const fen = this.history[ply]
+    if (!fen || ply >= this.sanLog.length || fen.split(' ')[1] !== this.playerColor) return false
+    if (!this.scoredOutcome || this.isFinalOverTheBoard()) return false
+    this.studyMoment = lesson ? { fen, guide: studyMomentGuide(lesson) } : null
     this.rewindTo(ply)
     return true
+  }
+
+  /** A finished game stands on the board (not a study line of one). */
+  canReview(): boolean {
+    return Boolean(this.scoredOutcome && !this.studying && this.boardMatchOutcome() && this.sanLog.length > 1)
+  }
+
+  /** That game, for the review. */
+  reviewGame(): ReviewGame | null {
+    if (!this.canReview()) return null
+    const line = this.getCostliestMomentLine()
+    return {
+      sanLog: [...this.sanLog],
+      evalTrace: [...this.evalTrace],
+      history: [...this.history],
+      playerColor: this.playerColor,
+      rival: (this.mode === 'duel' ? this.duelSession?.roster.opponentName : this.matchScene?.opponentName) ?? 'the rival',
+      result: this.statusLine(),
+      lesson: line && this.lastCostliestPly !== null ? { ply: this.lastCostliestPly, line, better: this.lastCostliestBetter } : null,
+      canStudy: !this.isFinalOverTheBoard(),
+      won: this.wonByLastMove(),
+    }
   }
 
   /** Step the board back to `history[targetIdx]`; after a recorded result this opens a study line. */

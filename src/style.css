@@ -278,6 +278,9 @@ html.force-reduced-motion .board-brass::before { animation: none !important; }
   min-height: calc(100vh - 56px);
 }
 
+/* The harbour (ui/places.css) stands above the pieces. */
+@media (min-height: 700px) { .title-hero .title-hero__plate { padding-top: 6.4rem; } }
+@media (min-width: 701px) and (min-height: 760px) { .title-hero .title-hero__plate { padding-top: 9.4rem; } }
 /* Hellenistic ornamental rule */
 .title-ornament {
   display: flex; align-items: center; gap: 0.75rem;
@@ -1490,7 +1493,7 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
   background: #ead7ac url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90' fill='none' stroke='%23b08a4c' stroke-linecap='round'%3E%3Cpath stroke='%23fff8e4' stroke-width='7' opacity='.3' d='M-5 30C20 14 34 40 58 24S88 6 99 12M-5 82C18 70 42 88 95 58'/%3E%3Cpath opacity='.24' stroke-width='.6' d='M-4 18C14 26 22 8 44 20S70 44 96 34M8 94C20 66 40 70 52 52S70 60 95 78'/%3E%3Cpath opacity='.18' stroke-width='.4' d='M30 -3C34 14 24 28 36 44S34 74 46 94M66-3C60 22 78 30 72 52S84 80 78 94'/%3E%3C/svg%3E") 0 0/300%;
 }
 .sq-dark {
-  background: #2b628f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90' fill='none' stroke='%23e9cf8f' stroke-linecap='round'%3E%3Cpath stroke='%23143f63' stroke-width='9' opacity='.2' d='M-5 24C20 40 30 10 56 26S84 48 99 40M-5 78C24 58 50 84 95 66'/%3E%3Cpath stroke='%2371a9d2' stroke-width='5' opacity='.09' d='M-5 52C24 44 44 62 95 14'/%3E%3Cpath opacity='.18' stroke-width='.5' d='M-4 36C14 26 26 44 46 34S70 14 96 26M10 94C22 76 38 80 50 62S76 66 95 84'/%3E%3Cpath opacity='.4' stroke-width='1' d='M20 16h.1M64 40h.1M34 66h.1M80 58h.1M52 10h.1'/%3E%3C/svg%3E") 0 0/300%;
+  background: var(--stone, #2b628f) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90' fill='none' stroke='%23e9cf8f' stroke-linecap='round'%3E%3Cpath stroke='%23000' stroke-width='9' opacity='.13' d='M-5 24C20 40 30 10 56 26S84 48 99 40M-5 78C24 58 50 84 95 66'/%3E%3Cpath stroke='%23fff' stroke-width='5' opacity='.06' d='M-5 52C24 44 44 62 95 14'/%3E%3Cpath opacity='.18' stroke-width='.5' d='M-4 36C14 26 26 44 46 34S70 14 96 26M10 94C22 76 38 80 50 62S76 66 95 84'/%3E%3Cpath opacity='.4' stroke-width='1' d='M20 16h.1M64 40h.1M34 66h.1M80 58h.1M52 10h.1'/%3E%3C/svg%3E") 0 0/300%;
 }
 
 /* A piece fills its square; its colours, shadow and shine are in the drawing (skins.ts). */
@@ -1536,7 +1539,7 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
   text-transform: none;
 }
 .sq-light .sq-label { color: #4d3a20; text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
-.sq-dark  .sq-label { color: #c7e2ff; text-shadow: 0 0 2px #000, 0 0 3px #000; }
+.sq-dark  .sq-label { color: #f2ead6; text-shadow: 0 0 2px #000, 0 0 3px #000; }
 .sq-label--rank { top: 1px; left: 1px; }
 .sq-label--file { bottom: 0; right: 1px; }
 
@@ -1763,6 +1766,7 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
 .reward-card ul { margin: 0; padding: 0; list-style: none; }
 .recap-facts { display: flex; flex-wrap: wrap; gap: 0.2rem 1.6rem; }
 .recap-facts strong { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.recap-review { width: 100%; min-height: 44px; margin: 0.2rem 0 0.7rem; }
 .reward-hero__words { margin: 0.2rem 0 0; font-size: 1.05rem; font-style: italic; line-height: 1.35; }
 .reward-progress {
   margin-top: 0.7rem;
@@ -1824,17 +1828,17 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
 /* ═══════════════════════════════
    CHAPTER ATMOSPHERES
    ═══════════════════════════════ */
-/* Each chapter lights the slab (--lit) and its headings (--tone); the play screen and the chapter's card share them. */
-[data-chapter='prologue'] { --lit: #21262d; --tone: #e8e4d8; }
+/* Each chapter lights the slab (--lit) and its headings (--tone), and cuts its boards' dark squares (--stone, lapis by default); the play screen and the chapter's card share them. */
+[data-chapter='prologue'] { --lit: #21262d; --tone: #e8e4d8; --stone: #5a6a66; }
 [data-chapter='ch1'] { --lit: #162739; --tone: #e8c97e; }
-[data-chapter='ch2'] { --lit: #3a1a14; --tone: #f0a080; }
-[data-chapter='ch3'] { --lit: #1e272f; --tone: #c5d6e6; }
-[data-chapter='ch4'] { --lit: #172a1f; --tone: #b7cda8; }
-[data-chapter='ch5'] { --lit: #2d2417; --tone: #dcc08c; }
-[data-chapter='ch6'] { --lit: #0f2930; --tone: #93d0d6; }
-[data-chapter='ch7'] { --lit: #381e2a; --tone: #e6b0bf; }
-[data-chapter='ch8'] { --lit: #282043; --tone: #c9b8f0; }
-[data-chapter='ch9'] { --lit: #2e250e; --tone: #f3d98f; }
+[data-chapter='ch2'] { --lit: #3a1a14; --tone: #f0a080; --stone: #97492f; }
+[data-chapter='ch3'] { --lit: #1e272f; --tone: #c5d6e6; --stone: #4f6b7e; }
+[data-chapter='ch4'] { --lit: #172a1f; --tone: #b7cda8; --stone: #2f7358; }
+[data-chapter='ch5'] { --lit: #2d2417; --tone: #dcc08c; --stone: #855f33; }
+[data-chapter='ch6'] { --lit: #0f2930; --tone: #93d0d6; --stone: #1f727e; }
+[data-chapter='ch7'] { --lit: #381e2a; --tone: #e6b0bf; --stone: #8a4460; }
+[data-chapter='ch8'] { --lit: #282043; --tone: #c9b8f0; --stone: #614f9c; }
+[data-chapter='ch9'] { --lit: #2e250e; --tone: #f3d98f; --stone: #856717; }
 #screen-play :is(.scene-tag, .chapter-title) { color: var(--tone, #e8c97e); }
 #screen-play .philosophy { color: color-mix(in srgb, var(--tone, #a7c3e2) 50%, var(--muted)); }
 #screen-play .chapter-rail__row--current { border-color: var(--tone); background: #ffffff0f; }
@@ -2215,6 +2219,12 @@ button:disabled { opacity: 0.46; cursor: not-allowed; box-shadow: none !importan
 }
 
 .shell--lab .play-crawl .chapter-sub { display: none; }
+/* A chapter opens on its place (ui/places.css): the title plate stands under the picture, as wide as the page. */
+.screen--play-inner:not(.screen-play--board-scene) .play-crawl { width: 100%; max-width: 60rem; }
+.screen--play-inner:not(.screen-play--board-scene, .screen-play--slim) .play-crawl { margin-top: clamp(0rem, 100svh - 41.5rem, 16rem); }
+@media (max-width: 700px) { .screen--play-inner:not(.screen-play--board-scene, .screen-play--slim) .play-crawl { margin-top: clamp(0rem, 100svh - 43.5rem, 14rem); } }
+/* The bar above says it already. */
+.screen--play-inner:not(.screen-play--board-scene) .chapter-label { display: none; }
 .shell--lab .play-crawl .philosophy { margin-top: 0.45rem; font-size: 0.98rem; }
 .play-atelier--solo .story-beat { margin-bottom: 0.55rem; padding: 0.5rem 0.68rem 0.56rem; }
 

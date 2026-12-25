@@ -185,7 +185,7 @@ test('practice opens offline after one online visit', async ({ page, context }) 
         page.evaluate(async () => {
           const urls: string[] = []
           for (const key of await caches.keys()) urls.push(...(await (await caches.open(key)).keys()).map((r) => r.url))
-          return [/practiceScreen.*\.js/, /practiceScreen.*\.css/, /aiSearch\.worker/].every((file) => urls.some((u) => file.test(u)))
+          return [/practiceScreen.*\.js/, /practice-.*\.css/, /aiSearch\.worker/].every((file) => urls.some((u) => file.test(u)))
         }),
       { timeout: 20_000 },
     )

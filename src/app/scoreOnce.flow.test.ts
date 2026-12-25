@@ -561,6 +561,28 @@ describe('try again from the costliest move', () => {
     expect(last().boardGuide).not.toContain('2. g4')
   })
 
+  it('reviews the finished game, and plays on from any move of the player’s', async () => {
+    const { flow, f, last } = atAmara()
+    expect(flow.reviewGame()).toBeNull()
+    await playF3(flow)
+    await playG4AndGetMated(flow)
+    const game = flow.reviewGame()!
+    expect(game).toMatchObject({ sanLog: ['f3', 'e5', 'g4', 'Qh4#'], playerColor: 'w', rival: 'Amara', canStudy: true })
+    expect(game.history).toHaveLength(5)
+    expect(game.lesson).toMatchObject({ ply: 2, line: flow.getCostliestMomentLine() })
+    expect(game.lesson!.better).not.toBe('')
+
+    expect(flow.studyFrom(1, null), 'the rival’s move').toBe(false)
+    expect(flow.studyFrom(4, null), 'past the end').toBe(false)
+    expect(flow.studyFrom(0, null)).toBe(true)
+    flow.flushDeferredIO()
+    expect(f.sanLog).toEqual([])
+    expect(last().studyLine).toBe(true)
+    expect(last().boardGuide).toContain('Study line')
+    expect(flow.reviewGame(), 'a study line is not the game').toBeNull()
+    expect(f.matchHistory).toHaveLength(1)
+  })
+
   it('takes the habit counts of every undone move back out', async () => {
     const { flow, f } = atAmara()
     const counts = () => ({ ...flow.getTendencies() })

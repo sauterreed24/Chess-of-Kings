@@ -109,7 +109,11 @@ The demo is a **single static bundle** served from GitHub Pages. There is no ser
 
 ---
 
-## What's new in this release (v0.5.153)
+## What's new in this release (v0.5.154)
+
+**Pass 162 — places and game review** — every chapter has its illustrated place, behind the story and on its card, and a board cut from its own stone; *Review the game* steps through a finished game, marks each move that cost you, shows the better one on the board, and lets you play on from there. See [`docs/PASS162_PLACES_AND_REVIEW.md`](docs/PASS162_PLACES_AND_REVIEW.md).
+
+## Previous release (v0.5.153)
 
 **Pass 161 — faces and mistakes** — every rival and speaker has a carved portrait, and the rival's expression follows the game; *Practice your mistakes* turns the costliest moves of your own games into positions to solve, with the rival punishing a weak answer; panels are plain and dark, with a color for each chapter. See [`docs/PASS161_FACES_AND_MISTAKES.md`](docs/PASS161_FACES_AND_MISTAKES.md).
 
