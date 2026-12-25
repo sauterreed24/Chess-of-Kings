@@ -259,6 +259,7 @@ All measured by bots. C10/C11 judges discriminate: a random-move lesson scores 0
   played (the sheet's quick lesson was trusted unchecked), a winning stalemate called a blunder, a dead "Next mistake",
   "No costly moves" when only four were checked, cut picture edges and faint title text on small landscape phones.
   Lesson: never repeat a quick verdict in front of a deeper one without comparing them.
+- Evaluator (`s13-quick` v `s12-quick`): every check identical; input latency p95 30.7→25 ms.
 - C14 0 px at four sizes; chapter cards scroll at 17 ms a frame on a phone slowed four times.
 
 ### Session 12 (Pass 161, v0.5.153) — one round, owner: "continue improving, both visuals and gameplay" (gain: characters with a face 0→23; costly moves that come back to be solved 0→3 a game; boards in dialogs left by Tab in 64 steps→1)
