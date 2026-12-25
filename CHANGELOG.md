@@ -19,6 +19,7 @@ Pass 162 — places and game review (session 13):
 - **Stone** — each chapter's board has its own dark squares, from slate to old gold. A duel is played on the board of the rival's chapter.
 - **Review the game** — from the verdict, step through your finished game: a verdict on each of your moves, *Next mistake*, the better move shown on the board, and *Play from move N* as a study line.
 - **Escape and Back** return from the review to the verdict sheet.
+- **A board you cannot move on can still be read** — the arrow keys walk its squares for a screen reader (review, replays, finished games).
 - Docs: [`docs/PASS162_PLACES_AND_REVIEW.md`](docs/PASS162_PLACES_AND_REVIEW.md).
 
 ## [0.5.153] — 2026-12-24

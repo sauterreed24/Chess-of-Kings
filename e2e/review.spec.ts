@@ -124,6 +124,12 @@ test('review: one mistake, in the sheet’s own words; a second Enter only steps
   await say.click()
   await page.keyboard.press('Home')
   await expect(say).toContainText('The first position.')
+  /* On the board the arrows walk its squares, for a screen reader to read, and the game stays put. */
+  await square(page, 'e1').focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(square(page, 'e2')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(say).toContainText('The first position.')
 })
 
 test('review: without a worker it says how much was checked', async ({ page }) => {

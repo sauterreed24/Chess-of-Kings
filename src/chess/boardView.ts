@@ -223,7 +223,8 @@ export class BoardView {
 
   /** Screen-oriented navigation: DOM order matches visual rows (8×8). */
   private handleBoardKeyNav(e: KeyboardEvent) {
-    if (this.promoPanel || (this.locked() && !this.waiting)) return
+    /* A locked board can still be read square by square; only moves are off. */
+    if (this.promoPanel) return
     const keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
     if (!keys.includes(e.key)) return
     const target = e.target
