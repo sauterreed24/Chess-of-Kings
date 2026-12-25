@@ -930,6 +930,7 @@ export function mountApp(app: HTMLDivElement) {
       </div>`
       chapterList.appendChild(li)
     })
+    hangPlaces()
     focusWithoutScroll(btnChaptersBack)
   }
 
@@ -947,6 +948,30 @@ export function mountApp(app: HTMLDivElement) {
         if (pendingChapterPrompt || rewardOverlayCtl.isOpen()) return
         if (flow.isInDuelMode?.() || !flow.canAdvance()) return
         advanceOrReveal()
+      },
+      openReview: async (onBack, onStudy) => {
+        const sheet = rewardOverlay.firstElementChild
+        try {
+          const { openReview } = await import('./practice/reviewScreen')
+          const game = flow.reviewGame()
+          if (!game || rewardOverlay.firstElementChild !== sheet) return
+          const shown = openReview({
+            overlay: rewardOverlayCtl,
+            keeper: practice,
+            announcer,
+            sfx,
+            skin: flow.getSelectedPieceSkin(),
+            game,
+            chapter: playScreen.dataset.chapter,
+            onBack,
+            onStudy,
+          })
+          if (!shown) throw new Error('unreadable game')
+        } catch {
+          const button = rewardOverlay.querySelector('#btn-reward-review')
+          if (button) button.textContent = 'The review could not be loaded'
+          announcer.say('The review could not be loaded. It needs one visit online before it works offline.')
+        }
       },
     })
   }
@@ -1065,7 +1090,9 @@ export function mountApp(app: HTMLDivElement) {
     playScreen.classList.add('screen-play--slim')
     applyLabOverlayCaption(labEraLabel, `Duel Archive · ${rival.era}`, 'Duel Archive')
     playScreen.setAttribute('data-theme', 'theme-ancient')
-    playScreen.dataset.chapter = 'ch1'
+    /* The rival brings the board of their own chapter. */
+    playScreen.dataset.chapter =
+      PLAYABLE_CHAPTERS.find((c) => c.scenes.some((s) => s.type === 'match' && s.opponentName === rival.opponentName))?.id ?? 'ch1'
     playScreen.classList.add('screen-play--board-scene')
     document.getElementById('play-atelier')?.classList.toggle('play-atelier--solo', false)
     sceneProgress.textContent = `Duel · ${colorLabel}`
@@ -1144,7 +1171,13 @@ export function mountApp(app: HTMLDivElement) {
       syncNarrativeFade,
       revealBoardScene,
     })
+    hangPlaces()
     scheduleDialogueReveal(scene)
+  }
+
+  /** Pictures of the places, after the screen itself is up. Offline before the first visit is over: none. */
+  function hangPlaces() {
+    void import('./ui/places').then((m) => m.hangPlaces(app), () => {})
   }
 
   function clearDialogueRevealTimer() {
@@ -1429,7 +1462,7 @@ export function mountApp(app: HTMLDivElement) {
     isOpen: () => confirmDialogCtl.isOpen() || rewardOverlayCtl.isOpen() || labActive(),
     dismiss: () => {
       if (confirmDialogCtl.isOpen()) confirmDialogCtl.close()
-      else if (rewardOverlayCtl.isOpen()) closeRewardOverlay()
+      else if (rewardOverlayCtl.isOpen()) rewardOverlayCtl.dismiss()
       else if (!clearSelection()) afterLeaveLab(showChapters, 'chapters')
     },
   })
@@ -1440,7 +1473,7 @@ export function mountApp(app: HTMLDivElement) {
     rewardOverlayJustOpened: () => rewardOverlayCtl.openedJustNow(),
     isLabActive: labActive,
     clearSelection,
-    closeRewardOverlay,
+    closeRewardOverlay: () => rewardOverlayCtl.dismiss(),
     exitLab: () => {
       afterLeaveLab(showChapters, 'chapters')
     },
@@ -1630,6 +1663,7 @@ export function mountApp(app: HTMLDivElement) {
   syncMvpFlag()
   syncTitleRating()
   syncDailyRibbon()
+  hangPlaces()
 
   if (hasSave()) {
     if (flow.lastScreen === 'play') {

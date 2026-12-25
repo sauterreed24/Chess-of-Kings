@@ -670,6 +670,12 @@ export class BoardView {
     ).onfinish = done
   }
 
+  /** Marks the move that led here without playing it again (stepping back through a game). */
+  markLast(last: Move) {
+    this.lastMove = last
+    this.updateHighlights()
+  }
+
   setCheckSquare(sq: Square | null) {
     if (this.checkSquare === sq) return
     this.checkSquare = sq

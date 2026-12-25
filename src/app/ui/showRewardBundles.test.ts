@@ -487,3 +487,67 @@ describe('the sheet shows the filed verdict', () => {
     expect(sheet({}, null)).not.toContain('reward-rating__delta')
   })
 })
+
+describe('review the game', () => {
+  const recap = { sanLog: ['e4', 'e5'], evalTrace: [], sanQuality: [], playerColor: 'w', matchOutcome: 'loss', status: 'Checkmate', canRetry: true } as unknown as ChessUiPayload
+  const base = {
+    getRankPoints: () => 0,
+    getLadderRating: () => ({ rating: 828, peak: 828, rated: 0 }),
+    getLastRatingDelta: () => 0,
+    getAdaptiveTrainingPlan: () => [],
+    getLatestMatchHistoryEntry: () => null,
+    getMatchHistory: () => [],
+    getLastRivalRemark: () => null,
+    getCostliestMomentLine: () => null,
+    getCostliestMomentPly: () => null,
+  }
+  function open(flow: object, withReview = true) {
+    document.body.innerHTML = ''
+    const root = document.createElement('div')
+    document.body.append(root)
+    const openReview = vi.fn()
+    const callbacks = {
+      openRewardOverlay: (html: string, setup?: (r: HTMLDivElement) => void) => {
+        root.innerHTML = html
+        setup?.(root)
+      },
+      closeRewardOverlay: vi.fn(),
+      openLab: vi.fn(),
+      updateAdvance: vi.fn(),
+      maybeShowPendingChapterPrompt: vi.fn(),
+      clearLatestRecap: vi.fn(),
+      ...(withReview ? { openReview } : {}),
+    }
+    showRewardBundles([], { ...base, ...flow } as unknown as GameFlow, recap, { playEventSfx: vi.fn() } as unknown as SfxController, { say: vi.fn() } as unknown as Announcer, callbacks)
+    return { root, callbacks, openReview, button: () => root.querySelector<HTMLButtonElement>('#btn-reward-review') }
+  }
+
+  it('is offered only for a game that can be reviewed', () => {
+    expect(open({ canReview: () => false }).button()).toBeNull()
+    expect(open({ canReview: () => true }, false).button()).toBeNull()
+    expect(open({ canReview: () => true }).button()!.textContent).toBe('Review the game')
+  })
+
+  it('comes back to the sheet, on its button, and can play on from a move', async () => {
+    vi.useFakeTimers()
+    try {
+      const studyFrom = vi.fn(() => true)
+      const { root, callbacks, openReview, button } = open({ canReview: () => true, studyFrom })
+      button()!.click()
+      expect(openReview, 'the double tap that opened the sheet').not.toHaveBeenCalled()
+      vi.advanceTimersByTime(400)
+      button()!.click()
+      const [back, study] = openReview.mock.calls[0]!
+      root.innerHTML = ''
+      back()
+      await Promise.resolve()
+      expect(document.activeElement).toBe(button())
+      study(2, 'lesson')
+      expect(studyFrom).toHaveBeenCalledWith(2, 'lesson')
+      expect(callbacks.closeRewardOverlay).toHaveBeenCalledOnce()
+      expect(callbacks.openLab).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

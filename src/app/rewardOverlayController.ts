@@ -18,6 +18,10 @@ function focusFirstOverlayControl(root: HTMLElement) {
 
 export type RewardOverlayController = {
   close: () => void
+  /** Escape and Back: to the sheet this one came from (`onBack`), else close. */
+  dismiss: () => void
+  /** Where `dismiss` leads while the current sheet is open. */
+  onBack: (back: () => void) => void
   open: (html: string, setup?: (root: HTMLDivElement) => void, cleanup?: () => void) => void
   /** Replace inner HTML while preserving the current cleanup (Chronicle Echo stepping). */
   replaceInner: (html: string, setup?: (root: HTMLDivElement) => void) => void
@@ -45,6 +49,7 @@ export function createRewardOverlayController(
   let onCleanup: (() => void) | null = null
   let focusBeforeOpen: HTMLElement | null = null
   let openedAt = -Infinity
+  let back: (() => void) | null = null
 
   const runCleanup = () => {
     if (!onCleanup) return
@@ -58,25 +63,38 @@ export function createRewardOverlayController(
 
   const deactivateTrap = () => trap.deactivate()
 
+  const close = () => {
+    back = null
+    runCleanup()
+    deactivateTrap()
+    el.classList.add('hidden')
+    el.setAttribute('aria-hidden', 'true')
+    el.innerHTML = ''
+    onOpenChange?.(false)
+    const prev = focusBeforeOpen
+    focusBeforeOpen = null
+    queueMicrotask(() => {
+      if (prev && document.contains(prev)) prev.focus()
+      /* The saved square may be gone with its scene: never leave focus on <body>. */
+      const ae = document.activeElement
+      if (!ae || ae === document.body) options?.fallbackFocus?.()?.focus({ preventScroll: true })
+    })
+  }
+
   return {
-    close() {
-      runCleanup()
-      deactivateTrap()
-      el.classList.add('hidden')
-      el.setAttribute('aria-hidden', 'true')
-      el.innerHTML = ''
-      onOpenChange?.(false)
-      const prev = focusBeforeOpen
-      focusBeforeOpen = null
-      queueMicrotask(() => {
-        if (prev && document.contains(prev)) prev.focus()
-        /* The saved square may be gone with its scene: never leave focus on <body>. */
-        const ae = document.activeElement
-        if (!ae || ae === document.body) options?.fallbackFocus?.()?.focus({ preventScroll: true })
-      })
+    close,
+
+    dismiss() {
+      if (back) back()
+      else close()
+    },
+
+    onBack(to) {
+      back = to
     },
 
     open(html: string, setup?: (root: HTMLDivElement) => void, cleanup?: () => void) {
+      back = null
       runCleanup()
       deactivateTrap()
       const wasHidden = el.classList.contains('hidden')

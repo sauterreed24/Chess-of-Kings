@@ -17,7 +17,7 @@ import { escapeHtml } from '../htmlEscape'
 import { describeHint } from '../play/hintReason'
 import type { RewardOverlayController } from '../rewardOverlayController'
 import type { PracticeKeeper } from './practiceKeeper'
-import { CLOSE_CP, MATE_BOUND, practiceQueue } from './practiceStore'
+import { CLOSE_CP, MATE_BOUND, costWords, practiceQueue } from './practiceStore'
 import type { Mistake } from './practiceStore'
 
 export interface PracticeScreenDeps {
@@ -37,14 +37,6 @@ const REPLY_MS = 520
 const SITTING = 8
 
 type Step = 'watch' | 'think' | 'judge' | 'wrong' | 'done'
-
-/** What a move costs (or cost), in words. */
-export function costWords(bestCp: number, cp: number, past = false): string {
-  if (cp <= -MATE_BOUND) return past ? 'allowed a forced mate' : 'allows a forced mate'
-  if (bestCp >= MATE_BOUND) return past ? 'missed a forced mate' : 'misses a forced mate'
-  const pawns = Math.max(1, Math.round((bestCp - cp) / 100))
-  return `${past ? 'cost' : 'costs'} about ${pawns >= 9 ? 'a queen' : pawns === 1 ? 'a pawn' : `${pawns} pawns`}`
-}
 
 export function openPractice(deps: PracticeScreenDeps): void {
   const { overlay, keeper, announcer, sfx } = deps

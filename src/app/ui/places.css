@@ -1,0 +1,31 @@
+/* The places (src/data/art/places.ts). Still pictures, painted once. */
+@keyframes place-in { from { opacity: 0; } }
+
+/* Behind a story passage. Boards keep their plain dark room. */
+.lab-overlay[data-place]:has(#screen-play:not(.screen-play--board-scene)) .lab-overlay__scrim::before {
+  content: '';
+  position: absolute;
+  inset: 50px 0 0;
+  background: linear-gradient(#07090c26, #07090c1a 24%, #07090c8c 45%, #07090ca6 65%, #07090c), var(--place) 50% 0 / cover;
+  animation: place-in 0.6s ease-out;
+}
+.lab-overlay[data-place] .screen--play-inner:not(.screen-play--board-scene) { background: none; border-color: transparent; }
+
+/* On the chapter's card. */
+.chapter-row[data-place] > .chapter-btn {
+  background: linear-gradient(90deg, var(--lit) 42%, color-mix(in srgb, var(--lit) 82%, #0000) 68%, #0000), var(--place) 100% 42% / auto 175%;
+}
+.chapter-row[data-place] > .chapter-locked { background: linear-gradient(90deg, #0b0f14 40%, #0b0f14c4), var(--place) 100% 42% / auto 175%; }
+
+/* The harbour at the head of the title. */
+.title-hero__plate[data-place] {
+  background: linear-gradient(#0000 9rem, #0b131b 16.5rem), var(--place) 50% -5.5rem / max(100%, 46rem) auto no-repeat, #0b131b;
+}
+@media (max-width: 700px) {
+  .lab-overlay[data-place]:has(#screen-play:not(.screen-play--board-scene)) .lab-overlay__scrim::before {
+    background: linear-gradient(#07090c26, #07090c1a 24vh, #07090c 46vh), var(--place) 50% 0 / auto 47vh no-repeat;
+  }
+  .title-hero__plate[data-place] {
+    background: linear-gradient(#0000 7rem, #0b131b 12.5rem), var(--place) 50% -1.5rem / auto 16rem no-repeat, #0b131b;
+  }
+}

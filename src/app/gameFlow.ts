@@ -24,6 +24,7 @@ import { gradeMoveByEval } from './moveGrading'
 import { costliestLessonLine, verifyCostliestMoment } from './recap/costliestMoment'
 import { createLessonEngine, RECAP_VERIFY_CANDIDATES } from './recap/lessonEngine'
 import type { FinishedGame } from './practice/practiceStore'
+import type { ReviewGame } from './practice/reviewGame'
 import { styleGradeFromPayload, turningPointIndex } from './recap/styleGrade'
 import { activeTrials, type TrialId } from './trials'
 import { describeHint } from './play/hintReason'
@@ -356,6 +357,7 @@ export class GameFlow {
   private lastCostliestLine: string | null = null
   /** Ply of that lesson, so the recap arc marks the same move (session-only). */
   private lastCostliestPly: number | null = null
+  private lastCostliestBetter = ''
   /** Finished game awaiting its lesson; verified on first read (the recap reads it after opening). */
   private pendingCostliest: { sanLog: string[]; evalTrace: number[]; history: string[]; playerColor: 'w' | 'b' } | null = null
   private sanQuality: MoveQuality[] = []
@@ -1946,6 +1948,7 @@ export class GameFlow {
     )
     this.lastCostliestPly = moment ? moment.ply : null
     this.lastCostliestLine = moment ? costliestLessonLine(moment) : null
+    this.lastCostliestBetter = moment?.preferredSan ?? ''
   }
 
   /**
@@ -2893,9 +2896,38 @@ export class GameFlow {
     const ply = this.lastCostliestPly
     const lesson = this.lastCostliestLine
     if (ply === null || !lesson || this.costliestMoveNumber() === null) return false
-    this.studyMoment = { fen: this.history[ply]!, guide: studyMomentGuide(lesson) }
+    return this.studyFrom(ply, lesson)
+  }
+
+  /** Put the finished board back to the player's turn at `ply`, as a study line. */
+  studyFrom(ply: number, lesson: string | null): boolean {
+    const fen = this.history[ply]
+    if (!fen || ply >= this.sanLog.length || fen.split(' ')[1] !== this.playerColor) return false
+    if (!this.scoredOutcome || this.isFinalOverTheBoard()) return false
+    this.studyMoment = lesson ? { fen, guide: studyMomentGuide(lesson) } : null
     this.rewindTo(ply)
     return true
+  }
+
+  /** A finished game stands on the board (not a study line of one). */
+  canReview(): boolean {
+    return Boolean(this.scoredOutcome && !this.studying && this.boardMatchOutcome() && this.sanLog.length > 1)
+  }
+
+  /** That game, for the review. */
+  reviewGame(): ReviewGame | null {
+    if (!this.canReview()) return null
+    const line = this.getCostliestMomentLine()
+    return {
+      sanLog: [...this.sanLog],
+      evalTrace: [...this.evalTrace],
+      history: [...this.history],
+      playerColor: this.playerColor,
+      rival: (this.mode === 'duel' ? this.duelSession?.roster.opponentName : this.matchScene?.opponentName) ?? 'the rival',
+      result: this.statusLine(),
+      lesson: line && this.lastCostliestPly !== null ? { ply: this.lastCostliestPly, line, better: this.lastCostliestBetter } : null,
+      canStudy: !this.isFinalOverTheBoard(),
+    }
   }
 
   /** Step the board back to `history[targetIdx]`; after a recorded result this opens a study line. */

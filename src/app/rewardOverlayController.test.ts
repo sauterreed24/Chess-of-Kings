@@ -13,6 +13,21 @@ describe('createRewardOverlayController', () => {
     expect(hook).toHaveBeenLastCalledWith(false)
   })
 
+  it('dismiss goes back to the sheet this one came from, once', () => {
+    const el = document.createElement('div')
+    el.classList.add('hidden')
+    const c = createRewardOverlayController(el)
+    const back = vi.fn(() => c.open('<p>verdict</p>'))
+    c.open('<p>verdict</p>')
+    c.open('<p>review</p>', () => c.onBack(back))
+    c.dismiss()
+    expect(back).toHaveBeenCalledOnce()
+    expect(el.textContent).toBe('verdict')
+    c.dismiss()
+    expect(back).toHaveBeenCalledOnce()
+    expect(c.isOpen()).toBe(false)
+  })
+
   it('falls back to a live control when the square focused before the sheet is gone (KS9-1)', async () => {
     const el = document.createElement('div')
     el.classList.add('hidden')

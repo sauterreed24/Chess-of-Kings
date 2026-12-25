@@ -17,6 +17,8 @@ import type { FinishedGame, Mistake, PracticeState } from './practiceStore'
 export interface PracticeKeeper {
   readonly state: PracticeState
   readonly judge: JudgeHost['judge']
+  /** False when judging would block the page. */
+  readonly offThread: boolean
   noteGame(game: FinishedGame): void
   notePast(history: readonly MatchHistoryEntry[]): void
   /** Check suspects one by one until none are left or `wanted` turns false. With `found`, the worker stays until `rest`. */
@@ -40,6 +42,9 @@ export function createPracticeKeeper(host: JudgeHost = createJudgeHost()): Pract
   const keeper: PracticeKeeper = {
     get state() {
       return state
+    },
+    get offThread() {
+      return host.offThread
     },
     judge: (...args) => {
       inUse = true

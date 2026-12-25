@@ -11,6 +11,16 @@ level (the save format has its own version field — see
 
 ## [Unreleased]
 
+## [0.5.154] — 2026-12-25
+
+Pass 162 — places and game review (session 13):
+
+- **Places** — an illustrated scene for every chapter, drawn from the story: behind its passages, on its card, and a harbour at the head of the title. Nothing is drawn behind a board, and they work offline.
+- **Stone** — each chapter's board has its own dark squares, from slate to old gold. A duel is played on the board of the rival's chapter.
+- **Review the game** — from the verdict, step through your finished game: a verdict on each of your moves, *Next mistake*, the better move shown on the board, and *Play from move N* as a study line.
+- **Escape and Back** return from the review to the verdict sheet.
+- Docs: [`docs/PASS162_PLACES_AND_REVIEW.md`](docs/PASS162_PLACES_AND_REVIEW.md).
+
 ## [0.5.153] — 2026-12-24
 
 Pass 161 — faces and mistakes (session 12):

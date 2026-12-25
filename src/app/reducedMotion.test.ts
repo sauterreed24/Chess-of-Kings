@@ -150,7 +150,7 @@ describe('Alexandrine Imperial state polish', () => {
 
   it('keeps marble, lapis, and reward surfaces jewel-inlaid', () => {
     expect(CSS).toMatch(/\.sq-light\s*\{[^}]*#ead7ac url\("data:image\/svg/)
-    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*#2b628f url\("data:image\/svg/)
+    expect(CSS).toMatch(/\.sq-dark\s*\{[^}]*var\(--stone, #2b628f\) url\("data:image\/svg/)
     expect(CSS).toMatch(/\.board-brass\s*\{[^}]*radial-gradient\(circle at 92% 86%, rgba\(42,96,148,0\.58\)/s)
   })
 

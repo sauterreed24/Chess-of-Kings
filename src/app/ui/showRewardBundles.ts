@@ -39,6 +39,7 @@ export function buildRewardOverlayHtml(
   flow: GameFlow,
   bundles: RewardBundle[],
   latestResolvedForRecap: ChessUiPayload | null,
+  canReview = false,
 ): string {
   const rp = flow.getRankPoints()
   const next = nextRankThreshold(rp)
@@ -69,6 +70,7 @@ export function buildRewardOverlayHtml(
     ? `<div class="reward-card">
           <h4>Verdict Recap</h4>
           ${evalArc ?? ''}
+          ${canReview ? '<button type="button" class="ghost recap-review" id="btn-reward-review">Review the game</button>' : ''}
           <ul class="recap-facts">
             <li><strong>Style grade:</strong> ${styleGradeFromPayload(latestResolvedForRecap)}</li>
             <li><strong>Turning point:</strong> ${escapeHtml(turningPointLine(latestResolvedForRecap, recordedTurn(flow, latestResolvedForRecap)))}</li>
@@ -233,6 +235,8 @@ export type ShowRewardBundlesCallbacks = {
   clearLatestRecap: () => void
   /** Advance the campaign scene when it can be advanced (no chapter prompt pending). */
   advanceScene?: () => void
+  /** Show the game review in this sheet's place; `back` brings the sheet again. */
+  openReview?: (back: () => void, study: (ply: number, lesson: string | null) => void) => void
 }
 
 export function showRewardBundles(
@@ -251,10 +255,15 @@ export function showRewardBundles(
     announcer.say(ANNOUNCE_TEMPLATES.rewardsInscribed)
   }
   /* Loss/draw recaps: outcome was already announced in applyChessUi with the rival name. */
-  const overlayHtml = buildRewardOverlayHtml(flow, bundles, latestResolvedForRecap)
   let lessonTimer = 0
-  callbacks.openRewardOverlay(
-    overlayHtml,
+  const toBoard = () => {
+    callbacks.closeRewardOverlay()
+    callbacks.clearLatestRecap()
+    callbacks.openLab()
+    callbacks.updateAdvance(flow)
+  }
+  const showSheet = () => callbacks.openRewardOverlay(
+    buildRewardOverlayHtml(flow, bundles, latestResolvedForRecap, Boolean(callbacks.openReview && flow.canReview?.())),
     (root) => {
       const early = openedJustNow()
       if (flow.costliestLessonPending?.()) {
@@ -266,15 +275,25 @@ export function showRewardBundles(
       const boardAction = (selector: string, action: () => boolean) =>
         root.querySelector<HTMLButtonElement>(selector)?.addEventListener('click', () => {
           if (early() || !action()) return
-          callbacks.closeRewardOverlay()
-          callbacks.clearLatestRecap()
-          callbacks.openLab()
-          callbacks.updateAdvance(flow)
+          toBoard()
         })
       boardAction('#btn-reward-rematch', () => flow.rematchLastDuel())
       boardAction('#btn-reward-retry', () => flow.retryCurrentBattle())
       boardAction('#btn-reward-full-strength', () => flow.rematchAtFullStrength())
       boardAction('#btn-reward-moment', () => flow.returnToCostliestMoment())
+      root.querySelector('#btn-reward-review')?.addEventListener('click', () => {
+        if (early()) return
+        callbacks.openReview?.(
+          () => {
+            showSheet()
+            /* After the sheet has focused its default action. */
+            queueMicrotask(() => root.querySelector<HTMLElement>('#btn-reward-review')?.focus())
+          },
+          (ply, lesson) => {
+            if (flow.studyFrom(ply, lesson)) toBoard()
+          },
+        )
+      })
       const closeBtn = root.querySelector<HTMLButtonElement>('#btn-reward-close')
       closeBtn?.addEventListener('click', () => {
         if (early()) return
@@ -295,4 +314,5 @@ export function showRewardBundles(
       }
     },
   )
+  showSheet()
 }
