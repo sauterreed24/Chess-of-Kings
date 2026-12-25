@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Judgement } from '../../chess/judgeMoves'
-import { noteFor, replayMoves, reviewOrder, standingWords, studyPly } from './reviewGame'
+import { movesToJudge, noteFor, replayMoves, reviewOrder, standingWords, studyPly } from './reviewGame'
 import type { ReviewGame } from './reviewGame'
 
 function game(sans: string, over: Partial<ReviewGame> = {}): ReviewGame {
@@ -9,7 +9,7 @@ function game(sans: string, over: Partial<ReviewGame> = {}): ReviewGame {
   const history = [chess.fen()]
   const sanLog = sans.split(' ')
   for (const san of sanLog) history.push((chess.move(san), chess.fen()))
-  return { sanLog, history, evalTrace: sanLog.map(() => 0), playerColor: 'w', rival: 'Amara', result: 'Checkmate.', lesson: null, canStudy: true, ...over }
+  return { sanLog, history, evalTrace: sanLog.map(() => 0), playerColor: 'w', rival: 'Amara', result: 'Checkmate.', lesson: null, canStudy: true, won: false, ...over }
 }
 const judged = (best: [string, number], played: [string, number], reply: string | null = 'Nf6'): Judgement => ({
   best: { san: best[0], cp: best[1], reply: 'Nc6' },
@@ -45,11 +45,28 @@ describe('game review', () => {
     expect(noteFor(G, 2, judged(['Nf3', -1000], ['Qh5', -1800]))!.tone).toBe('fine')
   })
 
-  it('repeats the verdict sheet’s lesson word for word, whatever the judge says', () => {
+  it('repeats the verdict sheet’s lesson word for word, unless a deeper look finds it wrong', () => {
     const lesson = { ply: 2, line: '2. Qh5 cost about 1.4 pawns — the archive preferred Nf3.', better: 'Nf3' }
     const g = { ...G, lesson }
-    expect(noteFor(g, 2, undefined)).toEqual({ tone: 'bad', text: lesson.line, better: { san: 'Nf3', reply: null }, lesson: lesson.line })
-    expect(noteFor(g, 2, judged(['Nf3', 40], ['Qh5', 30]))).toMatchObject({ tone: 'bad', better: { san: 'Nf3', reply: 'Nc6' } })
+    const look = (best: [string, number], played: number, taught: number): Judgement => ({
+      best: { san: best[0], cp: best[1], reply: 'Nc6' },
+      moves: [{ san: 'Qh5', cp: played, reply: 'Nc6' }, { san: 'Nf3', cp: taught, reply: 'd6' }],
+    })
+    expect(reviewOrder(g)[0]).toBe(2)
+    expect(movesToJudge(g, 2)).toEqual(['Qh5', 'Nf3'])
+    expect(movesToJudge(g, 4)).toEqual(['Bc4'])
+    expect(noteFor(g, 2, undefined)).toBeNull()
+    expect(noteFor(g, 2, { best: null, moves: [] }), 'could not be judged').toMatchObject({ text: lesson.line, better: { san: 'Nf3' } })
+    expect(noteFor(g, 2, look(['Bc4', 60], -100, 40))).toEqual({ tone: 'bad', text: lesson.line, better: { san: 'Nf3', reply: 'd6' }, lesson: lesson.line })
+    /* The taught move is worse than the one played, or no better. */
+    expect(noteFor(g, 2, look(['d3', -335], -564, -802))).toMatchObject({ text: 'It cost about 2 pawns. Better was d3.', better: { san: 'd3' } })
+    expect(noteFor(g, 2, look(['Nf3', 40], 30, 40))).toMatchObject({ tone: 'fine' })
+  })
+
+  it('never scolds the move that won, even where the engine sees a draw', () => {
+    const stalemate = judged(['Qh5', 1500], ['Qxf7#', 0], null)
+    expect(noteFor({ ...G, won: true }, 6, stalemate)).toMatchObject({ tone: 'best', text: 'The move that won the game.' })
+    expect(noteFor(G, 6, stalemate)!.tone).toBe('bad')
   })
 
   it('plays on from the player’s own turn, never from a win', () => {

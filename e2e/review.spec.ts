@@ -38,12 +38,12 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390], [1440, 900]] as const)
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     await openVerdict(page)
-    const lesson = await page.locator('.recap-study__line').textContent()
     await page.locator('#btn-reward-review').click()
 
-    /* It opens on the move the sheet named, in the sheet's words. */
+    /* It opens on the move the sheet named. Here a deeper look finds a better answer than the sheet did. */
     const say = page.locator('#review-say')
-    await expect(say).toHaveText(lesson!)
+    await expect(say).toHaveText('6. You played Rf1. It cost about 2 pawns. Better was d3.')
+    await expect(page.locator('#review-next')).toBeFocused()
     await judged(page)
     const board = page.locator('.review .practice__board')
     const before = await board.boundingBox()
@@ -65,6 +65,10 @@ for (const [w, h] of [[390, 844], [360, 640], [844, 390], [1440, 900]] as const)
     await expect(say).toContainText('Bxf7+ instead of Nxf7. Amara’s best answer is')
     await page.locator('#review-better').click()
     await expect(square(page, 'f7')).toHaveAttribute('data-piece', 'wn')
+    /* Better move is switched off after a step, but keeps the focus: the arrows go on. */
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#review-at')).toHaveValue('11')
     await page.locator('#review-last').click()
     await expect(say).toHaveText('7... Amara played Nf3#. Checkmate.')
     expect(await board.boundingBox(), 'the board never moves').toEqual(before)
@@ -104,12 +108,40 @@ test('review: the browser’s Back returns to the verdict, and Tab stays inside'
   await expect(page.locator('#btn-reward-review')).toBeVisible()
 })
 
+test('review: one mistake, in the sheet’s own words; a second Enter only steps on', async ({ page }) => {
+  await openVerdict(page, 'f3 e5 g4 Qh4#'.split(' '))
+  const lesson = await page.locator('.recap-study__line').textContent()
+  await page.locator('#btn-reward-review').focus()
+  await page.keyboard.press('Enter')
+  const say = page.locator('#review-say')
+  await expect(say).toHaveText(lesson!)
+  await expect(page.locator('#review-count')).toHaveText('1 costly move', { timeout: 30_000 })
+  await expect(page.locator('#review-slip')).toHaveAttribute('aria-disabled', 'true')
+  await page.keyboard.press('Enter')
+  await expect(say).toHaveText('2... Amara played Qh4#. Checkmate.')
+  await expect(page.locator('#review-slip')).toHaveAttribute('aria-disabled', 'false')
+  /* A click on the words takes the focus away; the arrows still work. */
+  await say.click()
+  await page.keyboard.press('Home')
+  await expect(say).toContainText('The first position.')
+})
+
+test('review: without a worker it says how much was checked', async ({ page }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(window, 'Worker'))
+  await openVerdict(page)
+  await page.locator('#btn-reward-review').click()
+  await expect(page.locator('#review-count')).toHaveText(/costly moves, 4 of 7 checked/, { timeout: 30_000 })
+  await page.locator('#review-first').click()
+  for (let i = 0; i < 3; i++) await page.locator('#review-next').click()
+  await expect(page.locator('#review-say')).toHaveText('2. You played Nf3. This move was not checked.')
+})
+
 test('review: a won game can be reviewed but not played on', async ({ page }) => {
   await openVerdict(page, 'e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7#'.split(' '))
   await page.locator('#btn-reward-review').click()
   await expect(page.locator('#review-study')).toBeHidden()
   await page.locator('#review-last').click()
-  await expect(page.locator('#review-say')).toContainText('4. You played Qxf7#. The strongest move.')
+  await expect(page.locator('#review-say')).toContainText('4. You played Qxf7#. The move that won the game.')
 })
 
 test('places: behind the story, on the cards and at the title, and never behind a board', async ({ page }) => {

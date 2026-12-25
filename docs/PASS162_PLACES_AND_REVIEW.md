@@ -52,10 +52,13 @@ Back or Escape returns to the verdict sheet, on the button that led there.
 | A sheet that leads back to another | `onBack` / `dismiss` in `src/app/rewardOverlayController.ts` |
 
 - Moves are judged by the practice worker on a fixed budget (20,000 nodes per search), the likeliest
-  mistakes first, and the move being looked at before the rest. Where there is no worker only the four likeliest are judged.
+  mistakes first, and the move being looked at before the rest. Where there is no worker only the four likeliest are judged, and the heading says how many were.
 - A mistake costs 1.2 pawns or more, or allows or throws away a forced mate. In a decided game (nine
   pawns or more either way) a little more or less is not called one.
-- The move the sheet named is described in the same words in both places.
+- The move the sheet named is described in the same words in both places, unless this deeper look finds
+  that the sheet's better move was not better. Then the review shows the real one.
+- The move that wins the game is never called a mistake. Sealing the king is a win here, though an engine
+  calls it a draw.
 - Nothing is saved. Ratings, records, the campaign and the practice store are untouched.
 
 ## 4. Tests

@@ -16,7 +16,7 @@
 .practice__say[data-tone='slip'] { color: #efc684; }
 .review__steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
 .review__steps button { min-height: 44px; font-size: 1.15rem; padding: 0; }
-.review__steps [aria-disabled='true'] { opacity: 0.4; }
+.review button[aria-disabled='true'] { opacity: 0.4; }
 .review .practice__actions { gap: 0.4rem; min-height: 0; padding-top: 0.4rem; }
 /* Room for two lines, so the sheet keeps its size when a label changes. */
 .review .practice__actions button { min-height: 3rem; padding: 0.35rem 0.4rem; font-size: 0.72rem; line-height: 1.25; letter-spacing: 0.06em; }

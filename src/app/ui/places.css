@@ -23,9 +23,13 @@
 }
 @media (max-width: 700px) {
   .lab-overlay[data-place]:has(#screen-play:not(.screen-play--board-scene)) .lab-overlay__scrim::before {
-    background: linear-gradient(#07090c26, #07090c1a 24vh, #07090c 46vh), var(--place) 50% 0 / auto 47vh no-repeat;
+    background: linear-gradient(#07090c26, #07090c1a 24vh, #07090c 46vh), var(--place) 50% 0 / max(100%, 88vh) auto no-repeat;
   }
   .title-hero__plate[data-place] {
-    background: linear-gradient(#0000 7rem, #0b131b 12.5rem), var(--place) 50% -1.5rem / auto 16rem no-repeat, #0b131b;
+    background: linear-gradient(#0000 7rem, #0b131b 12.5rem), var(--place) 50% -1.5rem / max(100%, 30rem) auto no-repeat, #0b131b;
   }
+}
+/* No room above the words: the harbour stays behind a dark veil. */
+@media (max-height: 699px) {
+  .title-hero__plate[data-place] { background: linear-gradient(#0b131bb8, #0b131bd9 5rem, #0b131b 11rem), var(--place) 50% -3rem / max(100%, 30rem) auto no-repeat, #0b131b; }
 }

@@ -636,6 +636,13 @@ export class GameFlow {
       const { score } = searchFen(fen, { maxDepth: 1, maxNodes: 2000, maxTimeMs: 1000 })
       this.evalTrace[i] = Math.max(-1200, Math.min(1200, fen.split(' ')[1] === 'w' ? score : -score))
     })
+    /* A sealed king is a win here, but level to the engine: the winning move is no mistake. */
+    if (this.wonByLastMove() && this.evalTrace.length) this.evalTrace[this.evalTrace.length - 1] = this.playerColor === 'w' ? 1200 : -1200
+  }
+
+  /** The player's own last move ended the game as a win (no resignation). */
+  private wonByLastMove(): boolean {
+    return this.boardMatchOutcome() === 'win' && !this.rivalHasResigned() && this.history.at(-2)?.split(' ')[1] === this.playerColor
   }
 
   private queueCostliestLesson() {
@@ -2927,6 +2934,7 @@ export class GameFlow {
       result: this.statusLine(),
       lesson: line && this.lastCostliestPly !== null ? { ply: this.lastCostliestPly, line, better: this.lastCostliestBetter } : null,
       canStudy: !this.isFinalOverTheBoard(),
+      won: this.wonByLastMove(),
     }
   }
 

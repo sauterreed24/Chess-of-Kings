@@ -18,7 +18,7 @@ import { buildEvalArcSvg } from '../recap/evalArc'
 import { plyMoveLabel } from '../recap/costliestMoment'
 import type { RewardOverlayController } from '../rewardOverlayController'
 import type { PracticeKeeper } from './practiceKeeper'
-import { isMistake, noteFor, replayMoves, reviewOrder, standingWords, studyPly } from './reviewGame'
+import { isMistake, movesToJudge, noteFor, replayMoves, reviewOrder, standingWords, studyPly } from './reviewGame'
 import type { MoveNote, ReviewGame } from './reviewGame'
 
 export interface ReviewScreenDeps {
@@ -54,8 +54,9 @@ export function openReview(deps: ReviewScreenDeps): boolean {
   let leave = () => {}
   let timer = 0
 
+  /* Enter steps on until the player picks something else: no other button is safe to press twice unread. */
   const button = (id: string, label: string, text: string) =>
-    `<button type="button" class="ghost" id="review-${id}" aria-label="${label}">${text}</button>`
+    `<button type="button" class="ghost"${id === 'next' ? ' data-autofocus' : ''} id="review-${id}" aria-label="${label}">${text}</button>`
   overlay.open(
     `<div class="reward-sheet practice review"${deps.chapter ? ` data-chapter="${escapeHtml(deps.chapter)}"` : ''}>
       <header class="practice__head">
@@ -77,7 +78,7 @@ export function openReview(deps: ReviewScreenDeps): boolean {
         ${button('first', 'First position', '⇤')}${button('prev', 'Previous move', '←')}${button('next', 'Next move', '→')}${button('last', 'Last position', '⇥')}
       </div>
       <div class="reward-actions practice__actions">
-        <button type="button" class="primary" id="review-slip" data-autofocus>Next mistake</button>
+        <button type="button" class="primary" id="review-slip">Next mistake</button>
         <button type="button" class="ghost" id="review-better">Better move</button>
         <button type="button" class="ghost" id="review-study"${game.canStudy ? '' : ' hidden'}>Play from here</button>
       </div>
@@ -106,6 +107,7 @@ export function openReview(deps: ReviewScreenDeps): boolean {
     root.setAttribute('aria-label', 'Game review')
     leave = () => {
       if (overlayName) root.setAttribute('aria-label', overlayName)
+      document.removeEventListener('keydown', onKey)
     }
 
     const board = new BoardView({ root: $('board'), onMove: () => {}, orientation: playerColor })
@@ -126,6 +128,8 @@ export function openReview(deps: ReviewScreenDeps): boolean {
     let showing = false
 
     const mistakes = () => [...notes].filter(([, n]) => isMistake(n)).map(([ply]) => ply).sort((a, b) => a - b)
+    /** `aria-disabled`, not `disabled`: a button that switches off under the player must not drop the focus. */
+    const allow = (b: HTMLElement, on: boolean) => b.setAttribute('aria-disabled', String(!on))
     const isMine = (ply: number) => history[ply]?.split(' ')[1] === playerColor
 
     /** Put a position on the board; `glide` is the move that is seen being made. */
@@ -141,9 +145,10 @@ export function openReview(deps: ReviewScreenDeps): boolean {
       const end = at === last ? ` ${game.result}` : ''
       if (!isMine(ply)) return [`${plyMoveLabel(ply)} ${rival} played ${sanLog[ply]}.${end}`, '']
       const note = notes.get(ply)
-      if (note && game.lesson?.ply === ply) return [`${note.text}${end}`, note.tone]
+      /* The sheet's line names the move itself. */
+      if (note && note.text === game.lesson?.line) return [`${note.text}${end}`, note.tone]
       const head = `${plyMoveLabel(ply)} You played ${sanLog[ply]}.`
-      return [`${head} ${note ? note.text : checking ? 'Looking at this move…' : ''}${end}`, note?.tone ?? '']
+      return [`${head} ${note ? note.text : checking ? 'Looking at this move…' : 'This move was not checked.'}${end}`, note?.tone ?? '']
     }
 
     /** Words, buttons and marks for where the board stands. */
@@ -157,24 +162,18 @@ export function openReview(deps: ReviewScreenDeps): boolean {
       range.value = String(at)
       range.setAttribute('aria-valuetext', `${at === 0 ? 'Start' : `${plyMoveLabel(at - 1)} ${sanLog[at - 1]}`}, ${standingWords(game, at)}`)
       arc.style.setProperty('--at', String(at / last))
-      better.disabled = !note?.better
+      allow(better, Boolean(note?.better))
       better.textContent = showing ? 'Back to game' : 'Better move'
       const found = mistakes()
-      slip.disabled = !found.length
+      allow(slip, found.some((ply) => ply + 1 !== at || showing))
       const from = studyPly(game, at)
-      study.disabled = from === null
+      allow(study, from !== null)
       study.textContent = from === null ? 'Play from here' : `Play from move ${Math.floor(from / 2) + 1}`
       $('count').textContent = checking
         ? `Checked ${notes.size} of ${mine.length} moves`
-        : found.length
-          ? `${found.length} costly ${found.length === 1 ? 'move' : 'moves'}`
-          : notes.size
-            ? 'No costly moves'
-            : 'Game review'
+        : `${found.length || 'No'} costly ${found.length === 1 ? 'move' : 'moves'}${notes.size < mine.length ? `, ${notes.size} of ${mine.length} checked` : ''}`
       for (const [id, off] of [['first', at === 0], ['prev', at === 0], ['next', at === last], ['last', at === last]] as const) {
-        const b = $<HTMLButtonElement>(id)
-        /* Not `disabled`: at either end the button would drop the focus. */
-        b.setAttribute('aria-disabled', String(off))
+        allow($(id), !off)
       }
     }
 
@@ -190,6 +189,21 @@ export function openReview(deps: ReviewScreenDeps): boolean {
       if (step && move) sfx.playMoveSfx(move.san, null)
       sync()
       if (speak) announcer.say(say.textContent!)
+    }
+
+    function onKey(e: KeyboardEvent) {
+      const { key, target, altKey, ctrlKey, metaKey } = e
+      /* The shell leaves the keys of a form field alone, Escape too. */
+      if (key === 'Escape' && target === range) {
+        e.preventDefault()
+        e.stopPropagation()
+        return overlay.dismiss()
+      }
+      if (altKey || ctrlKey || metaKey || target === range || (target as HTMLElement).closest?.('#review-board')) return
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: last }[key]
+      if (to === undefined) return
+      e.preventDefault()
+      go(to)
     }
 
     function toggleBetter() {
@@ -221,7 +235,7 @@ export function openReview(deps: ReviewScreenDeps): boolean {
     better.addEventListener('click', toggleBetter)
     study.addEventListener('click', () => {
       const from = studyPly(game, at)
-      if (from !== null) deps.onStudy(from, notes.get(from)?.lesson ?? null)
+      if (from !== null && !overlay.openedJustNow()) deps.onStudy(from, notes.get(from)?.lesson ?? null)
     })
     $('back').addEventListener('click', () => overlay.dismiss())
     $('first').addEventListener('click', () => go(0))
@@ -230,20 +244,8 @@ export function openReview(deps: ReviewScreenDeps): boolean {
     $('last').addEventListener('click', () => go(last))
     /* The slider speaks its own value. */
     range.addEventListener('input', () => go(Number(range.value), false))
-    root.querySelector('.review')!.addEventListener('keydown', (e) => {
-      const { key, target, altKey, ctrlKey, metaKey } = e as KeyboardEvent
-      /* The shell leaves the keys of a form field alone, Escape too. */
-      if (key === 'Escape' && target === range) {
-        e.preventDefault()
-        e.stopPropagation()
-        return overlay.dismiss()
-      }
-      if (altKey || ctrlKey || metaKey || target === range || (target as HTMLElement).closest('#review-board')) return
-      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: last }[key]
-      if (to === undefined) return
-      e.preventDefault()
-      go(to)
-    })
+    /* On the document: a click on the words takes the focus out of the sheet, and the arrows must go on working. */
+    document.addEventListener('keydown', onKey)
     /* A finger on the curve moves through the game; the slider under it is for keys and screen readers. */
     const follow = (e: PointerEvent) => {
       const box = arc.getBoundingClientRect()
@@ -262,7 +264,7 @@ export function openReview(deps: ReviewScreenDeps): boolean {
       if (arc.hasPointerCapture?.(e.pointerId)) follow(e)
     })
 
-    const keyOf = (ply: number) => `${history[ply]}|${sanLog[ply]}`
+    const keyOf = (ply: number) => `${history[ply]}|${movesToJudge(game, ply).join()}`
     const learn = (ply: number) => {
       const note = noteFor(game, ply, judged.get(keyOf(ply)))
       if (!note) return
@@ -288,7 +290,7 @@ export function openReview(deps: ReviewScreenDeps): boolean {
         /* The move being looked at goes first. */
         const ply = queue.includes(at - 1) && wanted(at - 1) ? at - 1 : queue.find(wanted)
         if (ply === undefined) break
-        const result = await keeper.judge(history[ply]!, [sanLog[ply]!], true)
+        const result = await keeper.judge(history[ply]!, movesToJudge(game, ply), true)
         /* Stopped, or it could not be judged: leave the move without a verdict. */
         if (!open) return
         judged.set(keyOf(ply), result)
